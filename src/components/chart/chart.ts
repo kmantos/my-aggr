@@ -11,7 +11,13 @@ import {
   TimeRange
 } from './chart.d'
 
-import { IS_CAR_BROWSER, MAX_BARS_PER_CHUNKS } from '@/utils/constants'
+import {
+  ALERT_LINE_COLOR,
+  ALERT_LINE_STYLE,
+  ALERT_LINE_WIDTH,
+  IS_CAR_BROWSER,
+  MAX_BARS_PER_CHUNKS
+} from '@/utils/constants'
 import {
   getHms,
   camelize,
@@ -40,7 +46,6 @@ import { ChartPaneState, PriceScaleSettings } from '@/store/panesSettings/chart'
 import aggregatorService from '@/services/aggregatorService'
 import workspacesService from '@/services/workspacesService'
 import { stripStablePair, marketDecimals } from '@/services/productsService'
-import audioService from '@/services/audioService'
 import alertService, {
   MarketAlert,
   AlertEvent,
@@ -1599,7 +1604,7 @@ export default class Chart {
   }
 
   async renderAlerts() {
-    if (this._alertsRendered || !store.state.settings.alerts) {
+    if (this._alertsRendered) {
       return
     }
 
@@ -1666,10 +1671,6 @@ export default class Chart {
         break
 
       case AlertEventType.TRIGGERED:
-        if (store.state.settings.alertSound) {
-          audioService.playOnce(store.state.settings.alertSound)
-        }
-
         if (priceline) {
           api.removePriceLine(priceline)
         }
@@ -1739,7 +1740,7 @@ export default class Chart {
       title = alert.message
     }
 
-    let color = store.state.settings.alertsColor
+    let color = ALERT_LINE_COLOR
 
     if (alert.triggered) {
       title += '✔'
@@ -1756,8 +1757,8 @@ export default class Chart {
       message: alert.message,
       index,
       price: alert.price,
-      lineWidth: store.state.settings.alertsLineWidth,
-      lineStyle: store.state.settings.alertsLineStyle,
+      lineWidth: ALERT_LINE_WIDTH,
+      lineStyle: ALERT_LINE_STYLE,
       color,
       title: title.length ? title : null,
       axisLabelVisible: showLabel

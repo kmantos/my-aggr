@@ -1,6 +1,6 @@
 import alertService, { MarketAlert } from '@/services/alertService'
-import store from '@/store'
 import { joinRgba, splitColorCode } from '@/utils/colors'
+import { ALERT_LINE_COLOR } from '@/utils/constants'
 import { getEventOffset } from '@/utils/touchevent'
 import { IPriceLine } from 'lightweight-charts'
 import ChartController, { IndicatorApi } from '../chart'
@@ -54,7 +54,7 @@ export default class AlertEventHandler {
       this.chart.chartInstance.timeScale().coordinateToLogical(this.offset.x)
     ) as IPriceLine
 
-    const canCreate = store.state.settings.alertsClick || event.altKey
+    const canCreate = event.altKey
 
     if (!this.priceline && !canCreate) {
       return false
@@ -132,7 +132,7 @@ export default class AlertEventHandler {
       let color
 
       if (!this.moved) {
-        const rgb = splitColorCode(store.state.settings.alertsColor)
+        const rgb = splitColorCode(ALERT_LINE_COLOR)
         color = joinRgba([rgb[0], rgb[1], rgb[2], (rgb[3] || 1) * 0.5])
       }
 
@@ -160,8 +160,6 @@ export default class AlertEventHandler {
         Math.abs(this.originalOffset.y - this.offset.y) <
         10
 
-    store.state.settings.alerts &&
-      (event.altKey || store.state.settings.alertsClick)
     const market = this.alert.market
 
     if (this.priceline || canCreate) {

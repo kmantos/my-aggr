@@ -835,8 +835,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
   renderTrade(trade) {
     const market = trade.exchange + ':' + trade.pair
 
-    const paddingTop =
-      this.paddingTop + Math.round((trade.step / 2) * this.pxRatio)
+    // bigger trades get taller rows (setting), otherwise every row is the same
+    const paddingTop = this.$store.state.settings.tradeRowsBySize
+      ? this.paddingTop + Math.round((trade.step / 2) * this.pxRatio)
+      : this.paddingTop
     // + 3px for a bit taller rows
     const height = this.lineHeight + paddingTop * 2 + 3 * this.pxRatio
 

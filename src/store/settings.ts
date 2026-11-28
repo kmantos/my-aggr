@@ -38,13 +38,8 @@ export interface SettingsState {
   autoHideNames?: boolean
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
-  alerts: number | boolean
-  alertsLineStyle: number
-  alertsLineWidth: number
-  alertsColor: string
-  alertsClick: boolean
   showAlertsLabel: boolean
-  alertSound: string
+  tradeRowsBySize: boolean
   showResolution: boolean
   pauseTradesOnHover: boolean
   chartRefreshRate: number
@@ -417,30 +412,11 @@ const mutations = {
       Vue.delete(state.favoriteTimeframes, value)
     }
   },
-  TOGGLE_ALERTS(state, value) {
-    state.alerts = typeof value !== 'undefined' ? value : !state.alerts
-
-    if (value && isTouchSupported()) {
-      state.alertsClick = true
-    }
-  },
-  SET_ALERTS_COLOR(state, value) {
-    state.alertsColor = value
-  },
-  SET_ALERTS_LINESTYLE(state, value) {
-    state.alertsLineStyle = Math.max(0, Math.min(4, value))
-  },
-  SET_ALERTS_LINEWIDTH(state, value) {
-    state.alertsLineWidth = Math.max(0, +value || 0)
-  },
-  TOGGLE_ALERTS_CLICK(state) {
-    state.alertsClick = !state.alertsClick
-  },
   TOGGLE_ALERTS_LABEL(state) {
     state.showAlertsLabel = !state.showAlertsLabel
   },
-  SET_ALERT_SOUND(state, value) {
-    state.alertSound = value
+  TOGGLE_TRADE_ROWS_BY_SIZE(state) {
+    state.tradeRowsBySize = !state.tradeRowsBySize
   },
   REMOVE_TIMEFRAME(state, value) {
     const index = state.timeframes.indexOf(

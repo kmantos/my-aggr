@@ -125,11 +125,7 @@ export default class ChartControl {
           this.chart.clear()
           this.chart.fetch()
           break
-        case 'settings/TOGGLE_ALERTS':
         case 'settings/TOGGLE_ALERTS_LABEL':
-        case 'settings/SET_ALERTS_COLOR':
-        case 'settings/SET_ALERTS_LINESTYLE':
-        case 'settings/SET_ALERTS_LINEWIDTH':
           this.chart.refreshMarkets()
           this.chart.refreshAllIndicatorAdapters()
           this.chart.renderAll()
@@ -197,7 +193,7 @@ export default class ChartControl {
 
     if (event.shiftKey) {
       this.activeEvent = new MeasurementEventHandler(this.chart, event)
-    } else if (store.state.settings.alerts) {
+    } else {
       if (previousEventBusy) {
         return
       }

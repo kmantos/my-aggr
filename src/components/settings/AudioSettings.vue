@@ -8,7 +8,7 @@
       class="mt8"
       :min="0"
       :max="3"
-      :step="0.01"
+      :step="0.05"
       :value="audioVolume"
       :tooltip="false"
       @input="$store.dispatch('settings/setAudioVolume', $event)"

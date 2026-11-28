@@ -934,5 +934,18 @@ export const workspaceUpgrades = {
     delete settings.buyColor
     delete settings.sellColor
     delete settings.audioFilters
+  },
+  33: (workspace: Workspace) => {
+    // price alerts are always on with a fixed look (gray dashed line, 1px),
+    // ALT+click to place one on a chart, default sound
+    const settings =
+      workspace.states.settings || (workspace.states.settings = {})
+
+    delete settings.alerts
+    delete settings.alertsColor
+    delete settings.alertsLineStyle
+    delete settings.alertsLineWidth
+    delete settings.alertsClick
+    delete settings.alertSound
   }
 }

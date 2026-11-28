@@ -81,6 +81,30 @@
         <span>Pause trades when hovering</span>
       </label>
     </div>
+    <div class="form-group mb8">
+      <label class="checkbox-control flex-left">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="tradeRowsBySize"
+          @change="$store.commit('settings/TOGGLE_TRADE_ROWS_BY_SIZE')"
+        />
+        <div></div>
+        <span>Bigger trades get taller rows</span>
+      </label>
+    </div>
+    <div class="form-group mb8">
+      <label class="checkbox-control flex-left">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="showAlertsLabel"
+          @change="$store.commit('settings/TOGGLE_ALERTS_LABEL')"
+        />
+        <div></div>
+        <span>Show alert labels</span>
+      </label>
+    </div>
   </div>
 </template>
 
@@ -113,6 +137,14 @@ export default class OtherSettings extends Vue {
 
   get pauseTradesOnHover() {
     return this.$store.state.settings.pauseTradesOnHover
+  }
+
+  get tradeRowsBySize() {
+    return this.$store.state.settings.tradeRowsBySize
+  }
+
+  get showAlertsLabel() {
+    return this.$store.state.settings.showAlertsLabel
   }
 
   get showResolution() {

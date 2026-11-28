@@ -1,112 +1,99 @@
 <template>
   <div class="chart-alerts">
-    <div v-if="!alertsEnabled" class="chart-alerts__off">
-      <p class="mt0 text-color-50">Price alerts are turned off.</p>
-      <button type="button" class="btn -green" @click="enableAlerts">
-        Turn on price alerts
-      </button>
+    <div class="chart-alerts__header">
+      <span class="chart-alerts__title">
+        {{ market || 'Alerts' }}
+        <small v-if="alerts.length" class="text-color-50">
+          · {{ alerts.length }} alert{{ alerts.length === 1 ? '' : 's' }}
+        </small>
+      </span>
+      <span v-if="currentPrice" class="chart-alerts__price text-color-50">
+        now {{ formatPrice(currentPrice) }}
+      </span>
     </div>
 
-    <template v-else>
-      <div class="chart-alerts__header">
-        <span class="chart-alerts__title">
-          {{ market || 'Alerts' }}
-          <small v-if="alerts.length" class="text-color-50">
-            · {{ alerts.length }} alert{{ alerts.length === 1 ? '' : 's' }}
-          </small>
-        </span>
-        <span v-if="currentPrice" class="chart-alerts__price text-color-50">
-          now {{ formatPrice(currentPrice) }}
-        </span>
-      </div>
+    <form class="chart-alerts__add" @submit.prevent="addAlert">
+      <input
+        v-model="newPrice"
+        type="text"
+        inputmode="decimal"
+        class="form-control"
+        :placeholder="currentPrice ? formatPrice(currentPrice) : 'Price'"
+        :disabled="!market"
+      />
+      <button type="submit" class="btn -green" :disabled="!market || isAdding">
+        <i class="icon-plus"></i>
+        <span class="ml8">Add alert</span>
+      </button>
+    </form>
 
-      <form class="chart-alerts__add" @submit.prevent="addAlert">
-        <input
-          v-model="newPrice"
-          type="text"
-          inputmode="decimal"
-          class="form-control"
-          :placeholder="currentPrice ? formatPrice(currentPrice) : 'Price'"
-          :disabled="!market"
-        />
-        <button
-          type="submit"
-          class="btn -green"
-          :disabled="!market || isAdding"
+    <p v-if="!alerts.length" class="text-color-50 mb0">
+      No {{ market }} alert yet.
+    </p>
+
+    <table v-else class="table chart-alerts__table">
+      <tbody>
+        <tr
+          v-for="alert of sortedAlerts"
+          :key="alert.price"
+          :class="{ '-triggered': alert.triggered }"
         >
-          <i class="icon-plus"></i>
-          <span class="ml8">Add alert</span>
-        </button>
-      </form>
-
-      <p v-if="!alerts.length" class="text-color-50 mb0">
-        No {{ market }} alert yet.
-      </p>
-
-      <table v-else class="table chart-alerts__table">
-        <tbody>
-          <tr
-            v-for="alert of sortedAlerts"
-            :key="alert.price"
-            :class="{ '-triggered': alert.triggered }"
-          >
-            <td class="chart-alerts__price-cell">
-              <i class="icon-dollar"></i>
-              <input
-                type="text"
-                inputmode="decimal"
-                class="form-control"
-                :value="
-                  typeof drafts[alert.price] === 'string'
-                    ? drafts[alert.price]
-                    : formatPrice(alert.price)
-                "
-                :disabled="alert.triggered"
-                title="Edit, then Save to move the alert"
-                @input="$set(drafts, alert.price, $event.target.value)"
-              />
-            </td>
-            <td v-if="isEdited(alert)" class="chart-alerts__save">
-              <button
-                type="button"
-                class="btn -green -small"
-                @click="saveAlert(alert)"
-              >
-                Save
-              </button>
-            </td>
-            <td
-              v-else
-              class="chart-alerts__status"
-              :class="'-' + getStatus(alert)"
+          <td class="chart-alerts__price-cell">
+            <i class="icon-dollar"></i>
+            <input
+              type="text"
+              inputmode="decimal"
+              class="form-control"
+              :value="
+                typeof drafts[alert.price] === 'string'
+                  ? drafts[alert.price]
+                  : formatPrice(alert.price)
+              "
+              :disabled="alert.triggered"
+              title="Edit, then Save to move the alert"
+              @input="$set(drafts, alert.price, $event.target.value)"
+            />
+          </td>
+          <td v-if="isEdited(alert)" class="chart-alerts__save">
+            <button
+              type="button"
+              class="btn -green -small"
+              @click="saveAlert(alert)"
             >
-              {{ statusLabels[getStatus(alert)] }}
-              <button
-                v-if="getStatus(alert) === 'missing'"
-                type="button"
-                class="btn -text -small"
-                title="Register it again"
-                v-tippy
-                @click="recreateAlert(alert)"
-              >
-                <i class="icon-refresh"></i>
-              </button>
-            </td>
-            <td class="table-action">
-              <button
-                type="button"
-                class="btn -text -small"
-                title="Remove"
-                v-tippy
-                @click="removeAlert(alert)"
-              >
-                <i class="icon-cross"></i>
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </template>
+              Save
+            </button>
+          </td>
+          <td
+            v-else
+            class="chart-alerts__status"
+            :class="'-' + getStatus(alert)"
+          >
+            {{ statusLabels[getStatus(alert)] }}
+            <button
+              v-if="getStatus(alert) === 'missing'"
+              type="button"
+              class="btn -text -small"
+              title="Register it again"
+              v-tippy
+              @click="recreateAlert(alert)"
+            >
+              <i class="icon-refresh"></i>
+            </button>
+          </td>
+          <td class="table-action">
+            <button
+              type="button"
+              class="btn -text -small"
+              title="Remove"
+              v-tippy
+              @click="removeAlert(alert)"
+            >
+              <i class="icon-cross"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
   </div>
 </template>
 
@@ -155,10 +142,6 @@ export default class ChartAlerts extends Vue {
     triggered: 'Triggered',
     missing: 'Not found',
     unknown: 'Inactive'
-  }
-
-  get alertsEnabled() {
-    return this.$store.state.settings.alerts
   }
 
   get sortedAlerts() {
@@ -344,10 +327,6 @@ export default class ChartAlerts extends Vue {
 
   async removeAlert(alert: MarketAlert) {
     await alertService.removeAlert(alert)
-  }
-
-  enableAlerts() {
-    this.$store.commit('settings/TOGGLE_ALERTS', true)
   }
 
   // keep the list in sync (alerts placed / moved / removed on the chart too)

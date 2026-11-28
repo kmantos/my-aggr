@@ -9,3 +9,8 @@ export const PRODUCTS_EXPIRES_AFTER = 1000 * 60 * 60 * 24 * 7
 
 // Crypto brand accent used for UI chrome (keep in sync with $brand in variables.scss)
 export const ACCENT_COLOR = 'rgb(0, 209, 178)'
+
+// price alert lines on charts (fixed look)
+export const ALERT_LINE_COLOR = 'rgb(195,196,199)'
+export const ALERT_LINE_STYLE = 2 // dashed
+export const ALERT_LINE_WIDTH = 1

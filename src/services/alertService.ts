@@ -188,6 +188,20 @@ class AlertService {
     }
   }
 
+  // alerts are always on: the browser asks for notifications the first time
+  // an alert is created
+  async requestNotificationPermission() {
+    if (!('Notification' in window) || Notification.permission !== 'default') {
+      return
+    }
+
+    try {
+      await Notification.requestPermission()
+    } catch (error) {
+      console.error(error)
+    }
+  }
+
   async getPushSubscription() {
     if (!this.publicVapidKey) {
       return
@@ -344,6 +358,8 @@ class AlertService {
     }
 
     this.alerts[createdAlert.market].push(createdAlert)
+
+    await this.requestNotificationPermission()
 
     await this.subscribe(
       createdAlert.market,
