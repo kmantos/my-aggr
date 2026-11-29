@@ -4,7 +4,6 @@ import Vue from 'vue'
 import { ActionTree, GetterTree, Module, MutationTree } from 'vuex'
 import { ModulesState } from '.'
 import TimeframeDialog from '../components/TimeframeDialog.vue'
-import { getApiSupportedMarkets } from '../services/productsService'
 
 export interface Notice {
   id?: string
@@ -39,8 +38,6 @@ export interface AppState {
   isLoading: boolean
   isExchangesReady: boolean
   showTimeframeDialog: boolean
-  historicalMarkets: string[]
-  apiSupportedTimeframes: string[]
   version: string
   buildDate: number | string
   notices: Notice[]
@@ -53,20 +50,13 @@ const state = {
   isExchangesReady: false,
   showTimeframeDialog: false,
   notices: [],
-  historicalMarkets: [],
-  apiSupportedTimeframes: [],
   version: 'DEV',
   buildDate: 'now',
   focusedPaneId: null
 } as AppState
 
 const actions = {
-  async boot({ commit, dispatch }) {
-    await dispatch('getApiSupportedPairs')
-    commit(
-      'SET_API_SUPPORTED_TIMEFRAMES',
-      import.meta.env.VITE_APP_API_SUPPORTED_TIMEFRAMES
-    )
+  async boot({ commit }) {
     commit('SET_VERSION', import.meta.env.VITE_APP_VERSION)
     commit('SET_BUILD_DATE', import.meta.env.VITE_APP_BUILD_DATE)
   },
@@ -168,10 +158,6 @@ const actions = {
     }
 
     commit('TOGGLE_TIMEFRAME_DIALOG', false)
-  },
-  async getApiSupportedPairs({ commit }) {
-    const markets = await getApiSupportedMarkets()
-    commit('SET_HISTORICAL_MARKETS', markets)
   }
 } as ActionTree<AppState, ModulesState>
 
@@ -201,16 +187,6 @@ const mutations = {
   TOGGLE_TIMEFRAME_DIALOG(state, value) {
     state.showTimeframeDialog =
       typeof value === 'boolean' ? value : !state.showTimeframeDialog
-  },
-  SET_HISTORICAL_MARKETS(state, value) {
-    state.historicalMarkets = value
-  },
-  SET_API_SUPPORTED_TIMEFRAMES(state, value) {
-    if (value && value.trim()) {
-      state.apiSupportedTimeframes = value.split(',')
-    } else {
-      state.apiSupportedTimeframes = []
-    }
   },
   SET_VERSION(state, value) {
     state.version = value

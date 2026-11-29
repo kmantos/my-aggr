@@ -1,7 +1,6 @@
 import store from '@/store'
 import { ProductsData, ProductsStorage } from '@/types/types'
 import { PRODUCTS_EXPIRES_AFTER } from '@/utils/constants'
-import { getApiUrl } from '../utils/helpers'
 import aggregatorService from './aggregatorService'
 import workspacesService from './workspacesService'
 
@@ -484,67 +483,6 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
   }
 }
 
-export async function getApiSupportedMarkets() {
-  let products = import.meta.env.VITE_APP_API_SUPPORTED_PAIRS as
-    | string
-    | string[]
-  if (products && products.length) {
-    products = (products as string).split(',').map(market => market.trim())
-  } else {
-    products = []
-  }
-
-  if (!import.meta.env.VITE_APP_API_URL) {
-    return products
-  }
-
-  const now = Date.now()
-
-  try {
-    const cache = JSON.parse(localStorage.getItem('API_SUPPORTED_PAIRS'))
-
-    if (!cache || !cache.products) {
-      throw new Error('api supported pairs products cache is invalid')
-    }
-
-    if (!cache.products.length) {
-      throw new Error('api supported pairs need a refresh')
-    }
-
-    if (now - cache.timestamp > 1000 * 60 * 5) {
-      throw new Error('api supported pairs products cache has expired')
-    }
-
-    return cache.products
-  } catch (error) {
-    // console.error(error)
-  }
-
-  try {
-    const products = await fetch(getApiUrl('products')).then(response =>
-      response.json()
-    )
-
-    if (!products.length) {
-      throw new Error('invalid supported markets list')
-    }
-
-    localStorage.setItem(
-      'API_SUPPORTED_PAIRS',
-      JSON.stringify({
-        products,
-        timestamp: now
-      })
-    )
-
-    return products
-  } catch (error) {
-    console.error(error)
-  }
-
-  return products
-}
-
 export async function indexProducts(exchangeId: string, symbols: string[]) {
   console.debug(`[products.${exchangeId}] indexed ${symbols.length} products`)
 
@@ -582,10 +520,6 @@ export async function ensureIndexedProducts(filter?: {
 export async function resolvePairs(pairs: string[]) {
   const markets = []
 
-  const historicalMarkets = store.state.app.historicalMarkets
-  // only markets with historical data (all markets until that list loads)
-  const historicalOnly = historicalMarkets.length > 0
-
   for (const exchangeId of store.getters['exchanges/getExchanges']) {
     const symbols = await getExchangeSymbols(exchangeId)
 
@@ -598,10 +532,6 @@ export async function resolvePairs(pairs: string[]) {
         product.type === 'future' ||
         !isAllowedQuote(product.quote)
       ) {
-        continue
-      }
-
-      if (historicalOnly && historicalMarkets.indexOf(product.id) === -1) {
         continue
       }
 

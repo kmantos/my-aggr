@@ -2292,9 +2292,9 @@ export default class Chart {
       return
     }
 
+    // history from Binance candles: timeframes made of whole candles only
     if (
-      store.state.app.apiSupportedTimeframes.indexOf(timeframe.toString()) ===
-      -1
+      !historicalService.supportsTimeframe(timeframe, this.historicalMarkets)
     ) {
       return
     }
@@ -2371,7 +2371,10 @@ export default class Chart {
         this.hasReachedEnd = true
       })
       .then(() => {
-        store.dispatch('app/hideNotice', 'fetching-' + this.paneId)
+        // already hiding when fetches follow each other: nothing to do
+        store
+          .dispatch('app/hideNotice', 'fetching-' + this.paneId)
+          .catch(() => undefined)
 
         setTimeout(() => {
           this.isLoading = false

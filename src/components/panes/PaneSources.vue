@@ -273,25 +273,14 @@ export default class PaneSources extends Vue {
     }, {})
   }
 
-  get historicalMarkets(): string[] {
-    return this.$store.state.app.historicalMarkets
-  }
-
   /**
-   * every usable product (supported quote, no dated futures, charts: only
-   * exchanges and markets with historical data)
+   * every usable product (supported quote, no dated futures, charts: not
+   * the exchanges listed in CHART_HIDDEN_EXCHANGES)
    */
   get products(): Product[] {
     // eslint-disable-next-line @typescript-eslint/no-unused-expressions
     this.productsVersion
 
-    const historical = this.isChart && this.historicalMarkets.length > 0
-    const historicalIndex = historical
-      ? this.historicalMarkets.reduce((acc, id) => {
-          acc[id] = true
-          return acc
-        }, {})
-      : null
     const products = []
 
     for (const exchange of this.exchanges) {
@@ -303,11 +292,7 @@ export default class PaneSources extends Vue {
       }
 
       for (const product of indexedProducts[exchange] as Product[]) {
-        if (
-          product.type === 'future' ||
-          !isAllowedQuote(product.quote) ||
-          (historicalIndex && !historicalIndex[product.id])
-        ) {
+        if (product.type === 'future' || !isAllowedQuote(product.quote)) {
           continue
         }
 

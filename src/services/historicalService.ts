@@ -1,11 +1,9 @@
 import { Bar } from '@/components/chart/chart.d'
 import {
   floorTimestampToTimeframe,
-  getApiUrl,
   handleFetchError,
   isOddTimeframe
 } from '@/utils/helpers'
-import EventEmitter from 'eventemitter3'
 
 import store from '../store'
 import { parseMarket } from './productsService'
@@ -19,30 +17,91 @@ export interface HistoricalResponse {
   initialPrices: InitialPrices
 }
 
-class HistoricalService extends EventEmitter {
-  url: string
+/**
+ * Chart history from Binance public candles (no account, no server of ours):
+ * Binance spot and Binance USDⓈ-M futures markets of a chart get their past
+ * bars, buy / sell volumes come from the taker buy volume of each candle.
+ * Other markets of the chart only have live bars.
+ */
+const SOURCES = {
+  BINANCE: {
+    url: 'https://data-api.binance.vision/api/v3/klines',
+    limit: 1000,
+    // second candles exist on spot only
+    intervals: [1]
+  },
+  BINANCE_FUTURES: {
+    url: 'https://fapi.binance.com/fapi/v1/klines',
+    limit: 1500,
+    intervals: []
+  }
+}
+
+// candle intervals available on both (seconds -> binance name)
+const INTERVALS: { [seconds: number]: string } = {
+  1: '1s',
+  60: '1m',
+  180: '3m',
+  300: '5m',
+  900: '15m',
+  1800: '30m',
+  3600: '1h',
+  7200: '2h',
+  14400: '4h',
+  21600: '6h',
+  28800: '8h',
+  43200: '12h',
+  86400: '1d'
+}
+
+// at most that many requests per market and fetch (older bars load on scroll)
+const MAX_PAGES = 5
+
+class HistoricalService {
   promisesOfData: { [keyword: string]: Promise<HistoricalResponse> } = {}
 
-  constructor() {
-    super()
-
-    this.url = getApiUrl('historical')
-  }
-
+  /**
+   * markets of a chart that have history (Binance spot / USDⓈ-M futures)
+   */
   filterOutUnavailableMarkets(markets: string[]) {
-    return markets.filter(
-      market => store.state.app.historicalMarkets.indexOf(market) !== -1
-    )
+    return markets.filter(market => {
+      const [exchange, pair] = parseMarket(market)
+
+      // coin margined futures (ex: btcusd_perp) are not on that api
+      return !!SOURCES[exchange] && !/_/.test(pair)
+    })
   }
 
-  getApiUrl(from, to, timeframe, markets) {
-    const params = [from, to, (timeframe * 1000).toString()]
+  /**
+   * largest Binance candle interval the timeframe is made of
+   */
+  getBaseInterval(exchange: string, timeframe: number) {
+    let best = 0
 
-    if (markets && markets.length) {
-      params.push(encodeURIComponent(markets.join('+')))
+    for (const seconds in INTERVALS) {
+      const interval = +seconds
+
+      if (
+        interval < 60 &&
+        SOURCES[exchange].intervals.indexOf(interval) === -1
+      ) {
+        continue
+      }
+
+      if (interval <= timeframe && timeframe % interval === 0) {
+        best = Math.max(best, interval)
+      }
     }
 
-    return `${this.url}/${params.join('/')}`
+    return best
+  }
+
+  supportsTimeframe(timeframe: number, markets: string[]) {
+    return markets.some(market => {
+      const [exchange] = parseMarket(market)
+
+      return SOURCES[exchange] && this.getBaseInterval(exchange, timeframe) > 0
+    })
   }
 
   fetch(
@@ -51,224 +110,149 @@ class HistoricalService extends EventEmitter {
     timeframe: number,
     markets: string[]
   ): Promise<HistoricalResponse> {
-    const url = this.getApiUrl(from, to, timeframe, markets)
+    const key = [from, to, timeframe, markets.join('+')].join('/')
 
-    if (this.promisesOfData[url]) {
-      return this.promisesOfData[url]
+    if (this.promisesOfData[key]) {
+      return this.promisesOfData[key]
     }
 
-    this.promisesOfData[url] = fetch(url)
-      .then(async response => {
-        const contentType = response.headers.get('content-type')
-        let json
+    this.promisesOfData[key] = Promise.all(
+      markets.map(market =>
+        this.fetchMarket(market, from, to, timeframe).catch(error => {
+          console.error(`[historical] ${market}`, error)
+          return [] as Bar[]
+        })
+      )
+    )
+      .then(results => {
+        const data = [].concat(...results).sort((a, b) => a.time - b.time)
 
-        if (contentType && contentType.indexOf('application/json') !== -1) {
-          json = await response.json()
-        } else {
-          // text = error
-          throw new Error(await response.text())
-        }
-
-        json.status = response.status
-        return json
-      })
-      .then(json => {
-        if (!json || json.error) {
-          throw new Error(json && json.error ? json.error : 'empty-response')
-        }
-
-        if (json.format !== 'point') {
-          throw new Error('Bad data')
-        }
-
-        if (!json.results.length) {
+        if (!data.length) {
           throw new Error('No more data')
         }
 
-        return this.normalizePoints(
-          json.results,
-          json.columns,
-          timeframe,
-          markets
-        )
+        const initialPrices: InitialPrices = {}
+
+        for (const bar of data) {
+          if (!initialPrices[bar.market]) {
+            initialPrices[bar.market] = bar.close
+          }
+        }
+
+        return {
+          data,
+          from: data[0].time,
+          to: data[data.length - 1].time,
+          initialPrices
+        }
       })
       .catch(err => {
         handleFetchError(err)
 
         throw err
       })
-      .then(data => {
+      .finally(() => {
         store.commit('app/TOGGLE_LOADING', false)
-        delete this.promisesOfData[url]
-
-        return data
+        delete this.promisesOfData[key]
       })
 
-    return this.promisesOfData[url]
+    return this.promisesOfData[key]
   }
-  normalizePoints(data, columns, timeframe, markets: string[]) {
-    const lastClosedBars = {}
-    const initialPrices = {}
 
-    markets = markets.slice()
+  async fetchMarket(
+    market: string,
+    from: number,
+    to: number,
+    timeframe: number
+  ): Promise<Bar[]> {
+    const [exchange, pair] = parseMarket(market)
+    const source = SOURCES[exchange]
+    const baseInterval = source ? this.getBaseInterval(exchange, timeframe) : 0
 
-    if (!data || !data.length) {
-      return data
+    if (!baseInterval) {
+      return []
     }
-
-    // base timestamp of results
-    let firstBarTimestamp: number
-
-    if (Array.isArray(data[0])) {
-      firstBarTimestamp = data[0][0]
-    } else {
-      firstBarTimestamp = +new Date(data[0].time) / 1000
-    }
-
-    markets = [...markets]
 
     const isOdd = isOddTimeframe(timeframe)
     const preferQuoteCurrencySize = store.state.settings.preferQuoteCurrencySize
+    const bars: { [time: number]: Bar & { market: string } } = {}
 
-    for (let i = 0; i < data.length; i++) {
-      if (!data[i].time && data[i][0]) {
-        // new format is array, transform into objet
-        data[i] = {
-          time:
-            typeof columns['time'] !== 'undefined'
-              ? data[i][columns['time']]
-              : 0,
-          cbuy:
-            typeof columns['cbuy'] !== 'undefined'
-              ? data[i][columns['cbuy']]
-              : 0,
-          close:
-            typeof columns['close'] !== 'undefined'
-              ? data[i][columns['close']]
-              : 0,
-          csell:
-            typeof columns['csell'] !== 'undefined'
-              ? data[i][columns['csell']]
-              : 0,
-          high:
-            typeof columns['high'] !== 'undefined'
-              ? data[i][columns['high']]
-              : 0,
-          lbuy:
-            typeof columns['lbuy'] !== 'undefined'
-              ? data[i][columns['lbuy']]
-              : 0,
-          low:
-            typeof columns['low'] !== 'undefined' ? data[i][columns['low']] : 0,
-          lsell:
-            typeof columns['lsell'] !== 'undefined'
-              ? data[i][columns['lsell']]
-              : 0,
-          market:
-            typeof columns['market'] !== 'undefined'
-              ? data[i][columns['market']]
-              : 0,
-          open:
-            typeof columns['open'] !== 'undefined'
-              ? data[i][columns['open']]
-              : 0,
-          vbuy:
-            typeof columns['vbuy'] !== 'undefined'
-              ? data[i][columns['vbuy']]
-              : 0,
-          vsell:
-            typeof columns['vsell'] !== 'undefined'
-              ? data[i][columns['vsell']]
-              : 0
-        }
-      } else {
-        // pending bar was sent
-        if (!lastClosedBars[data[i].market]) {
-          // get latest bar for that market
-          for (let j = i - 1; j >= 0; j--) {
-            if (data[j].market === data[i].market) {
-              lastClosedBars[data[i].market] = data[j]
-              break
-            }
-          }
-        }
+    let start = from
+    let pages = 0
 
-        // format pending bar time floored to timeframe
-        data[i].time = floorTimestampToTimeframe(
-          data[i].time / 1000,
+    while (start < to && pages++ < MAX_PAGES) {
+      const url =
+        `${source.url}?symbol=${pair.toUpperCase()}` +
+        `&interval=${INTERVALS[baseInterval]}` +
+        `&startTime=${Math.floor(start)}&endTime=${Math.floor(to) - 1}` +
+        `&limit=${source.limit}`
+
+      const response = await fetch(url)
+
+      if (!response.ok) {
+        throw new Error(`${exchange} history: ${response.status}`)
+      }
+
+      const candles = await response.json()
+
+      if (!Array.isArray(candles) || !candles.length) {
+        break
+      }
+
+      for (const candle of candles) {
+        // [openTime, open, high, low, close, baseVolume, closeTime,
+        //  quoteVolume, trades, takerBuyBase, takerBuyQuote, ...]
+        const time = floorTimestampToTimeframe(
+          candle[0] / 1000,
           timeframe,
           isOdd
         )
+        const volume = preferQuoteCurrencySize ? +candle[7] : +candle[5]
+        const buyVolume = preferQuoteCurrencySize ? +candle[10] : +candle[9]
+        const buyRatio = volume ? buyVolume / volume : 0.5
+        const trades = +candle[8]
 
-        if (
-          !preferQuoteCurrencySize &&
-          (data[i].vbuy || data[i].vsell) &&
-          data[i].close
-        ) {
-          data[i].vbuy = data[i].vbuy / data[i].close
-          data[i].vsell = data[i].vsell / data[i].close
+        let bar = bars[time]
+
+        if (!bar) {
+          bar = bars[time] = {
+            time,
+            market,
+            exchange,
+            pair,
+            open: +candle[1],
+            high: +candle[2],
+            low: +candle[3],
+            close: +candle[4],
+            vbuy: 0,
+            vsell: 0,
+            cbuy: 0,
+            csell: 0,
+            lbuy: 0,
+            lsell: 0
+          }
+        } else {
+          bar.high = Math.max(bar.high, +candle[2])
+          bar.low = Math.min(bar.low, +candle[3])
+          bar.close = +candle[4]
         }
 
-        if (
-          !lastClosedBars[data[i].market] ||
-          lastClosedBars[data[i].market].time < data[i].time
-        ) {
-          // store reference bar for this market (either because it didn't exist or because reference bar time is < than pending bar time)
-          lastClosedBars[data[i].market] = data[i]
-        } else if (lastClosedBars[data[i].market] !== data[i]) {
-          lastClosedBars[data[i].market].vbuy += data[i].vbuy
-          lastClosedBars[data[i].market].vsell += data[i].vsell
-          lastClosedBars[data[i].market].cbuy += data[i].cbuy
-          lastClosedBars[data[i].market].csell += data[i].csell
-          lastClosedBars[data[i].market].lbuy += data[i].lbuy
-          lastClosedBars[data[i].market].lsell += data[i].lsell
-          lastClosedBars[data[i].market].high = Math.max(
-            data[i].high,
-            lastClosedBars[data[i].market].high
-          )
-          lastClosedBars[data[i].market].low = Math.min(
-            data[i].low,
-            lastClosedBars[data[i].market].low
-          )
-          lastClosedBars[data[i].market].close = data[i].close
-
-          data.splice(i, 1)
-          i--
-          continue
-        }
+        bar.vbuy += buyVolume
+        bar.vsell += volume - buyVolume
+        bar.cbuy += Math.round(trades * buyRatio)
+        bar.csell += trades - Math.round(trades * buyRatio)
       }
 
-      if (!initialPrices[data[i].market]) {
-        initialPrices[data[i].market] = data[i].close
+      const lastOpenTime = candles[candles.length - 1][0]
+
+      if (candles.length < source.limit) {
+        break
       }
 
-      if (
-        !preferQuoteCurrencySize &&
-        (data[i].vbuy || data[i].vsell) &&
-        data[i].close
-      ) {
-        data[i].vbuy = data[i].vbuy / data[i].close
-        data[i].vsell = data[i].vsell / data[i].close
-      }
-
-      if (data[i].time === firstBarTimestamp) {
-        const marketIndex = markets.indexOf(data[i].market)
-
-        markets.splice(marketIndex, 1)
-      }
-
-      const [exchange, pair] = parseMarket(data[i].market)
-      data[i].exchange = exchange
-      data[i].pair = pair
+      start = lastOpenTime + baseInterval * 1000
     }
 
-    return {
-      data,
-      markets,
-      from: data[0].time,
-      to: data[data.length - 1].time,
-      initialPrices
-    }
+    return Object.values(bars)
   }
 }
 
