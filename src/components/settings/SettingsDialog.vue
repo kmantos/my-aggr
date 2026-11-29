@@ -23,12 +23,7 @@
       <div class="settings-section">
         <div class="workspaces__header">
           <div class="settings-section__title mb0">Workspaces</div>
-          <Btn
-            type="button"
-            class="btn -small"
-            :loading="fetchingWords"
-            @click="createBlankWorkspace"
-          >
+          <Btn type="button" class="btn -small" @click="createBlankWorkspace">
             <i class="icon-plus mr4"></i> New
           </Btn>
         </div>
@@ -291,8 +286,7 @@ export default {
       currentWorkspace: null,
       workspaces: [],
       workspaceDropdownId: null,
-      workspaceDropdownTrigger: null,
-      fetchingWords: false
+      workspaceDropdownTrigger: null
     }
   },
   computed: {
@@ -405,38 +399,10 @@ export default {
     },
 
     async createBlankWorkspace() {
-      const fetchWithTimeout = async (url, options, timeout = 5000) => {
-        return Promise.race([
-          fetch(url, options),
-          new Promise((_, reject) =>
-            setTimeout(() => reject(new Error('Request timed out')), timeout)
-          )
-        ])
-      }
-
-      let randomName = 'Untitled'
-      try {
-        this.fetchingWords = true
-        const response = await fetchWithTimeout(
-          'https://random-word-api.herokuapp.com/word?number=2',
-          undefined,
-          3000 // Set timeout to 3 seconds
-        )
-        const words = await response.json()
-        randomName = words
-          .map(word => word[0].toUpperCase() + word.slice(1))
-          .join('')
-      } catch (error) {
-        console.error('Failed to fetch random name:', error)
-      } finally {
-        this.fetchingWords = false
-      }
-
       const name = await dialogService.prompt({
         label: 'Name',
-        input: randomName,
         action: 'New workspace',
-        placeholder: 'Name (or leave empty)',
+        placeholder: 'Workspace name',
         submitLabel: 'Create'
       })
 

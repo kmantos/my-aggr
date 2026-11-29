@@ -12,7 +12,6 @@ import {
 import {
   downloadAnything,
   parseVersion,
-  randomString,
   slugify,
   uniqueName
 } from '@/utils/helpers'
@@ -454,9 +453,12 @@ class WorkspacesService {
   async makeUniqueWorkspace(workspace: Workspace) {
     const workspaces = await this.getWorkspaces()
 
+    // no name given: generic one ("Workspace", "Workspace 2"...)
     workspace.name = uniqueName(
-      workspace.name || randomString(4),
-      workspaces.map(w => w.name)
+      workspace.name || 'Workspace',
+      workspaces.map(w => w.name),
+      false,
+      ' 2'
     )
 
     workspace.id = uniqueName(
