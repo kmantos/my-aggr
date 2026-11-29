@@ -10,7 +10,12 @@ import {
 } from './productsService'
 import { MarketAlert } from './alertService'
 import defaultThresholds from '@/store/defaultThresholds.json'
-import { IS_CAR_BROWSER, isDesktopDevice } from '@/utils/constants'
+import {
+  IS_CAR_BROWSER,
+  isDesktopDevice,
+  TRADE_BUY_COLOR,
+  TRADE_SELL_COLOR
+} from '@/utils/constants'
 
 export const databaseUpgrades = {
   0: (db: IDBPDatabase<any>) => {
@@ -838,32 +843,8 @@ export const workspaceUpgrades = {
 
     delete workspace.states.panes
   },
-  29: (workspace: Workspace) => {
-    // trades and liquidations of every trades pane use the same green / red
-    // colors (per level, like the default trades thresholds)
-    const colors = defaultThresholds.thresholds.map(threshold => ({
-      buyColor: threshold.buyColor,
-      sellColor: threshold.sellColor
-    }))
-    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
-
-    for (const paneId in panes) {
-      const state = workspace.states[paneId]
-
-      if (!/^trades/.test(panes[paneId].type) || !state) {
-        continue
-      }
-
-      for (const key of ['thresholds', 'liquidations']) {
-        if (!Array.isArray(state[key])) {
-          continue
-        }
-
-        state[key].forEach((threshold, index) => {
-          Object.assign(threshold, colors[Math.min(index, colors.length - 1)])
-        })
-      }
-    }
+  29: () => {
+    // per threshold green / red colors: superseded by 35 (one color per pane)
   },
   30: (workspace: Workspace) => {
     // the site has chart and trades ("trades-lite") panes only: legacy trades
@@ -954,5 +935,32 @@ export const workspaceUpgrades = {
       workspace.states.settings || (workspace.states.settings = {})
 
     settings.tradeRowsBySize = isDesktopDevice()
+  },
+  35: (workspace: Workspace) => {
+    // trades panes: one flat buy / sell color per pane (muted green / red),
+    // shared by trades and liquidations, no color per threshold anymore
+    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
+
+    for (const paneId in panes) {
+      const state = workspace.states[paneId]
+
+      if (!/^trades/.test(panes[paneId].type) || !state) {
+        continue
+      }
+
+      state.buyColor = TRADE_BUY_COLOR
+      state.sellColor = TRADE_SELL_COLOR
+      delete state.singleColorTrades
+      delete state.singleColorLiquidations
+
+      for (const key of ['thresholds', 'liquidations']) {
+        if (Array.isArray(state[key])) {
+          for (const threshold of state[key]) {
+            delete threshold.buyColor
+            delete threshold.sellColor
+          }
+        }
+      }
+    }
   }
 }

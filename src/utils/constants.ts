@@ -24,3 +24,7 @@ export const ACCENT_COLOR = 'rgb(0, 209, 178)'
 export const ALERT_LINE_COLOR = 'rgb(195,196,199)'
 export const ALERT_LINE_STYLE = 2 // dashed
 export const ALERT_LINE_WIDTH = 1
+
+// trades panes: default buy / sell row colors (muted green / red)
+export const TRADE_BUY_COLOR = 'rgb(38, 166, 154)'
+export const TRADE_SELL_COLOR = 'rgb(239, 83, 80)'

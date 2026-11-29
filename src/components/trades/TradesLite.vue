@@ -190,10 +190,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
           this.prepareDisplaySettings()
           this.refreshColumnsWidth()
 
-          if (/^singleColor/.test(mutation.payload)) {
-            this.prepareColors()
-          }
-
           this.renderHistory()
           break
         case this.paneId + '/SET_THRESHOLD_AUDIO':
@@ -206,7 +202,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
           this.prepareAudio(false)
           break
         case 'settings/SET_BACKGROUND_COLOR':
-        case this.paneId + '/SET_THRESHOLD_COLOR':
+        case this.paneId + '/SET_COLOR':
         case this.paneId + '/SET_THRESHOLD_AMOUNT':
         case this.paneId + '/TOGGLE_THRESHOLD_MAX':
         case this.paneId + '/DELETE_THRESHOLD':
@@ -337,33 +333,20 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
   }
 
-  getThresholdsByType(type: TradeType | string): Threshold[] {
+  getThresholdsByType(
+    type: TradeType | string
+  ): (Threshold & { buyColor: string; sellColor: string })[] {
     const paneSettings = this.$store.state[this.paneId] as TradesPaneState
-    const isLiquidation = +type === TradeType.liquidation
-    const thresholds = isLiquidation
-      ? paneSettings.liquidations
-      : paneSettings.thresholds
-    const singleColor = isLiquidation
-      ? paneSettings.singleColorLiquidations
-      : paneSettings.singleColorTrades
+    const thresholds =
+      +type === TradeType.liquidation
+        ? paneSettings.liquidations
+        : paneSettings.thresholds
 
-    if (!singleColor || !thresholds[1]) {
-      return thresholds
-    }
-
-    // every threshold in the main colors (the ones shown in the settings)
-    const opaque = color => {
-      const rgb = splitColorCode(color)
-      rgb[3] = 1
-      return joinRgba(rgb)
-    }
-    const buyColor = opaque(thresholds[1].buyColor)
-    const sellColor = opaque(thresholds[1].sellColor)
-
+    // one flat buy / sell color for every row of the pane
     return thresholds.map(threshold => ({
       ...threshold,
-      buyColor,
-      sellColor
+      buyColor: paneSettings.buyColor,
+      sellColor: paneSettings.sellColor
     }))
   }
 
@@ -482,25 +465,13 @@ export default class TradesLite extends Mixins(PaneMixin) {
     const style = getComputedStyle(document.documentElement)
     this.themeBase = style.getPropertyValue('--theme-base')
 
-    let baseColorThreshold
+    const paneSettings = this.$store.state[this.paneId] as TradesPaneState
 
-    if (this.filters[TradeType.trade]) {
-      baseColorThreshold =
-        this.$store.state[this.paneId].thresholds[
-          this.$store.state[this.paneId].thresholds.length - 2
-        ]
-    } else {
-      baseColorThreshold =
-        this.$store.state[this.paneId].liquidations[
-          this.$store.state[this.paneId].thresholds.length - 2
-        ]
-    }
-
-    this.buyColorBase = baseColorThreshold.buyColor
+    this.buyColorBase = paneSettings.buyColor
     this.buyColor100 = joinRgba(
       getLinearShade(splitColorCode(this.buyColorBase), 0.25)
     )
-    this.sellColorBase = baseColorThreshold.sellColor
+    this.sellColorBase = paneSettings.sellColor
     this.sellColor100 = joinRgba(
       getLinearShade(splitColorCode(this.sellColorBase), 0.25)
     )
@@ -540,7 +511,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
     const ranges = []
     let significantAmount
-    const total = thresholds.length * GRADIENT_DETAIL
 
     // loop through thresholds
     // thresholds [0, 1, 2, 3]
@@ -604,7 +574,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
         )
         const buyText = getLinearShadeText(
           buyTextColor,
-          0.5 + Math.min(1, (i * GRADIENT_DETAIL + j) / total),
+          1,
           Math.exp(1 - buyAlpha) / 5
         )
 
@@ -627,7 +597,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
         )
         const sellText = getLinearShadeText(
           sellTextColor,
-          0.5 + Math.min(1, (i * GRADIENT_DETAIL + j) / total),
+          1,
           Math.exp(1 - sellAlpha) / 5
         )
 

@@ -43,38 +43,6 @@
             </div>
           </td>
           <td
-            class="table-action thresholds-table__color"
-            :class="{ '-off': colorsDisabled }"
-          >
-            <color-picker-control
-              label="Buy color"
-              :value="threshold.buyColor"
-              @input="
-                $store.commit(paneId + '/SET_THRESHOLD_COLOR', {
-                  id: threshold.id,
-                  side: 'buyColor',
-                  value: $event
-                })
-              "
-            ></color-picker-control>
-          </td>
-          <td
-            class="table-action thresholds-table__color"
-            :class="{ '-off': colorsDisabled }"
-          >
-            <color-picker-control
-              label="Sell color"
-              :value="threshold.sellColor"
-              @input="
-                $store.commit(paneId + '/SET_THRESHOLD_COLOR', {
-                  id: threshold.id,
-                  side: 'sellColor',
-                  value: $event
-                })
-              "
-            ></color-picker-control>
-          </td>
-          <td
             v-if="useAudio"
             class="thresholds-table__audio table-action"
             @click="openThresholdAudio(threshold.id)"
@@ -123,14 +91,12 @@ import { formatAmount } from '@/services/productsService'
 
 import dialogService from '@/services/dialogService'
 import ThresholdAudioDialog from '../trades/audio/ThresholdAudioDialog.vue'
-import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 import { Threshold } from '@/store/panesSettings/trades'
 import ThresholdDropdown from './ThresholdDropdown.vue'
 
 @Component({
   name: 'Thresholds',
   components: {
-    ColorPickerControl,
     ThresholdDropdown
   },
   props: {
@@ -148,11 +114,6 @@ import ThresholdDropdown from './ThresholdDropdown.vue'
     type: {
       type: String,
       default: 'thresholds'
-    },
-    // "only the 2 main colors" is on: per threshold colors look disabled
-    colorsDisabled: {
-      type: Boolean,
-      default: false
     }
   }
 })
@@ -242,12 +203,6 @@ export default class Thresholds extends Vue {
 }
 
 .thresholds-table {
-  &__color.-off {
-    opacity: 0.35;
-    filter: grayscale(1);
-    pointer-events: none;
-  }
-
   &__threshold {
     display: flex;
     align-items: center;

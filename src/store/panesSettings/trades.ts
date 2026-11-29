@@ -3,14 +3,12 @@ import { MutationTree, ActionTree, GetterTree, Module } from 'vuex'
 import Vue from 'vue'
 import { parseAmount, randomString } from '@/utils/helpers'
 import { ModulesState } from '..'
-import { getLogShade, joinRgba, splitColorCode } from '@/utils/colors'
+import { TRADE_BUY_COLOR, TRADE_SELL_COLOR } from '@/utils/constants'
 import defaultTresholds from '@/store/defaultThresholds.json'
 
 export interface Threshold {
   id: string
   amount: number
-  buyColor: string
-  sellColor: string
   buyAudio: string
   sellAudio: string
   max?: boolean
@@ -27,9 +25,9 @@ export interface TradesPaneState {
   showPrices: boolean
   showTrades: boolean
   showLiquidations: boolean
-  // every row in the 2 main colors (no shade per threshold)
-  singleColorTrades: boolean
-  singleColorLiquidations: boolean
+  // one buy / sell color for the whole pane (trades and liquidations)
+  buyColor: string
+  sellColor: string
 }
 
 const getters = {
@@ -59,8 +57,8 @@ const state = {
   // new trades panes: trades only (liquidations have their own pane)
   showLiquidations: false,
   showPrices: true,
-  singleColorTrades: false,
-  singleColorLiquidations: false
+  buyColor: TRADE_BUY_COLOR,
+  sellColor: TRADE_SELL_COLOR
 } as TradesPaneState
 
 const actions = {
@@ -80,49 +78,6 @@ const actions = {
     ) {
       state.liquidations = defaultTresholds.liquidations
     }
-  },
-  generateSwatch(
-    { state },
-    {
-      color,
-      side,
-      type = 'thresholds',
-      baseVariance = 0.15
-    }: {
-      color: string
-      side: 'buy' | 'sell'
-      type: 'thresholds' | 'liquidations'
-      baseVariance: number
-    }
-  ) {
-    const count = state[type].length
-    const baseMultipler = (count / 2) * -baseVariance
-    const colorRgb = color ? splitColorCode(color) : null
-    const name = `${side}Color`
-
-    if (!colorRgb) {
-      return
-    }
-
-    for (let i = 0; i < count; i++) {
-      if (i === 1) {
-        state[type][i][name] = joinRgba([
-          colorRgb[0],
-          colorRgb[1],
-          colorRgb[2],
-          (colorRgb[3] || 1) * 0.8
-        ])
-      } else {
-        const buyScaled = getLogShade(
-          colorRgb,
-          baseMultipler + baseVariance * (i ? i : -0.5)
-        )
-        if (!i) {
-          buyScaled[3] = 0.5
-        }
-        state[type][i][name] = joinRgba(buyScaled)
-      }
-    }
   }
 } as ActionTree<TradesPaneState, ModulesState>
 
@@ -141,6 +96,9 @@ const mutations = {
   TOGGLE_PREFERENCE(state, key) {
     state[key] = !state[key]
   },
+  SET_COLOR(state, { side, value }: { side: 'buy' | 'sell'; value: string }) {
+    state[side + 'Color'] = value
+  },
   SET_THRESHOLD_AMOUNT(state, { id, value }) {
     const threshold = this.getters[state._id + '/getThreshold'](id)
 
@@ -153,17 +111,6 @@ const mutations = {
 
     if (threshold) {
       Vue.set(threshold, 'max', !threshold.max)
-    }
-  },
-  SET_THRESHOLD_COLOR(state, { id, side, value }) {
-    if (!id) {
-      return
-    }
-
-    const threshold = this.getters[state._id + '/getThreshold'](id)
-
-    if (threshold) {
-      threshold[side] = value
     }
   },
   SET_THRESHOLD_AUDIO(state, { id, buyAudio, sellAudio }) {
@@ -188,8 +135,6 @@ const mutations = {
     state[type].push({
       id: randomString(8),
       amount: state[type][state[type].length - 1].amount * 2,
-      buyColor: 'rgb(0, 255, 0)',
-      sellColor: 'rgb(255, 0, 0)',
       buyAudio,
       sellAudio
     })

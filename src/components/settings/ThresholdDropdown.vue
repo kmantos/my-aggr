@@ -1,48 +1,7 @@
 <template>
   <div class="threshold-dropdown">
     <h3>@ {{ formatAmount(threshold.amount) }}</h3>
-    <div class="form-group mb8 threshold-panel__colors">
-      <label>Custom colors</label>
-      <div class="column mt8">
-        <div
-          class="form-group column flex-center"
-          title="When buy"
-          v-tippy="{ placement: 'bottom' }"
-        >
-          <p class="help-text -center mr16 mt0 mb0">Buy</p>
-          <color-picker-control
-            label="Buy color"
-            :value="threshold.buyColor"
-            @input="
-              $store.commit(paneId + '/SET_THRESHOLD_COLOR', {
-                id: threshold.id,
-                side: 'buyColor',
-                value: $event
-              })
-            "
-          ></color-picker-control>
-        </div>
-        <div
-          class="form-group column flex-center"
-          title="When sell"
-          v-tippy="{ placement: 'bottom' }"
-        >
-          <p class="help-text -center mr16 mt0 mb0">Sell</p>
-          <color-picker-control
-            label="Sell color"
-            :value="threshold.sellColor"
-            @input="
-              $store.commit(paneId + '/SET_THRESHOLD_COLOR', {
-                id: threshold.id,
-                side: 'sellColor',
-                value: $event
-              })
-            "
-          ></color-picker-control>
-        </div>
-      </div>
-    </div>
-    <button type="button" class="btn -red mt16" @click="removeThreshold">
+    <button type="button" class="btn -red mt8" @click="removeThreshold">
       <i class="icon-trash mr8"></i> Remove
     </button>
   </div>
@@ -53,13 +12,10 @@ import { Component, Vue } from 'vue-property-decorator'
 import dialogService from '../../services/dialogService'
 import { formatAmount } from '../../services/productsService'
 import { Threshold } from '../../store/panesSettings/trades'
-import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 
 @Component({
   name: 'ThresholdDropdown',
-  components: {
-    ColorPickerControl
-  },
+  components: {},
   props: {
     paneId: {
       type: String,

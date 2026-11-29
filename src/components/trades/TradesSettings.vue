@@ -1,5 +1,30 @@
 <template>
   <div>
+    <div
+      v-if="!tab || tab === 'thresholds'"
+      class="form-group trades-settings__colors"
+    >
+      <label class="-center mb0 mr8">Colors</label>
+      <color-picker-control
+        :value="buyColor"
+        label="Buy color"
+        title="Buys (trades and liquidations)"
+        v-tippy
+        @input="
+          $store.commit(paneId + '/SET_COLOR', { side: 'buy', value: $event })
+        "
+      />
+      <color-picker-control
+        class="ml8"
+        :value="sellColor"
+        label="Sell color"
+        title="Sells (trades and liquidations)"
+        v-tippy
+        @input="
+          $store.commit(paneId + '/SET_COLOR', { side: 'sell', value: $event })
+        "
+      />
+    </div>
     <ToggableSection
       v-if="!tab || tab === 'thresholds'"
       :auto-open="!!tab"
@@ -22,24 +47,6 @@
         </label>
         <div class="toggable-section__title ml16">Trades</div>
         <span class="badge -outline ml8 mrauto">{{ thresholds.length }}</span>
-        <label
-          class="checkbox-control -extra-small mr0"
-          title="Only these 2 colors (no shade per threshold)"
-          v-tippy
-          @click.stop
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="singleColorTrades"
-            @change="
-              $store.commit(paneId + '/TOGGLE_PREFERENCE', 'singleColorTrades')
-            "
-          />
-          <div></div>
-        </label>
-        <ThresholdColor :pane-id="paneId" type="thresholds" side="buy" />
-        <ThresholdColor :pane-id="paneId" type="thresholds" side="sell" />
       </template>
       <div class="form-group">
         <thresholds
@@ -47,7 +54,6 @@
           :thresholds="thresholds"
           label="Trades"
           type="thresholds"
-          :colors-disabled="singleColorTrades"
         />
       </div>
     </ToggableSection>
@@ -75,27 +81,6 @@
         </label>
         <div class="toggable-section__title ml16">Liquidations</div>
         <span class="badge -outline ml8 mrauto">{{ liquidations.length }}</span>
-        <label
-          class="checkbox-control -extra-small mr0"
-          title="Only these 2 colors (no shade per threshold)"
-          v-tippy
-          @click.stop
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="singleColorLiquidations"
-            @change="
-              $store.commit(
-                paneId + '/TOGGLE_PREFERENCE',
-                'singleColorLiquidations'
-              )
-            "
-          />
-          <div></div>
-        </label>
-        <ThresholdColor :pane-id="paneId" type="liquidations" side="buy" />
-        <ThresholdColor :pane-id="paneId" type="liquidations" side="sell" />
       </template>
       <div class="form-group">
         <thresholds
@@ -103,7 +88,6 @@
           :thresholds="liquidations"
           label="Liquidations"
           type="liquidations"
-          :colors-disabled="singleColorLiquidations"
         />
       </div>
     </ToggableSection>
@@ -230,12 +214,12 @@ import { Component, Vue, Watch } from 'vue-property-decorator'
 import Thresholds from '@/components/settings/Thresholds.vue'
 import { formatAmount } from '@/services/productsService'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
-import ThresholdColor from '@/components/trades/ThresholdColor.vue'
+import ColorPickerControl from '@/components/framework/picker/ColorPickerControl.vue'
 
 @Component({
   components: {
     Thresholds,
-    ThresholdColor,
+    ColorPickerControl,
     ToggableSection
   },
   name: 'TradesSettings',
@@ -297,13 +281,12 @@ export default class TradesSettings extends Vue {
     return (this.$store.state[this.paneId] as TradesPaneState).audioThreshold
   }
 
-  get singleColorTrades() {
-    return (this.$store.state[this.paneId] as TradesPaneState).singleColorTrades
+  get buyColor() {
+    return (this.$store.state[this.paneId] as TradesPaneState).buyColor
   }
 
-  get singleColorLiquidations() {
-    return (this.$store.state[this.paneId] as TradesPaneState)
-      .singleColorLiquidations
+  get sellColor() {
+    return (this.$store.state[this.paneId] as TradesPaneState).sellColor
   }
 
   get muted() {
@@ -346,5 +329,11 @@ export default class TradesSettings extends Vue {
 <style scoped lang="scss">
 .thresholds {
   pointer-events: all;
+}
+
+.trades-settings__colors {
+  display: flex;
+  align-items: center;
+  padding: 0.5rem 0 1rem;
 }
 </style>
