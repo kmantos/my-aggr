@@ -33,6 +33,8 @@
         :is="gridItem.type"
         :paneId="gridItem.i"
         @dblclick.native="onPaneDoubleClick"
+        @touchstart.native.capture="onPaneTouchStart"
+        @touchend.native.capture="onPaneTouchEnd"
       ></component>
     </grid-item>
   </grid-layout>
@@ -64,6 +66,11 @@ export default class Panes extends Vue {
 
   private _resizeTimeout: number
   private _maximizedPaneId
+  // double tap detection (charts take touches for panning, so phones never
+  // send them a dblclick)
+  private _lastTap: { time: number; x: number; y: number }
+  private _touchStart: { x: number; y: number; fingers: number }
+  private _lastTouchToggle = 0
 
   $refs!: {
     panes: PaneMixin[]
@@ -101,15 +108,77 @@ export default class Panes extends Vue {
    * (like TradingView)
    */
   onPaneDoubleClick(event: MouseEvent) {
-    const target = event.target as HTMLElement
+    // already handled as a double tap
+    if (Date.now() - this._lastTouchToggle < 800) {
+      return
+    }
 
+    if (this.toggleFromTarget(event.target as HTMLElement)) {
+      this.toggleMaximize((event.currentTarget as HTMLElement).parentElement)
+    }
+  }
+
+  onPaneTouchStart(event: TouchEvent) {
+    const touch = event.touches[0]
+
+    this._touchStart = {
+      x: touch.clientX,
+      y: touch.clientY,
+      fingers: event.touches.length
+    }
+  }
+
+  onPaneTouchEnd(event: TouchEvent) {
+    const start = this._touchStart
+    const touch = event.changedTouches[0]
+
+    // a tap: one finger, (almost) no movement
+    if (
+      !start ||
+      start.fingers > 1 ||
+      event.touches.length ||
+      Math.abs(touch.clientX - start.x) + Math.abs(touch.clientY - start.y) > 12
+    ) {
+      this._lastTap = null
+      return
+    }
+
+    const now = Date.now()
+    const last = this._lastTap
+
+    if (
+      last &&
+      now - last.time < 350 &&
+      Math.abs(touch.clientX - last.x) + Math.abs(touch.clientY - last.y) < 40
+    ) {
+      this._lastTap = null
+
+      if (this.toggleFromTarget(event.target as HTMLElement)) {
+        this._lastTouchToggle = now
+        this.toggleMaximize((event.currentTarget as HTMLElement).parentElement)
+      }
+
+      return
+    }
+
+    this._lastTap = {
+      time: now,
+      x: touch.clientX,
+      y: touch.clientY
+    }
+  }
+
+  /**
+   * should a double click / double tap on this element maximize the pane?
+   */
+  toggleFromTarget(target: HTMLElement) {
     // controls (buttons, inputs, menus...) keep their own double click
     if (
       target.closest(
         'button, a, input, select, textarea, label, [contenteditable], .btn, .dropdown, .dialog'
       )
     ) {
-      return
+      return false
     }
 
     // chart price & time axes: double click resets the axis scale
@@ -121,7 +190,7 @@ export default class Panes extends Vue {
         !row.nextElementSibling && !!row.previousElementSibling
 
       if (cell.cellIndex !== 1 || isTimeAxisRow) {
-        return
+        return false
       }
     }
 
@@ -131,7 +200,7 @@ export default class Panes extends Vue {
       selection.removeAllRanges()
     }
 
-    this.toggleMaximize((event.currentTarget as HTMLElement).parentElement)
+    return true
   }
 
   toggleMaximize(gridItemElement: HTMLElement) {
