@@ -898,7 +898,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.ctx.fillStyle = trade.background
     this.ctx.fillRect(0, this.drawOffset, this.width, height)
 
-    this.drawHistogram(trade, height)
     this.ctx.fillStyle = trade.color
 
     this.drawLogo(
@@ -938,16 +937,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
       this.timeWidth
     )
     this.ctx.font = backupFont
-  }
-
-  drawHistogram(trade, height) {
-    this.ctx.fillStyle = 'rgba(255,255,255,0.05)'
-    this.ctx.fillRect(
-      0,
-      0,
-      Math.min(1, trade.count / 100) * this.width,
-      this.drawOffset + height
-    )
   }
 
   drawPair(trade, height) {
