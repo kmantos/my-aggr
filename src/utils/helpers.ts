@@ -354,6 +354,11 @@ export function getDefaultFontFamily(): string {
   return getComputedStyle(document.body).fontFamily || 'serif'
 }
 
+// prices / amounts / times: the device's modern monospaced font (digits all
+// the same width, numbers don't jitter as they change); see --font-numbers
+export const NUMBERS_FONT_FAMILY =
+  'ui-monospace, "SF Mono", "Cascadia Mono", "Roboto Mono", Menlo, Consolas, monospace'
+
 export function getTimeframeForHuman(timeframe, full?: boolean) {
   if (timeframe === null) {
     return 'ERR!'

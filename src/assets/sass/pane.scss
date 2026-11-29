@@ -263,7 +263,7 @@
     &__price {
       margin-left: 0.5em;
       color: var(--theme-color-50);
-      font-variant-numeric: tabular-nums;
+      font-family: var(--font-numbers);
       text-transform: none;
     }
 

@@ -1,6 +1,6 @@
 import store from '@/store'
 import { getColor } from '@/utils/colors'
-import { getDefaultFontFamily } from '@/utils/helpers'
+import { NUMBERS_FONT_FAMILY } from '@/utils/helpers'
 import {
   ChartOptions,
   ColorType,
@@ -194,7 +194,7 @@ export function getChartLayoutOptions(paneId?: string) {
   const customColorsOptions = {
     layout: {
       textColor: styles.getPropertyValue('--theme-color-100'),
-      fontFamily: getDefaultFontFamily(),
+      fontFamily: NUMBERS_FONT_FAMILY,
       borderColor: transColor,
       fontSize: getChartFontSize(paneId)
     }

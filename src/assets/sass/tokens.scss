@@ -16,6 +16,9 @@
   --text-md: 0.9375rem;
   --text-lg: 1.0625rem;
 
+  --font-numbers: ui-monospace, 'SF Mono', 'Cascadia Mono', 'Roboto Mono',
+    Menlo, Consolas, monospace;
+
   // calm surfaces: hairline borders, soft shadows, frosted glass
   --border-soft: var(--theme-color-o10);
   --shadow-soft: 0 16px 48px -16px rgba(0, 0, 0, 0.55);
