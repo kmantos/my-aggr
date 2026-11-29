@@ -42,7 +42,10 @@
               </small>
             </div>
           </td>
-          <td class="table-action">
+          <td
+            class="table-action thresholds-table__color"
+            :class="{ '-off': colorsDisabled }"
+          >
             <color-picker-control
               label="Buy color"
               :value="threshold.buyColor"
@@ -55,7 +58,10 @@
               "
             ></color-picker-control>
           </td>
-          <td class="table-action">
+          <td
+            class="table-action thresholds-table__color"
+            :class="{ '-off': colorsDisabled }"
+          >
             <color-picker-control
               label="Sell color"
               :value="threshold.sellColor"
@@ -142,6 +148,11 @@ import ThresholdDropdown from './ThresholdDropdown.vue'
     type: {
       type: String,
       default: 'thresholds'
+    },
+    // "only the 2 main colors" is on: per threshold colors look disabled
+    colorsDisabled: {
+      type: Boolean,
+      default: false
     }
   }
 })
@@ -231,6 +242,12 @@ export default class Thresholds extends Vue {
 }
 
 .thresholds-table {
+  &__color.-off {
+    opacity: 0.35;
+    filter: grayscale(1);
+    pointer-events: none;
+  }
+
   &__threshold {
     display: flex;
     align-items: center;

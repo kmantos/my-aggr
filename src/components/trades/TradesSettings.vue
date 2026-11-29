@@ -47,6 +47,7 @@
           :thresholds="thresholds"
           label="Trades"
           type="thresholds"
+          :colors-disabled="singleColorTrades"
         />
       </div>
     </ToggableSection>
@@ -102,6 +103,7 @@
           :thresholds="liquidations"
           label="Liquidations"
           type="liquidations"
+          :colors-disabled="singleColorLiquidations"
         />
       </div>
     </ToggableSection>
