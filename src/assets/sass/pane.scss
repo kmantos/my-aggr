@@ -58,6 +58,25 @@
       }
     }
 
+    // thin, discreet line where panes touch (pane titles can be hidden)
+    &.-edge-left:not(.-maximized):after,
+    &.-edge-top:not(.-maximized):after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      z-index: 2;
+      pointer-events: none;
+      border: 0 solid rgba(128, 128, 128, 0.45);
+    }
+
+    &.-edge-left:not(.-maximized):after {
+      border-left-width: 1px;
+    }
+
+    &.-edge-top:not(.-maximized):after {
+      border-top-width: 1px;
+    }
+
     &.vue-grid-placeholder {
       background-color: var(--theme-background-300);
     }

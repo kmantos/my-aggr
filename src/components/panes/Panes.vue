@@ -23,6 +23,10 @@
       :w="gridItem.w"
       :h="gridItem.h"
       :i="gridItem.i"
+      :class="{
+        '-edge-left': gridItem.x > 0,
+        '-edge-top': gridItem.y > 0
+      }"
       @container-resized="onContainerResized"
       @resized="onItemResized"
     >
