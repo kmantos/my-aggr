@@ -2,14 +2,14 @@
   <div class="status-settings">
     <section>
       <h4 class="status-settings__title">Exchanges</h4>
-      <table class="table status-settings__table">
+      <table class="table status-settings__table -exchanges">
         <thead>
           <tr>
             <th>Exchange</th>
             <th>Status</th>
             <th class="text-right">Markets</th>
             <th class="text-right">Trades/s</th>
-            <th class="text-right">Last trade</th>
+            <th class="text-right">Last</th>
           </tr>
         </thead>
         <tbody>
@@ -20,12 +20,14 @@
                 {{ row.name }}
               </span>
             </td>
-            <td>
+            <td :title="stateLabels[row.state]">
               <span
                 class="status-settings__dot"
                 :class="'-' + row.state"
               ></span>
-              {{ stateLabels[row.state] }}
+              <span class="status-settings__state">{{
+                stateLabels[row.state]
+              }}</span>
             </td>
             <td class="text-right">{{ row.connected }}/{{ row.expected }}</td>
             <td class="text-right">{{ row.rate }}</td>
@@ -285,10 +287,10 @@ export default class StatusSettings extends Vue {
     const seconds = Math.max(0, Math.round((this.now - time) / 1000))
 
     if (seconds < 60) {
-      return seconds + 's ago'
+      return seconds + 's'
     }
 
-    return Math.round(seconds / 60) + 'm ago'
+    return Math.round(seconds / 60) + 'm'
   }
 
   // reachability only (opaque requests: no data is read)
@@ -356,6 +358,13 @@ export default class StatusSettings extends Vue {
     td,
     th {
       padding: var(--space-1) var(--space-2) var(--space-1) 0;
+      white-space: nowrap;
+    }
+
+    &.-exchanges td:first-child {
+      max-width: 9rem;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
 
     td.text-right,
@@ -370,6 +379,7 @@ export default class StatusSettings extends Vue {
     font-size: var(--text-xs);
     word-break: break-all;
     user-select: text;
+    white-space: normal !important;
   }
 
   &__role {
@@ -385,6 +395,13 @@ export default class StatusSettings extends Vue {
     img {
       width: 1rem;
       height: 1rem;
+    }
+  }
+
+  // phones: the colored dot alone tells the state
+  &__state {
+    @media screen and (max-width: 579px) {
+      display: none;
     }
   }
 

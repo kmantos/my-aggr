@@ -70,6 +70,18 @@ export default class Tabs extends Vue {
   margin: 0;
   height: 2.5rem;
   gap: var(--space-1);
+  // narrow screens: tabs scroll sideways instead of being cut
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  ::v-deep .tab {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
   box-shadow: inset 0 -1px 0 var(--border-soft);
 }
 </style>
