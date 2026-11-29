@@ -783,10 +783,24 @@ class WorkspacesService {
       this.workspace = null
     }
 
-    await deleteDB('aggr')
+    // another tab (or a pending write) can keep the database open: don't wait
+    // forever, the deletion completes once it is released
+    await Promise.race([
+      deleteDB('aggr', {
+        blocked() {
+          console.warn('[workspaces] reset: database still open elsewhere')
+        }
+      }).catch(error => console.error(error)),
+      new Promise(resolve => setTimeout(resolve, 3000))
+    ])
 
-    localStorage.removeItem('workspace')
-    localStorage.removeItem('version')
+    // settings, caches and dismissed notices too: back to a first visit
+    try {
+      localStorage.clear()
+      sessionStorage.clear()
+    } catch (error) {
+      console.error(error)
+    }
   }
 
   async exportDatabase() {

@@ -599,9 +599,11 @@ export default {
           }`
         })
       ) {
-        await workspacesService.reset()
-
-        window.location.reload()
+        try {
+          await workspacesService.reset()
+        } finally {
+          window.location.reload()
+        }
       }
     },
 
