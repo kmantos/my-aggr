@@ -20,131 +20,94 @@
       </tabs>
     </template>
     <div v-if="tab === 'workspaces' && currentWorkspace" class="settings-tab">
-      <div class="column mt16">
-        <button
-          type="button"
-          class="btn -blue -large -cases flex-grow-1 column text-ellipsis"
-          @click="toggleWorkspaceDropdown($event, currentWorkspace.id)"
-        >
-          <i class="icon-dashboard -center mr16"></i>
-
-          <div class="-fill text-left text-ellipsis">
-            <div class="text-ellipsis">
-              {{ currentWorkspace.name }}
-            </div>
-            <small class="text-muted">
-              created {{ currentWorkspace.createdAt }} ago
-            </small>
-          </div>
-          <i class="icon-cog"></i>
-        </button>
-        <dropdown v-model="workspaceDropdownTrigger">
-          <button
-            type="button"
-            class="dropdown-item"
-            @click="openWorkspace(workspaceDropdownId, true)"
-          >
-            <i class="icon-external-link-square-alt"></i>
-            <span>Open in a tab</span>
-          </button>
-          <button
-            type="button"
-            class="dropdown-item"
-            @click="renameWorkspace(workspaceDropdownId)"
-          >
-            <i class="icon-edit"></i>
-            <span>Rename</span>
-          </button>
-          <button
-            type="button"
-            class="dropdown-item"
-            @click="duplicateWorkspace(workspaceDropdownId)"
-          >
-            <i class="icon-copy-paste"></i>
-            <span>Duplicate</span>
-          </button>
-          <button
-            type="button"
-            class="dropdown-item"
-            @click="exportWorkspace(workspaceDropdownId)"
-          >
-            <i class="icon-download"></i>
-            <span>Download</span>
-          </button>
-          <div class="dropdown-divider"></div>
-          <button
-            type="button"
-            class="dropdown-item"
-            @click="removeWorkspace(workspaceDropdownId)"
-          >
-            <i class="icon-cross"></i>
-            <span>Remove</span>
-          </button>
-        </dropdown>
-        <button
-          type="button"
-          class="btn -text -large -cases ml8"
-          @click="$refs.createWorkspaceDropdown.toggle($event.currentTarget)"
-        >
-          <i class="icon-plus mr4"></i>
-          <span>New</span>
-        </button>
-
-        <dropdown ref="createWorkspaceDropdown">
-          <button type="button" class="dropdown-item" @click="uploadWorkspace">
-            <i class="icon-upload"></i>
-            <span>Upload template file</span>
-          </button>
+      <div class="settings-section">
+        <div class="workspaces__header">
+          <div class="settings-section__title mb0">Workspaces</div>
           <Btn
             type="button"
-            class="dropdown-item -cases"
+            class="btn -small"
             :loading="fetchingWords"
-            @click.stop="createBlankWorkspace"
-            @mousedown.prevent
+            @click="createBlankWorkspace"
           >
-            <i class="icon-plus"></i>
-            <span>Create blank template</span>
+            <i class="icon-plus mr4"></i> New
           </Btn>
-        </dropdown>
+        </div>
+        <table class="table workspaces__list">
+          <tbody>
+            <tr
+              v-for="workspace of workspaces"
+              :key="workspace.id"
+              class="option -action"
+              :class="{ '-current': workspace.id === currentWorkspace.id }"
+              @click="openWorkspace(workspace.id)"
+            >
+              <td class="table-ellipsis text-nowrap">
+                <span class="workspaces__name">{{ workspace.name }}</span>
+                <span
+                  v-if="workspace.id === currentWorkspace.id"
+                  class="workspaces__current"
+                  >Current</span
+                >
+              </td>
+              <td class="table-min text-nowrap text-color-50">
+                updated {{ ago(workspace.updatedAt) }} ago
+              </td>
+              <td class="table-action">
+                <button
+                  type="button"
+                  class="btn -text -small"
+                  @click.stop="toggleWorkspaceDropdown($event, workspace.id)"
+                >
+                  <i class="icon-more"></i>
+                </button>
+              </td>
+            </tr>
+          </tbody>
+        </table>
       </div>
-      <table v-if="workspaces.length" class="table mt8 table--inset">
-        <thead>
-          <tr>
-            <th>Name</th>
-            <th class="text-nowrap">Updated at</th>
-            <th></th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr
-            v-for="workspace of workspaces"
-            :key="workspace.id"
-            class="option -action"
-            @click="openWorkspace(workspace.id)"
-          >
-            <td
-              class="table-input table-ellipsis text-nowrap text-color-base"
-              :class="[workspace.id === currentWorkspace.id && 'text-bold']"
-              v-text="workspace.name"
-              :title="`${workspace.name}<br>created ${ago(
-                workspace.createdAt
-              )} ago`"
-              v-tippy="{ boundary: 'window', placement: 'left' }"
-            ></td>
-            <td class="table-input table-min">
-              {{ ago(workspace.updatedAt) }} ago
-            </td>
-            <td class="table-action -hover">
-              <button
-                class="btn -text -small"
-                @click.stop="toggleWorkspaceDropdown($event, workspace.id)"
-              >
-                <i class="icon-more"></i>
-              </button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <dropdown v-model="workspaceDropdownTrigger">
+        <button
+          type="button"
+          class="dropdown-item"
+          @click="openWorkspace(workspaceDropdownId, true)"
+        >
+          <i class="icon-external-link-square-alt"></i>
+          <span>Open in a tab</span>
+        </button>
+        <button
+          type="button"
+          class="dropdown-item"
+          @click="renameWorkspace(workspaceDropdownId)"
+        >
+          <i class="icon-edit"></i>
+          <span>Rename</span>
+        </button>
+        <button
+          type="button"
+          class="dropdown-item"
+          @click="duplicateWorkspace(workspaceDropdownId)"
+        >
+          <i class="icon-copy-paste"></i>
+          <span>Duplicate</span>
+        </button>
+        <button
+          type="button"
+          class="dropdown-item"
+          @click="exportWorkspace(workspaceDropdownId)"
+        >
+          <i class="icon-download"></i>
+          <span>Download</span>
+        </button>
+        <div class="dropdown-divider"></div>
+        <button
+          type="button"
+          class="dropdown-item"
+          @click="removeWorkspace(workspaceDropdownId)"
+        >
+          <i class="icon-trash"></i>
+          <span>Remove</span>
+        </button>
+      </dropdown>
 
       <div class="settings-section mt16">
         <div class="settings-section__title">Backup</div>
@@ -507,7 +470,7 @@ export default {
       const name = await dialogService.prompt({
         label: 'Name',
         input: randomName,
-        action: 'Name the template',
+        action: 'New workspace',
         placeholder: 'Name (or leave empty)',
         submitLabel: 'Create'
       })
@@ -532,24 +495,6 @@ export default {
         }
 
         await importService.importAnything(file)
-      } catch (error) {
-        this.$store.dispatch('app/showNotice', {
-          title: error.message,
-          type: 'error',
-          timeout: 60000
-        })
-      }
-    },
-
-    async uploadWorkspace() {
-      try {
-        const file = await browseFile()
-
-        if (!file) {
-          return
-        }
-
-        await importService.importWorkspace(file)
       } catch (error) {
         this.$store.dispatch('app/showNotice', {
           title: error.message,
@@ -687,5 +632,29 @@ export default {
     color: var(--theme-color-50);
     font-size: var(--text-sm);
   }
+}
+
+.workspaces__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+
+.workspaces__list {
+  width: 100%;
+
+  tr.-current .workspaces__name {
+    font-weight: 600;
+  }
+}
+
+.workspaces__current {
+  margin-left: var(--space-2);
+  padding: 1px var(--space-2);
+  border-radius: 999px;
+  font-size: var(--text-xs);
+  color: var(--theme-accent-base);
+  border: 1px solid var(--theme-accent-base);
 }
 </style>
