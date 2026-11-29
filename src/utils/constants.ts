@@ -1,8 +1,18 @@
+import { isTouchSupported } from './touchevent'
+
 export const INFRAME = window !== window.top
 // in-car browsers: Tesla, and Android Automotive cars (Polestar, Volvo, GM...)
 export const IS_CAR_BROWSER = /tesla\/|qtcarbrowser|automotive|aaos/i.test(
   navigator.userAgent
 )
+// PC (not a touch screen, a car screen or a wide but short screen)
+export function isDesktopDevice() {
+  return !(
+    isTouchSupported() ||
+    IS_CAR_BROWSER ||
+    (window.innerWidth >= 768 && window.innerHeight < 500)
+  )
+}
 export const MAX_BARS_PER_CHUNKS = 10000
 export const GRID_COLS = 24
 export const PRODUCTS_EXPIRES_AFTER = 1000 * 60 * 60 * 24 * 7

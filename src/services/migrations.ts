@@ -10,7 +10,7 @@ import {
 } from './productsService'
 import { MarketAlert } from './alertService'
 import defaultThresholds from '@/store/defaultThresholds.json'
-import { IS_CAR_BROWSER } from '@/utils/constants'
+import { IS_CAR_BROWSER, isDesktopDevice } from '@/utils/constants'
 
 export const databaseUpgrades = {
   0: (db: IDBPDatabase<any>) => {
@@ -947,5 +947,12 @@ export const workspaceUpgrades = {
     delete settings.alertsLineWidth
     delete settings.alertsClick
     delete settings.alertSound
+  },
+  34: (workspace: Workspace) => {
+    // "bigger trades get taller rows" is off by default on phones / car screens
+    const settings =
+      workspace.states.settings || (workspace.states.settings = {})
+
+    settings.tradeRowsBySize = isDesktopDevice()
   }
 }

@@ -16,9 +16,7 @@ import { AggregationLength, SlippageMode } from '@/types/types'
 import aggregatorService from '@/services/aggregatorService'
 import audioService from '@/services/audioService'
 import { getTimeframeForHuman } from '@/utils/helpers'
-import { isTouchSupported } from '@/utils/touchevent'
-import { IS_CAR_BROWSER } from '@/utils/constants'
-import { ACCENT_COLOR } from '@/utils/constants'
+import { ACCENT_COLOR, isDesktopDevice } from '@/utils/constants'
 
 export interface SettingsState {
   preferQuoteCurrencySize?: boolean
@@ -59,11 +57,9 @@ const state = Object.assign(
     timezoneOffset: new Date().getTimezoneOffset() * 60000 * -1,
     // trades panes pause on hover on PC only (a tap shouldn't pause them on
     // phones / car screens)
-    pauseTradesOnHover: !(
-      isTouchSupported() ||
-      IS_CAR_BROWSER ||
-      (window.innerWidth >= 768 && window.innerHeight < 500)
-    )
+    pauseTradesOnHover: isDesktopDevice(),
+    // rows sized by trade amount on PC only (same height on phones / cars)
+    tradeRowsBySize: isDesktopDevice()
   }
 ) as SettingsState
 
