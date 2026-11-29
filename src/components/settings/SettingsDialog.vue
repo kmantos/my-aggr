@@ -16,6 +16,7 @@
         <tab name="data">Data</tab>
         <tab name="charts">Charts</tab>
         <tab name="status">Status</tab>
+        <tab name="danger">Danger zone</tab>
       </tabs>
     </template>
     <div v-if="tab === 'workspaces' && currentWorkspace" class="settings-tab">
@@ -144,6 +145,36 @@
           </tr>
         </tbody>
       </table>
+
+      <div class="settings-section mt16">
+        <div class="settings-section__title">Backup</div>
+        <p class="settings-section__text">
+          Save everything (workspaces, indicators, presets, alerts) to a file,
+          or import a backup / workspace file.
+        </p>
+        <div class="d-flex -gap16">
+          <button type="button" class="btn" @click="exportDatabase">
+            <i class="icon-download mr8"></i> Export
+          </button>
+          <button type="button" class="btn -text" @click="importFile">
+            <i class="icon-upload mr8"></i> Import
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div v-if="tab === 'danger'" class="settings-tab">
+      <div class="settings-section -danger">
+        <div class="settings-section__title">Reset to default</div>
+        <p class="settings-section__text">
+          Removes every workspace, indicator, preset, alert and setting, then
+          reloads the site as on a first visit. Export a backup first
+          (Workspaces tab) if you may want them back.
+        </p>
+        <button type="button" class="btn -red" @click="reset">
+          <i class="icon-warning mr8"></i> Reset everything
+        </button>
+      </div>
     </div>
 
     <div v-if="tab === 'data'" class="settings-tab">
@@ -269,7 +300,7 @@
 
     <template v-slot:footer>
       <a
-        class="btn -text mrauto"
+        class="btn -text mlauto"
         href="https://github.com/kmantos/my-aggr"
         target="_blank"
         v-tippy
@@ -279,25 +310,6 @@
           buildDate
         }}</sup>
       </a>
-      <span>
-        <button
-          type="button"
-          class="btn -text -arrow settings-footer__button"
-          @click="$refs.databaseDropdown.toggle($event.currentTarget)"
-        >
-          Reset
-        </button>
-        <dropdown ref="databaseDropdown">
-          <button type="button" class="dropdown-item" @click="reset">
-            <i class="icon-warning"></i>
-            <span>Reset to default</span>
-          </button>
-          <button type="button" class="dropdown-item" @click="exportDatabase">
-            <i class="icon-upload"></i>
-            <span>Export database</span>
-          </button>
-        </dropdown>
-      </span>
     </template>
   </Dialog>
 </template>
@@ -510,6 +522,25 @@ export default {
       await workspacesService.setCurrentWorkspace(workspace)
     },
 
+    // full backup (database export) or a workspace / preset / indicator file
+    async importFile() {
+      try {
+        const file = await browseFile()
+
+        if (!file) {
+          return
+        }
+
+        await importService.importAnything(file)
+      } catch (error) {
+        this.$store.dispatch('app/showNotice', {
+          title: error.message,
+          type: 'error',
+          timeout: 60000
+        })
+      }
+    },
+
     async uploadWorkspace() {
       try {
         const file = await browseFile()
@@ -635,5 +666,26 @@ export default {
   top: -0.5rem;
   left: 0.25rem;
   align-self: center;
+}
+
+.settings-section {
+  padding: var(--space-4);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+
+  &.-danger {
+    border-color: rgba(255, 123, 120, 0.35);
+  }
+
+  &__title {
+    font-weight: 600;
+    margin-bottom: var(--space-1);
+  }
+
+  &__text {
+    margin: 0 0 var(--space-3);
+    color: var(--theme-color-50);
+    font-size: var(--text-sm);
+  }
 }
 </style>
