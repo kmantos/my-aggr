@@ -65,6 +65,9 @@ enum TradeType {
   liquidation
 }
 
+// trade rows background: the pane color at 16% (text in the full color)
+const ROW_TINT = 0.16
+
 @Component({
   name: 'TradesLite',
   components: {
@@ -349,11 +352,20 @@ export default class TradesLite extends Mixins(PaneMixin) {
         ? paneSettings.liquidations
         : paneSettings.thresholds
 
-    // one flat buy / sell color for every row of the pane
+    // one flat style for every row of the pane: a faint tint of the pane
+    // color as background (the text is drawn in the color itself)
+    const tint = color => {
+      const rgb = splitColorCode(color)
+      rgb[3] = ROW_TINT
+      return joinRgba(rgb)
+    }
+    const buyColor = tint(paneSettings.buyColor)
+    const sellColor = tint(paneSettings.sellColor)
+
     return thresholds.map(threshold => ({
       ...threshold,
-      buyColor: paneSettings.buyColor,
-      sellColor: paneSettings.sellColor
+      buyColor,
+      sellColor
     }))
   }
 
@@ -587,7 +599,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
         buy.push({
           background: joinRgba(buyBackground),
-          color: joinRgba(buyText),
+          color: this.buyColorBase || joinRgba(buyText),
           step: i * GRADIENT_DETAIL + j
         })
 
@@ -610,7 +622,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
         sell.push({
           background: joinRgba(sellBackground),
-          color: joinRgba(sellText),
+          color: this.sellColorBase || joinRgba(sellText),
           step: i * GRADIENT_DETAIL + j
         })
       }

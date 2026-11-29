@@ -962,5 +962,18 @@ export const workspaceUpgrades = {
         }
       }
     }
+  },
+  36: (workspace: Workspace) => {
+    // calmer trades rows: soft teal / coral text on a faint tint
+    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
+
+    for (const paneId in panes) {
+      const state = workspace.states[paneId]
+
+      if (/^trades/.test(panes[paneId].type) && state) {
+        state.buyColor = TRADE_BUY_COLOR
+        state.sellColor = TRADE_SELL_COLOR
+      }
+    }
   }
 }
