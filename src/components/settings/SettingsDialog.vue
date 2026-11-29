@@ -69,34 +69,10 @@
         <button
           type="button"
           class="dropdown-item"
-          @click="openWorkspace(workspaceDropdownId, true)"
-        >
-          <i class="icon-external-link-square-alt"></i>
-          <span>Open in a tab</span>
-        </button>
-        <button
-          type="button"
-          class="dropdown-item"
           @click="renameWorkspace(workspaceDropdownId)"
         >
           <i class="icon-edit"></i>
           <span>Rename</span>
-        </button>
-        <button
-          type="button"
-          class="dropdown-item"
-          @click="duplicateWorkspace(workspaceDropdownId)"
-        >
-          <i class="icon-copy-paste"></i>
-          <span>Duplicate</span>
-        </button>
-        <button
-          type="button"
-          class="dropdown-item"
-          @click="exportWorkspace(workspaceDropdownId)"
-        >
-          <i class="icon-download"></i>
-          <span>Download</span>
         </button>
         <div class="dropdown-divider"></div>
         <button
@@ -378,17 +354,14 @@ export default {
       }
     },
 
-    openWorkspace(id, newWindow = false) {
-      const url = window.location.href.replace(this.currentWorkspace.id, id)
+    openWorkspace(id) {
+      window.location.href = window.location.href.replace(
+        this.currentWorkspace.id,
+        id
+      )
 
-      if (newWindow) {
-        window.open(url)
-      } else {
-        window.location.href = url
-
-        if (workspacesService.urlStrategy === 'hash') {
-          window.location.reload()
-        }
+      if (workspacesService.urlStrategy === 'hash') {
+        window.location.reload()
       }
     },
 
@@ -429,14 +402,6 @@ export default {
       if (!isCurrent) {
         return this.getWorkspaces()
       }
-    },
-
-    async exportWorkspace(id = this.workspaceDropdownId) {
-      workspacesService.downloadWorkspace(id)
-    },
-
-    async duplicateWorkspace(id = this.workspaceDropdownId) {
-      workspacesService.duplicateWorkspace(id)
     },
 
     async createBlankWorkspace() {

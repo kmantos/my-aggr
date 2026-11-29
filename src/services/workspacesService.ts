@@ -512,33 +512,6 @@ class WorkspacesService {
     return await this.getWorkspace(workspace.id)
   }
 
-  async duplicateWorkspace(id?: string | Workspace) {
-    const workspace = await this.getWorkspace(id)
-
-    if (!workspace) {
-      return
-    }
-
-    const timestamp = Date.now()
-
-    const workspaceCopy: Workspace = JSON.parse(JSON.stringify(workspace))
-
-    workspaceCopy.createdAt = timestamp
-    workspaceCopy.updatedAt = null
-
-    await this.makeUniqueWorkspace(workspaceCopy)
-
-    console.debug(
-      `[workspaces] copy current workspace into ${workspaceCopy.name} (${workspaceCopy.id})`
-    )
-
-    await this.db.add('workspaces', workspaceCopy)
-
-    return await this.setCurrentWorkspace(
-      await this.getWorkspace(workspaceCopy.id)
-    )
-  }
-
   getWorkspaces() {
     return this.db.getAllFromIndex('workspaces', 'name')
   }
