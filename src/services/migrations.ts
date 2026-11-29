@@ -975,5 +975,18 @@ export const workspaceUpgrades = {
         state.sellColor = TRADE_SELL_COLOR
       }
     }
+  },
+  37: (workspace: Workspace) => {
+    // BITMEX, DYDX, WHITEBIT and HITBTC are not supported anymore
+    const removed = /^(BITMEX|DYDX|WHITEBIT|HITBTC):/
+    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
+
+    for (const paneId in panes) {
+      if (Array.isArray(panes[paneId].markets)) {
+        panes[paneId].markets = panes[paneId].markets.filter(
+          market => !removed.test(market)
+        )
+      }
+    }
   }
 }

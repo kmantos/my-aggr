@@ -34,7 +34,6 @@ process.env.VITE_APP_BUILD_ID = (
 
 process.env.VITE_APP_EXCHANGES = [
   'ASTER',
-  'BITMEX',
   'BINANCE_FUTURES',
   'BINANCE_US',
   'KRAKEN',
@@ -43,13 +42,11 @@ process.env.VITE_APP_EXCHANGES = [
   'BITFINEX',
   'BITSTAMP',
   'COINBASE',
-  'HITBTC',
   'OKEX',
   'POLONIEX',
   'DERIBIT',
   'BYBIT',
   'PHEMEX',
-  'DYDX',
   'MEXC', // spot + futures (single connector)
   'KUCOIN',
   'BITGET',
@@ -57,8 +54,7 @@ process.env.VITE_APP_EXCHANGES = [
   'GATEIO',
   'CRYPTOCOM',
   'BITMART',
-  'HYPERLIQUID',
-  'WHITEBIT'
+  'HYPERLIQUID'
 ]
 
 export default defineConfig(({ mode }) => {

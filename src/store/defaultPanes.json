@@ -20,8 +20,6 @@
         "BYBIT:BTCUSD",
         "OKEX:BTC-USDT-SWAP",
         "OKEX:BTC-USD-SWAP",
-        "BITMEX:XBTUSD",
-        "BITMEX:XBTUSDT",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],
@@ -50,7 +48,6 @@
         "BYBIT:ETHUSD",
         "OKEX:ETH-USDT-SWAP",
         "OKEX:ETH-USD-SWAP",
-        "BITMEX:ETHUSD",
         "DERIBIT:ETH-PERPETUAL"
       ],
       "autoMarkets": {
@@ -151,8 +148,6 @@
         "BYBIT:BTCUSD",
         "OKEX:BTC-USDT-SWAP",
         "OKEX:BTC-USD-SWAP",
-        "BITMEX:XBTUSD",
-        "BITMEX:XBTUSDT",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],
@@ -232,8 +227,6 @@
         "BYBIT:BTCUSD",
         "OKEX:BTC-USDT-SWAP",
         "OKEX:BTC-USD-SWAP",
-        "BITMEX:XBTUSD",
-        "BITMEX:XBTUSDT",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],

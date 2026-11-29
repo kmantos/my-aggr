@@ -5,16 +5,13 @@ import BINANCE_US from './BINANCE_US.svg'
 import BITFINEX from './BITFINEX.svg'
 import BITGET from './BITGET.svg'
 import BITMART from './BITMART.svg'
-import BITMEX from './BITMEX.svg'
 import BITSTAMP from './BITSTAMP.svg'
 import BITUNIX from './BITUNIX.svg'
 import BYBIT from './BYBIT.svg'
 import COINBASE from './COINBASE.svg'
 import CRYPTOCOM from './CRYPTOCOM.svg'
 import DERIBIT from './DERIBIT.svg'
-import DYDX from './DYDX.svg'
 import GATEIO from './GATEIO.svg'
-import HITBTC from './HITBTC.svg'
 import HUOBI from './HUOBI.svg'
 import HYPERLIQUID from './HYPERLIQUID.svg'
 import KRAKEN from './KRAKEN.svg'
@@ -23,7 +20,6 @@ import MEXC from './MEXC.svg'
 import OKEX from './OKEX.svg'
 import PHEMEX from './PHEMEX.svg'
 import POLONIEX from './POLONIEX.svg'
-import WHITEBIT from './WHITEBIT.svg'
 
 export default {
   BINANCE,
@@ -35,12 +31,9 @@ export default {
   DERIBIT,
   OKEX,
   POLONIEX,
-  HITBTC,
   BITSTAMP,
-  BITMEX,
   PHEMEX,
   BITFINEX,
-  DYDX,
   KRAKEN,
   MEXC,
   KUCOIN,
@@ -50,6 +43,5 @@ export default {
   CRYPTOCOM,
   BITMART,
   HYPERLIQUID,
-  WHITEBIT,
   ASTER
 }
