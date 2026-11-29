@@ -1,28 +1,20 @@
 <template>
   <div id="menu" class="menu" :class="{ '-idle': idle && !menuOpened }">
-    <button
-      class="menu__button btn"
-      @click="$refs.menuDropdown.toggle($event.currentTarget)"
-    >
-      <i class="icon-menu"></i>
-    </button>
-    <dropdown
-      ref="menuDropdown"
-      @opened="menuOpened = true"
-      @closed="menuOpened = false"
-    >
+    <div class="action-bar">
       <button
         type="button"
-        class="dropdown-item dropdown-item--space-between"
-        @click.stop="$refs.panesDropdown.toggle($event.currentTarget)"
+        class="action-bar__item -label"
+        title="Add a pane"
+        v-tippy="{ placement: 'top' }"
+        @click="$refs.panesDropdown.toggle($event.currentTarget)"
       >
-        <span class="mr4">Pane</span>
-        <i class="icon-dashboard"></i>
+        <i class="icon-plus"></i>
+        <span>Pane</span>
       </button>
       <dropdown
         ref="panesDropdown"
-        @mousedown.native.stop
-        @touchstart.native.stop
+        @opened="menuOpened = true"
+        @closed="menuOpened = false"
       >
         <button
           class="dropdown-item dropdown-item--space-between"
@@ -39,26 +31,25 @@
           <i class="icon-plus" />
         </button>
       </dropdown>
-
       <button
         type="button"
-        class="dropdown-item dropdown-item--space-between"
+        class="action-bar__item"
+        :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
+        v-tippy="{ placement: 'top' }"
         @click="toggleFullscreen"
       >
-        <span class="mr4">{{
-          isFullscreen ? 'Exit\xa0fullscreen' : 'Fullscreen'
-        }}</span>
         <i class="icon-enlarge"></i>
       </button>
       <button
         type="button"
-        class="dropdown-item dropdown-item--space-between"
+        class="action-bar__item"
+        title="Settings"
+        v-tippy="{ placement: 'top' }"
         @click="showSettings"
       >
-        <span class="mr4">Settings</span>
         <i class="icon-cog"></i>
       </button>
-    </dropdown>
+    </div>
   </div>
 </template>
 
@@ -162,34 +153,70 @@ export default class Menu extends Vue {
 </script>
 
 <style lang="scss">
+// floating action bar (bottom right), fades out after 5s without activity
 .menu {
   position: fixed;
-  bottom: 1.5rem;
-  right: 1.5rem;
+  bottom: 1.25rem;
+  right: 1.25rem;
   z-index: 10;
 
-  &.-idle .menu__button {
+  &.-idle .action-bar {
     opacity: 0;
     pointer-events: none;
   }
+}
 
-  .menu__button {
-    transition: opacity 0.3s ease-out;
-    width: 2.5rem;
-    height: 2.5rem;
-    border-radius: 50%;
+.action-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1);
+  border-radius: 999px;
+  background-color: var(--theme-background-o75);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-soft);
+  transition: opacity 0.3s ease-out;
+
+  &__item {
+    display: inline-flex;
+    align-items: center;
     justify-content: center;
-    background-color: var(--theme-background-100);
-    color: var(--theme-accent-color);
-    z-index: 1;
-    position: relative;
+    gap: var(--space-2);
+    min-width: 2.25rem;
+    height: 2.25rem;
+    padding: 0 var(--space-2);
+    border-radius: 999px;
+    color: var(--theme-color-base);
+    font-size: var(--text-md);
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+      background-color 0.15s,
+      color 0.15s;
 
-    background-color: var(--theme-accent-50);
-    border: 1px solid var(--theme-accent-base);
+    i {
+      font-size: 1rem;
+    }
 
-    &:hover {
+    &.-label {
+      padding: 0 var(--space-3) 0 var(--space-2);
       background-color: var(--theme-accent-base);
-      border-color: var(--theme-accent-100);
+      color: var(--theme-accent-color);
+
+      &:hover {
+        background-color: var(--theme-accent-100);
+      }
+    }
+
+    &:not(.-label):hover {
+      background-color: var(--theme-color-o10);
+    }
+
+    // bigger touch targets on phones / car screens
+    @media (pointer: coarse) {
+      min-width: 2.75rem;
+      height: 2.75rem;
     }
   }
 }
