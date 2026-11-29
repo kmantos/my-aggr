@@ -11,7 +11,7 @@ export default class BITMEX extends Exchange {
   }
 
   async getUrl() {
-    return `wss://www.bitmex.com/realtime`
+    return `wss://ws.bitmex.com/realtime`
   }
 
   formatProducts(data) {
