@@ -1,0 +1,361 @@
+<template>
+  <div class="status-settings">
+    <section>
+      <h4 class="status-settings__title">Exchanges</h4>
+      <table class="table status-settings__table">
+        <thead>
+          <tr>
+            <th>Exchange</th>
+            <th>Status</th>
+            <th class="text-right">Markets</th>
+            <th class="text-right">Trades/s</th>
+            <th class="text-right">Last trade</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="row of exchangeRows" :key="row.id">
+            <td>
+              <span class="status-settings__exchange">
+                <img v-if="logos[row.id]" :src="logos[row.id]" alt="" />
+                {{ row.name }}
+              </span>
+            </td>
+            <td>
+              <span
+                class="status-settings__dot"
+                :class="'-' + row.state"
+              ></span>
+              {{ stateLabels[row.state] }}
+            </td>
+            <td class="text-right">{{ row.connected }}/{{ row.expected }}</td>
+            <td class="text-right">{{ row.rate }}</td>
+            <td class="text-right">{{ row.lastTrade }}</td>
+          </tr>
+          <tr v-if="!exchangeRows.length">
+            <td colspan="5" class="text-color-50">No market on screen</td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mt16">
+      <div class="d-flex">
+        <h4 class="status-settings__title mrauto">Outside services</h4>
+        <button
+          type="button"
+          class="btn -text -small"
+          :disabled="checking"
+          @click="checkServices"
+        >
+          <i class="icon-refresh mr4"></i> Check
+        </button>
+      </div>
+      <table class="table status-settings__table">
+        <tbody>
+          <tr v-for="service of services" :key="service.id">
+            <td>
+              {{ service.name }}
+              <small class="status-settings__role">{{ service.role }}</small>
+            </td>
+            <td class="text-right text-nowrap">
+              <span
+                class="status-settings__dot"
+                :class="'-' + service.state"
+              ></span>
+              {{ service.label }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+  </div>
+</template>
+
+<script lang="ts">
+import { Component, Vue } from 'vue-property-decorator'
+import aggregatorService from '@/services/aggregatorService'
+import { getExchangeName, parseMarket } from '@/services/productsService'
+import logos from '@/assets/exchanges'
+import { Trade } from '@/types/types'
+
+type ServiceState = 'checking' | 'up' | 'down'
+
+interface Service {
+  id: string
+  name: string
+  role: string
+  url: string
+  state: ServiceState
+  label: string
+}
+
+const RATE_WINDOW = 10000
+
+/**
+ * Settings > Status: exchange connections, live trades rate and the outside
+ * services the site uses
+ */
+@Component({
+  name: 'StatusSettings'
+})
+export default class StatusSettings extends Vue {
+  logos = logos
+  connectedMarkets: string[] = []
+  // trades timestamps per exchange (last 10s) and last trade time
+  tradesTimes: { [exchange: string]: number[] } = {}
+  lastTrades: { [exchange: string]: number } = {}
+  now = Date.now()
+  checking = false
+
+  stateLabels = {
+    up: 'Connected',
+    partial: 'Partly connected',
+    down: 'Disconnected'
+  }
+
+  services: Service[] = [
+    {
+      id: 'relay',
+      name: 'Market lists relay',
+      role: import.meta.env.VITE_APP_PROXY_URL || 'not set',
+      url: import.meta.env.VITE_APP_PROXY_URL
+        ? import.meta.env.VITE_APP_PROXY_URL +
+          'https://data-api.binance.vision/api/v3/ping'
+        : null,
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'binance-spot',
+      name: 'Binance spot',
+      role: 'Chart history',
+      url: 'https://data-api.binance.vision/api/v3/ping',
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'binance-futures',
+      name: 'Binance futures',
+      role: 'Chart history',
+      url: 'https://fapi.binance.com/fapi/v1/ping',
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'coingecko',
+      name: 'CoinGecko',
+      role: 'Coins order by market cap',
+      url: 'https://api.coingecko.com/api/v3/ping',
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'library',
+      name: 'Indicators library',
+      role: import.meta.env.VITE_APP_LIB_URL || 'not set',
+      url: import.meta.env.VITE_APP_LIB_URL || null,
+      state: 'checking',
+      label: ''
+    }
+  ]
+
+  private refreshInterval: number
+
+  get exchangeRows() {
+    const expected: { [exchange: string]: number } = {}
+    const connected: { [exchange: string]: number } = {}
+
+    for (const market in this.$store.state.panes.marketsListeners) {
+      const [exchange] = parseMarket(market)
+      expected[exchange] = (expected[exchange] || 0) + 1
+    }
+
+    for (const market of this.connectedMarkets) {
+      const [exchange] = parseMarket(market)
+      connected[exchange] = (connected[exchange] || 0) + 1
+    }
+
+    return Object.keys(expected)
+      .sort()
+      .map(id => {
+        const count = connected[id] || 0
+        const times = (this.tradesTimes[id] || []).filter(
+          time => this.now - time < RATE_WINDOW
+        )
+        const last = this.lastTrades[id]
+
+        return {
+          id,
+          name: getExchangeName(id),
+          expected: expected[id],
+          connected: count,
+          state: !count ? 'down' : count < expected[id] ? 'partial' : 'up',
+          rate: (times.length / (RATE_WINDOW / 1000)).toFixed(1),
+          lastTrade: last ? this.ago(last) : '–'
+        }
+      })
+  }
+
+  created() {
+    aggregatorService.on('trades', this.onTrades)
+    this.refreshConnections()
+    this.refreshInterval = window.setInterval(() => {
+      this.now = Date.now()
+      this.refreshConnections()
+    }, 1000)
+    this.checkServices()
+  }
+
+  beforeDestroy() {
+    aggregatorService.off('trades', this.onTrades)
+    clearInterval(this.refreshInterval)
+  }
+
+  onTrades(trades: Trade[]) {
+    const now = Date.now()
+
+    for (const trade of trades) {
+      if (!this.tradesTimes[trade.exchange]) {
+        this.$set(this.tradesTimes, trade.exchange, [])
+      }
+
+      const times = this.tradesTimes[trade.exchange]
+      times.push(now)
+
+      while (times.length && now - times[0] > RATE_WINDOW) {
+        times.shift()
+      }
+
+      this.$set(this.lastTrades, trade.exchange, now)
+    }
+  }
+
+  async refreshConnections() {
+    const tickers = await aggregatorService.getAllTickers()
+
+    this.connectedMarkets = Object.keys(tickers || {})
+  }
+
+  ago(time: number) {
+    const seconds = Math.max(0, Math.round((this.now - time) / 1000))
+
+    if (seconds < 60) {
+      return seconds + 's ago'
+    }
+
+    return Math.round(seconds / 60) + 'm ago'
+  }
+
+  // reachability only (opaque requests: no data is read)
+  async checkServices() {
+    this.checking = true
+
+    await Promise.all(
+      this.services.map(async service => {
+        if (!service.url) {
+          service.state = 'down'
+          service.label = 'Not set'
+          return
+        }
+
+        service.state = 'checking'
+        service.label = 'Checking…'
+
+        const start = performance.now()
+        const controller = new AbortController()
+        const timeout = setTimeout(() => controller.abort(), 8000)
+
+        try {
+          await fetch(service.url, {
+            mode: 'no-cors',
+            cache: 'no-store',
+            signal: controller.signal
+          })
+          service.state = 'up'
+          service.label = `OK · ${Math.round(performance.now() - start)} ms`
+        } catch (error) {
+          service.state = 'down'
+          service.label = 'Unreachable'
+        } finally {
+          clearTimeout(timeout)
+        }
+      })
+    )
+
+    this.checking = false
+  }
+}
+</script>
+
+<style lang="scss" scoped>
+.status-settings {
+  &__title {
+    margin: 0 0 var(--space-2);
+    font-size: var(--text-sm);
+    font-weight: 600;
+    color: var(--theme-color-50);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+
+  &__table {
+    width: 100%;
+    font-size: var(--text-sm);
+
+    th {
+      font-weight: 500;
+      color: var(--theme-color-50);
+      text-align: left;
+    }
+
+    td,
+    th {
+      padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    }
+
+    td.text-right,
+    th.text-right {
+      text-align: right;
+      font-family: var(--font-numbers);
+    }
+  }
+
+  &__role {
+    display: block;
+    color: var(--theme-color-50);
+  }
+
+  &__exchange {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+
+    img {
+      width: 1rem;
+      height: 1rem;
+    }
+  }
+
+  &__dot {
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: var(--space-1);
+    border-radius: 50%;
+    background-color: var(--theme-color-o20);
+
+    &.-up {
+      background-color: rgb(79, 209, 197);
+    }
+
+    &.-partial,
+    &.-checking {
+      background-color: #fbc02d;
+    }
+
+    &.-down {
+      background-color: rgb(255, 123, 120);
+    }
+  }
+}
+</style>

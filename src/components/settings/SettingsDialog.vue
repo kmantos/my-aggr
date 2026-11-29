@@ -15,6 +15,7 @@
         <tab name="workspaces">Workspaces</tab>
         <tab name="data">Data</tab>
         <tab name="charts">Charts</tab>
+        <tab name="status">Status</tab>
       </tabs>
     </template>
     <div v-if="tab === 'workspaces' && currentWorkspace" class="settings-tab">
@@ -249,6 +250,10 @@
       <charts-settings />
     </div>
 
+    <div v-if="tab === 'status'" class="settings-tab">
+      <status-settings />
+    </div>
+
     <div v-if="tab === 'general'" class="settings-tab">
       <audio-settings />
       <div class="form-group column mt16">
@@ -305,6 +310,7 @@ import dialogService from '../../services/dialogService'
 import AudioSettings from './AudioSettings.vue'
 import OtherSettings from './OtherSettings.vue'
 import ChartsSettings from './ChartsSettings.vue'
+import StatusSettings from './StatusSettings.vue'
 import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 import Tabs from '@/components/framework/Tabs.vue'
 import Tab from '@/components/framework/Tab.vue'
@@ -323,6 +329,7 @@ export default {
     AudioSettings,
     OtherSettings,
     ChartsSettings,
+    StatusSettings,
     ColorPickerControl,
     Tabs,
     Tab
