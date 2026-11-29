@@ -159,6 +159,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
             this.renderHistory()
           }
           break
+        case 'settings/TOGGLE_TRADE_ROWS_BY_SIZE':
+          // redraw the rows already shown with the new heights
+          this.renderHistory()
+          break
         case this.paneId + '/SET_MAX_ROWS':
         case this.paneId + '/TOGGLE_PREFERENCE':
           this.prepareTypeFilter(true)
@@ -810,7 +814,11 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
       this.tradesHistory.unshift(trade)
 
-      if (this.tradesHistory.length > this.maxHistory) {
+      // keep at least a screen of rows so redraws (settings changes) show
+      // everything that was visible
+      if (
+        this.tradesHistory.length > Math.max(this.maxHistory, this.maxLines)
+      ) {
         const trade = this.tradesHistory.pop()
 
         if (this.addedVolumeBySide[trade.side]) {
@@ -944,7 +952,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
 
     const offset = Math.round(this.offset)
-    const limit = Math.round(this.limit)
+    // at least a screen of rows (limit is 0 until the first scroll)
+    const limit = Math.max(Math.round(this.limit), offset + this.maxLines)
 
     if (limit - offset <= 0) {
       this.ctx.fillText('waiting for trades', 8, 8)
