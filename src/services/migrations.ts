@@ -988,5 +988,11 @@ export const workspaceUpgrades = {
         )
       }
     }
+  },
+  38: (workspace: Workspace) => {
+    // "bigger trades get taller rows" removed: every trade row the same height
+    if (workspace.states.settings) {
+      delete workspace.states.settings.tradeRowsBySize
+    }
   }
 }

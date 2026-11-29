@@ -190,10 +190,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
             this.renderHistory()
           }
           break
-        case 'settings/TOGGLE_TRADE_ROWS_BY_SIZE':
-          // redraw the rows already shown with the new heights
-          this.renderHistory()
-          break
         case this.paneId + '/SET_MAX_ROWS':
         case this.paneId + '/TOGGLE_PREFERENCE':
           this.prepareTypeFilter(true)
@@ -885,12 +881,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
   renderTrade(trade) {
     const market = trade.exchange + ':' + trade.pair
 
-    // bigger trades get taller rows (setting), otherwise every row is the same
-    const paddingTop = this.$store.state.settings.tradeRowsBySize
-      ? this.paddingTop + Math.round((trade.step / 2) * this.pxRatio)
-      : this.paddingTop
-    // + 3px for a bit taller rows
-    const height = this.lineHeight + paddingTop * 2 + 3 * this.pxRatio
+    // every row the same height (+ 3px for a bit taller rows)
+    const height = this.lineHeight + this.paddingTop * 2 + 3 * this.pxRatio
     // remembered for the logo tooltip (rows stack from the top)
     trade.height = height
 

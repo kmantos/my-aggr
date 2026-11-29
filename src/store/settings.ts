@@ -37,7 +37,6 @@ export interface SettingsState {
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
   showAlertsLabel: boolean
-  tradeRowsBySize: boolean
   showResolution: boolean
   pauseTradesOnHover: boolean
   chartRefreshRate: number
@@ -57,9 +56,7 @@ const state = Object.assign(
     timezoneOffset: new Date().getTimezoneOffset() * 60000 * -1,
     // trades panes pause on hover on PC only (a tap shouldn't pause them on
     // phones / car screens)
-    pauseTradesOnHover: isDesktopDevice(),
-    // rows sized by trade amount on PC only (same height on phones / cars)
-    tradeRowsBySize: isDesktopDevice()
+    pauseTradesOnHover: isDesktopDevice()
   }
 ) as SettingsState
 
@@ -410,9 +407,6 @@ const mutations = {
   },
   TOGGLE_ALERTS_LABEL(state) {
     state.showAlertsLabel = !state.showAlertsLabel
-  },
-  TOGGLE_TRADE_ROWS_BY_SIZE(state) {
-    state.tradeRowsBySize = !state.tradeRowsBySize
   },
   REMOVE_TIMEFRAME(state, value) {
     const index = state.timeframes.indexOf(
