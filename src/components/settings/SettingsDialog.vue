@@ -4,6 +4,7 @@
     class="settings-dialog"
     contentClass="settings"
     size="wide"
+    sheet
   >
     <template #header>
       <div class="dialog__title">Settings</div>

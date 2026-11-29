@@ -6,7 +6,8 @@
       currentSize && `dialog--${currentSize}`,
       contrasted && `dialog--contrasted`,
       borderless && `dialog--borderless`,
-      mask && 'dialog--mask'
+      mask && 'dialog--mask',
+      sheet && 'dialog--sheet'
     ]"
   >
     <div v-if="mask" class="dialog__mask" @click="clickOutside" />
@@ -81,6 +82,11 @@ import { Component, Vue, Watch } from 'vue-property-decorator'
     closeOnEscape: {
       type: Boolean,
       default: true
+    },
+    // side sheet on desktop, bottom sheet on phones (settings)
+    sheet: {
+      type: Boolean,
+      default: false
     }
   }
 })

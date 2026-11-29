@@ -284,3 +284,61 @@
     }
   }
 }
+
+// settings as sheets: slide in from the right on desktop (the charts stay
+// visible and update live), from the bottom on phones; short car screens
+// keep the full screen dialog
+@keyframes sheet-in-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes sheet-in-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media screen and (min-width: 580px) and (min-height: 421px) {
+  .dialog.dialog--sheet {
+    justify-content: flex-end;
+    align-items: stretch;
+
+    .dialog__mask {
+      background-color: rgba(0, 0, 0, 0.15);
+      backdrop-filter: none;
+    }
+
+    .dialog__content {
+      width: 600px;
+      max-width: 92vw;
+      height: 100%;
+      max-height: 100%;
+      border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+      border-right: 0;
+      animation: sheet-in-right 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .dialog__header {
+      border-radius: var(--radius-lg) 0 0 0;
+    }
+  }
+}
+
+@media screen and (max-width: 579px) and (min-height: 421px) {
+  .dialog.dialog--sheet:not(.dialog--size-small) {
+    align-items: flex-end;
+
+    .dialog__content {
+      height: 88%;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      border-bottom: 0;
+      animation: sheet-in-up 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .dialog__header {
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    }
+  }
+}
