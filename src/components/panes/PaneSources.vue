@@ -173,6 +173,7 @@
 import Vue from 'vue'
 import Component from 'vue-class-component'
 import {
+  CHART_HIDDEN_EXCHANGES,
   getExchangeName,
   getExchangeSymbols,
   getMarketLabel,
@@ -192,9 +193,6 @@ import {
   getTopCoins,
   STABLECOINS
 } from '@/services/marketCapService'
-
-// exchanges without historical data: not listed for charts
-const CHART_HIDDEN_EXCHANGES = ['HITBTC', 'BITMEX', 'BITMART', 'WHITEBIT']
 
 // coin tiles shown at once, others are found with the search
 const MAX_COINS = 33

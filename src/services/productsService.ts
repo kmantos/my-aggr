@@ -344,7 +344,6 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     type = 'future'
   } else if (
     exchangeId === 'BINANCE_FUTURES' ||
-    exchangeId === 'DYDX' ||
     exchangeId === 'HYPERLIQUID' ||
     exchangeId === 'ASTER'
   ) {
@@ -372,7 +371,7 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     } else {
       type = 'perp'
     }
-  } else if (exchangeId === 'BITMEX' || SWAP_OR_PERP_REGEX.test(symbol)) {
+  } else if (SWAP_OR_PERP_REGEX.test(symbol)) {
     if (TWO_DIGITS_REGEX.test(symbol)) {
       type = 'future'
     } else {
@@ -414,8 +413,6 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     localSymbol = localSymbol.replace(/^k/, '') + 'USD'
   } else if (exchangeId === 'PHEMEX') {
     localSymbol = localSymbol.replace(/^[a-z]/, '')
-  } else if (exchangeId === 'WHITEBIT') {
-    localSymbol = localSymbol.replace(/_PERP$/, 'USDT')
   } else if (exchangeId === 'BITGET') {
     localSymbol = localSymbol
       .replace(DASH_SPOT_REGEX, '')
@@ -548,6 +545,9 @@ export async function resolvePairs(pairs: string[]) {
   return markets
 }
 
+// exchanges without chart history worth showing: never on charts
+export const CHART_HIDDEN_EXCHANGES = ['BITMART']
+
 /**
  * Default panes come with a few known markets so the first visit starts fast,
  * plus an `autoMarkets` spec ({ pairs: ['BTCUSD'], types: ['spot'] }).
@@ -593,12 +593,18 @@ export async function resolveAutoMarkets() {
 
   for (const paneId of pending) {
     const { pairs, types } = panes[paneId].autoMarkets
+    const isChart = panes[paneId].type === 'chart'
     const markets = []
 
     for (const [exchangeId, symbols] of symbolsByExchange) {
+      if (isChart && CHART_HIDDEN_EXCHANGES.indexOf(exchangeId) !== -1) {
+        continue
+      }
+
       for (const symbol of symbols) {
         const product = getMarketProduct(exchangeId, symbol, true)
 
+        // local pairs count stablecoins as USD (BTCUSDT, BTCUSDC -> BTCUSD)
         if (
           product &&
           pairs.indexOf(product.local) !== -1 &&
