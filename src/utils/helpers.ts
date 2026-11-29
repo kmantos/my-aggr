@@ -470,16 +470,6 @@ export function handleFetchError(err): void {
   }
 }
 
-export function getApiUrl(path: string): string {
-  let base = import.meta.env.VITE_APP_API_URL
-
-  if (!/\/$/.test(base)) {
-    base += '/'
-  }
-
-  return base + path
-}
-
 export function getEventCords(event, page = false) {
   const props = {
     x: page ? 'pageX' : 'clientX',

@@ -2408,19 +2408,11 @@ export default class Chart {
   }
 
   async fetchMore(visibleLogicalRange) {
+    if (this.isLoading || this.hasReachedEnd || !visibleLogicalRange) {
+      return
+    }
+
     const logicalRangeId = `${visibleLogicalRange.from},${visibleLogicalRange.to}`
-
-    if (this.isLoading) {
-      return
-    }
-
-    if (this.hasReachedEnd) {
-      return
-    }
-
-    if (!visibleLogicalRange) {
-      return
-    }
 
     if (
       visibleLogicalRange.from > 0 &&

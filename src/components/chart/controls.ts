@@ -42,14 +42,12 @@ export default class ChartControl {
       .subscribeVisibleLogicalRangeChange(this.onPanHandler)
     const canvas = this.chart.chartElement
 
-    // bind click
-    if (import.meta.env.VITE_APP_PUBLIC_VAPID_KEY) {
-      this.clickHandler = this.onClick.bind(this)
-      canvas.addEventListener(
-        isTouchSupported() ? 'touchstart' : 'mousedown',
-        this.clickHandler
-      )
-    }
+    // bind click (alerts, measurement)
+    this.clickHandler = this.onClick.bind(this)
+    canvas.addEventListener(
+      isTouchSupported() ? 'touchstart' : 'mousedown',
+      this.clickHandler
+    )
 
     // bind crosshair
     this.crosshairMoveHandler = this.onCrosshairMove.bind(this)
@@ -71,11 +69,9 @@ export default class ChartControl {
     // unbind click / context menu
     const canvas = this.chart.chartElement
 
-    if (import.meta.env.VITE_APP_PUBLIC_VAPID_KEY) {
-      const clickEventName = isTouchSupported() ? 'touchstart' : 'mousedown'
-      canvas.removeEventListener(clickEventName, this.clickHandler)
-      this.clickHandler = null
-    }
+    const clickEventName = isTouchSupported() ? 'touchstart' : 'mousedown'
+    canvas.removeEventListener(clickEventName, this.clickHandler)
+    this.clickHandler = null
 
     // unbind crosshair
     this.chart.chartInstance.unsubscribeCrosshairMove(this.crosshairMoveHandler)

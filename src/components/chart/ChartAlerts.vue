@@ -69,16 +69,6 @@
             :class="'-' + getStatus(alert)"
           >
             {{ statusLabels[getStatus(alert)] }}
-            <button
-              v-if="getStatus(alert) === 'missing'"
-              type="button"
-              class="btn -text -small"
-              title="Register it again"
-              v-tippy
-              @click="recreateAlert(alert)"
-            >
-              <i class="icon-refresh"></i>
-            </button>
           </td>
           <td class="table-action">
             <button
@@ -108,11 +98,11 @@ import aggregatorService from '@/services/aggregatorService'
 import { formatMarketPrice } from '@/services/productsService'
 import paneActions from '@/utils/paneActions'
 
-type AlertStatus = 'checking' | 'active' | 'triggered' | 'missing' | 'unknown'
+type AlertStatus = 'active' | 'triggered'
 
 /**
  * Alerts tab of the chart settings: the chart's coin alerts, add / edit price
- * / remove, status checked with the alerts server when the tab opens
+ * / remove (alerts are checked by the page itself, see alertService)
  */
 @Component({
   name: 'ChartAlerts',
@@ -129,7 +119,6 @@ export default class ChartAlerts extends Vue {
   market: string = null
   currentPrice: number = null
   alerts: MarketAlert[] = []
-  statuses: { [price: string]: AlertStatus } = {}
   newPrice = ''
   isAdding = false
   // edited prices, by original price
@@ -137,11 +126,8 @@ export default class ChartAlerts extends Vue {
   priceFormat: (price: number) => string = null
 
   statusLabels = {
-    checking: 'Checking…',
     active: 'Active',
-    triggered: 'Triggered',
-    missing: 'Not found',
-    unknown: 'Inactive'
+    triggered: 'Triggered'
   }
 
   get sortedAlerts() {
@@ -183,53 +169,10 @@ export default class ChartAlerts extends Vue {
     const alerts = (await alertService.getAlerts(this.market)) || []
 
     this.alerts = alerts.map(alert => ({ ...alert }))
-
-    for (const alert of this.alerts) {
-      this.$set(
-        this.statuses,
-        alert.price,
-        alert.triggered ? 'triggered' : 'checking'
-      )
-    }
-
-    // ask the alerts server which alerts are still waiting
-    await Promise.all(
-      this.alerts
-        .filter(alert => !alert.triggered)
-        .map(alert => this.checkStatus(alert))
-    )
-  }
-
-  async checkStatus(alert: MarketAlert) {
-    const response = await alertService.toggleAlert(
-      alert.market,
-      alert.price,
-      undefined,
-      undefined,
-      true
-    )
-
-    let status: AlertStatus
-
-    if (!response || response.error) {
-      // no push permission or server unreachable
-      status = alert.active ? 'active' : 'unknown'
-    } else if (response.alert) {
-      status = 'active'
-    } else {
-      status = 'missing'
-      await alertService.deactivateAlert(alert)
-    }
-
-    this.$set(this.statuses, alert.price, status)
   }
 
   getStatus(alert: MarketAlert): AlertStatus {
-    if (alert.triggered) {
-      return 'triggered'
-    }
-
-    return this.statuses[alert.price] || (alert.active ? 'active' : 'unknown')
+    return alert.triggered ? 'triggered' : 'active'
   }
 
   formatPrice(price: number) {
@@ -238,19 +181,6 @@ export default class ChartAlerts extends Vue {
     }
 
     return formatMarketPrice(price, this.market)
-  }
-
-  // status once the alerts server answered (or didn't) a create / move
-  setStatusFromAlert(price: number) {
-    const alert = this.alerts.find(alert => alert.price === price)
-
-    if (alert && this.statuses[price] === 'checking') {
-      this.$set(
-        this.statuses,
-        price,
-        alert.triggered ? 'triggered' : alert.active ? 'active' : 'unknown'
-      )
-    }
   }
 
   parsePrice(value: string) {
@@ -284,7 +214,6 @@ export default class ChartAlerts extends Vue {
         this.currentPrice
       )
       this.newPrice = ''
-      this.setStatusFromAlert(price)
     } finally {
       this.isAdding = false
     }
@@ -314,15 +243,6 @@ export default class ChartAlerts extends Vue {
       { ...alert, price, active: false },
       this.currentPrice
     )
-    this.setStatusFromAlert(price)
-  }
-
-  async recreateAlert(alert: MarketAlert) {
-    await alertService.removeAlert(alert)
-    await alertService.createAlert(
-      { ...alert, active: false, triggered: false },
-      this.currentPrice
-    )
   }
 
   async removeAlert(alert: MarketAlert) {
@@ -339,26 +259,19 @@ export default class ChartAlerts extends Vue {
 
     if (type === AlertEventType.CREATED && index === -1) {
       this.alerts.push({ price, market })
-      this.$set(this.statuses, price, 'checking')
-
-      // placed on the chart: no answer from the alerts server after a while
-      setTimeout(() => this.setStatusFromAlert(price), 10000)
     } else if (index === -1) {
       return
     } else if (type === AlertEventType.DELETED) {
       this.alerts.splice(index, 1)
     } else if (type === AlertEventType.UPDATED) {
       this.$set(this.alerts[index], 'price', newPrice)
-      this.$set(this.alerts[index], 'active', false)
-      this.$set(this.statuses, newPrice, 'checking')
+      this.$set(this.alerts[index], 'triggered', false)
     } else if (type === AlertEventType.ACTIVATED) {
       this.$set(this.alerts[index], 'active', true)
-      this.$set(this.statuses, price, 'active')
     } else if (type === AlertEventType.DEACTIVATED) {
       this.$set(this.alerts[index], 'active', false)
     } else if (type === AlertEventType.TRIGGERED) {
       this.$set(this.alerts[index], 'triggered', true)
-      this.$set(this.statuses, price, 'triggered')
     }
   }
 }
@@ -443,16 +356,6 @@ export default class ChartAlerts extends Vue {
     }
 
     &.-triggered {
-      font-weight: 400;
-    }
-
-    &.-missing {
-      color: var(--theme-sell-100);
-    }
-
-    &.-checking,
-    &.-unknown {
-      opacity: 0.6;
       font-weight: 400;
     }
   }

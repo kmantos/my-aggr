@@ -1,16 +1,9 @@
 import store from '@/store'
-import { getApiUrl, handleFetchError } from '@/utils/helpers'
 import aggregatorService from './aggregatorService'
 import dialogService from './dialogService'
-import { formatMarketPrice } from './productsService'
+import audioService from './audioService'
+import { formatMarketPrice, stripStablePair } from './productsService'
 import workspacesService from './workspacesService'
-
-interface AlertResponse {
-  error?: string
-  markets?: string[]
-  alert?: any
-  priceOffset?: number
-}
 
 export interface MarketAlerts {
   market: string
@@ -24,6 +17,8 @@ export interface MarketAlert {
   active?: boolean
   timestamp?: number
   triggered?: boolean
+  // true: triggers when the price goes up to it, false: down to it
+  above?: boolean
 }
 
 export interface AlertEvent {
@@ -48,47 +43,22 @@ export enum AlertEventType {
 class AlertService {
   alerts: { [market: string]: MarketAlert[] } = {}
 
-  private publicVapidKey = import.meta.env.VITE_APP_PUBLIC_VAPID_KEY
-  private pushSubscription: PushSubscription
-  private url: string
-  private _promiseOfSync: Promise<void>
-
-  constructor() {
-    this.url = getApiUrl('alert')
-  }
+  // last price of every listened market (from the aggregator tickers)
+  private prices: { [market: string]: number } = {}
+  private allAlertsLoaded: Promise<void>
 
   formatPrice(price) {
     return +price.toFixed(8)
   }
 
-  urlBase64ToUint8Array(base64String) {
-    const padding = '='.repeat((4 - (base64String.length % 4)) % 4)
-    const base64 = (base64String + padding)
-      .replace(/-/g, '+')
-      .replace(/_/g, '/')
-
-    const rawData = window.atob(base64)
-    const outputArray = new Uint8Array(rawData.length)
-
-    for (let i = 0; i < rawData.length; ++i) {
-      outputArray[i] = rawData.charCodeAt(i)
-    }
-    return outputArray
-  }
-
   /**
    * Query database alerts for given markets
-   * Wait for sync to complete before query
    * @param market
    * @returns
    */
   async getAlerts(market) {
     if (this.alerts[market]) {
       return this.alerts[market]
-    }
-
-    if (this._promiseOfSync) {
-      await this._promiseOfSync
     }
 
     const alerts = await workspacesService.getAlerts(market)
@@ -109,87 +79,150 @@ class AlertService {
   }
 
   /**
-   * Update alerts triggered status using pending notifications
+   * Alerts are checked by the page itself (no server): every saved alert is
+   * loaded and compared with the live prices of the markets on screen.
+   * Called once the database is ready.
    */
-  async syncTriggeredAlerts() {
-    this._promiseOfSync = new Promise<void>(resolve => {
-      // recover recent triggers
-      navigator.serviceWorker.ready.then(async registration => {
-        const notifications = (await registration.getNotifications()).map(
-          notification => ({
-            price: notification.data.price,
-            direction: notification.data.direction,
-            message: notification.data.message,
-            market: notification.data.market
-          })
-        )
-        await this.markAlertsAsTriggered(notifications)
+  start() {
+    if (this.allAlertsLoaded) {
+      return
+    }
 
-        resolve()
+    this.allAlertsLoaded = workspacesService.db
+      .getAll('alerts')
+      .then((rows: MarketAlerts[]) => {
+        for (const row of rows) {
+          if (!this.alerts[row.market]) {
+            this.alerts[row.market] = row.alerts
+          }
+        }
       })
-    }).then(() => {
-      // subscribe to triggers
-      navigator.serviceWorker.addEventListener('message', event => {
-        this.markAlertsAsTriggered([event.data])
+      .catch(error => console.error('[alertService] load', error))
 
-        aggregatorService.emit('alert', {
-          ...event.data,
-          type: AlertEventType.TRIGGERED
-        })
-      })
-    })
+    aggregatorService.on('tickers', this.onTickers.bind(this))
   }
 
-  async markAlertsAsTriggered(alerts: { price: number; market: string }[]) {
-    const markets = alerts.reduce((acc, { price, market }) => {
-      if (!market || typeof price !== 'number') {
-        return acc
+  /**
+   * coin price used by alerts: average of the listened markets of that coin
+   * (ex: BTCUSD = every BTC/USD, USDT, USDC market on screen)
+   */
+  getCoinPrice(coin: string) {
+    const listeners = store.state.panes.marketsListeners
+
+    let total = 0
+    let count = 0
+
+    for (const market in this.prices) {
+      if (
+        listeners[market] &&
+        stripStablePair(listeners[market].local) === coin
+      ) {
+        total += this.prices[market]
+        count++
       }
+    }
 
-      if (!acc[market]) {
-        acc[market] = []
+    return count ? total / count : null
+  }
+
+  onTickers(tickers: { [market: string]: { price: number } }) {
+    for (const market in tickers) {
+      if (tickers[market].price) {
+        this.prices[market] = tickers[market].price
       }
+    }
 
-      acc[market].push(price)
+    for (const coin in this.alerts) {
+      const pending = this.alerts[coin].filter(alert => !alert.triggered)
 
-      return acc
-    }, {})
-
-    for (const market in markets) {
-      if (!this.alerts[market]) {
-        this.alerts[market] = await workspacesService.getAlerts(market)
-      }
-
-      if (!this.alerts[market].length) {
+      if (!pending.length) {
         continue
       }
 
-      let mutation = false
+      const price = this.getCoinPrice(coin)
 
-      for (const price of markets[market]) {
-        const alert = this.alerts[market].find(a => a.price === price)
-
-        if (alert && !alert.triggered) {
-          alert.triggered = true
-          mutation = true
-        } else {
-          console.error(
-            `[alertService] couldn't set alert as triggered (alert not found @${price})`
-          )
-        }
+      if (!price) {
+        continue
       }
 
-      if (mutation) {
-        await workspacesService.saveAlerts({
-          market,
-          alerts: this.alerts[market]
-        })
+      for (const alert of pending) {
+        if (typeof alert.above !== 'boolean') {
+          // no reference price when it was created: side from the first price
+          alert.above = alert.price > price
+          continue
+        }
+
+        if (alert.above ? price >= alert.price : price <= alert.price) {
+          this.triggerAlert(alert, price)
+        }
       }
     }
   }
 
-  // alerts are always on: the browser asks for notifications the first time
-  // an alert is created
+  async triggerAlert(alert: MarketAlert, price: number) {
+    alert.triggered = true
+    alert.active = false
+
+    await workspacesService.saveAlerts({
+      market: alert.market,
+      alerts: this.alerts[alert.market]
+    })
+
+    aggregatorService.emit('alert', {
+      price: alert.price,
+      market: alert.market,
+      message: alert.message,
+      type: AlertEventType.TRIGGERED
+    })
+
+    const title = `${alert.market} ${alert.above ? '▲' : '▼'} ${formatMarketPrice(
+      alert.price,
+      alert.market
+    )}`
+    const body =
+      alert.message || `Price is now ${formatMarketPrice(price, alert.market)}`
+
+    store.dispatch('app/showNotice', {
+      id: 'alert-' + alert.market + alert.price,
+      title: `${title} · ${body}`,
+      type: 'success',
+      timeout: 15000
+    })
+
+    // default sound: two short tones
+    audioService.play(880, 1, 0.4, 0, 0, 0.1, 'sine')
+    audioService.play(1318.5, 1, 0.5, 0.15, 0, 0.1, 'sine')
+
+    this.notify(title, body)
+  }
+
+  // browser notification (also when the tab is in the background)
+  async notify(title: string, body: string) {
+    if (!('Notification' in window) || Notification.permission !== 'granted') {
+      return
+    }
+
+    try {
+      const registration =
+        'serviceWorker' in navigator
+          ? await navigator.serviceWorker.getRegistration()
+          : null
+
+      if (registration) {
+        await registration.showNotification(title, {
+          body,
+          data: { url: location.href }
+        })
+        return
+      }
+    } catch (error) {
+      console.error(error)
+    }
+
+    new Notification(title, { body })
+  }
+
+  // the browser asks for notifications the first time an alert is created
   async requestNotificationPermission() {
     if (!('Notification' in window) || Notification.permission !== 'default') {
       return
@@ -200,127 +233,6 @@ class AlertService {
     } catch (error) {
       console.error(error)
     }
-  }
-
-  async getPushSubscription() {
-    if (!this.publicVapidKey) {
-      return
-    }
-
-    if (this.pushSubscription) {
-      return this.pushSubscription
-    }
-
-    if ('serviceWorker' in navigator) {
-      const base_url = import.meta.env.VITE_APP_BASE_PATH || '/'
-      const register = await navigator.serviceWorker.getRegistration(
-        `${base_url}sw.js`
-      )
-
-      this.pushSubscription = JSON.parse(
-        JSON.stringify(
-          await register.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: this.urlBase64ToUint8Array(
-              this.publicVapidKey
-            )
-          })
-        )
-      )
-    }
-
-    return this.pushSubscription
-  }
-
-  async subscribe(
-    market: string,
-    price: number,
-    currentPrice?: number,
-    message?: string
-  ) {
-    const data = await this.toggleAlert(
-      market,
-      price,
-      currentPrice,
-      false,
-      false,
-      message
-    )
-
-    if (!data.error) {
-      store.dispatch('app/showNotice', {
-        title: `Added ${market} ${this.getNoticeLabel(
-          market,
-          price,
-          data.priceOffset
-        )}`,
-        type: 'success'
-      })
-    }
-
-    return data
-  }
-
-  async unsubscribe(market: string, price: number) {
-    const data = await this.toggleAlert(market, price, null, true)
-
-    if (data.alert) {
-      const { alert } = data
-
-      store.dispatch('app/showNotice', {
-        title: `Removed ${alert.market} ${this.getNoticeLabel(market, price)}`,
-        type: 'success'
-      })
-    }
-
-    return data
-  }
-
-  async toggleAlert(
-    market: string,
-    price: number,
-    currentPrice?: number,
-    unsubscribe?: boolean,
-    status?: boolean,
-    message?: string
-  ): Promise<AlertResponse> {
-    const subscription = await this.getPushSubscription()
-
-    if (!subscription) {
-      return
-    }
-
-    const origin = location.href.replace(/#.*/, '')
-
-    return fetch(this.url, {
-      method: 'POST',
-      body: JSON.stringify({
-        ...subscription,
-        origin,
-        market,
-        price,
-        currentPrice,
-        unsubscribe,
-        message,
-        status
-      }),
-      headers: {
-        'Content-Type': 'application/json'
-      }
-    })
-      .then(response => response.json())
-      .then(data => {
-        if (data.error) {
-          throw new Error(data.error)
-        }
-
-        return data
-      })
-      .catch(err => {
-        handleFetchError(err)
-
-        return { error: err.message }
-      })
   }
 
   async createAlert(
@@ -357,36 +269,34 @@ class AlertService {
       }
     }
 
+    const coinPrice = this.getCoinPrice(createdAlert.market) || referencePrice
+
+    if (coinPrice) {
+      createdAlert.above = createdAlert.price > coinPrice
+    }
+
+    createdAlert.active = true
+    createdAlert.triggered = false
+
     this.alerts[createdAlert.market].push(createdAlert)
 
     await this.requestNotificationPermission()
 
-    await this.subscribe(
-      createdAlert.market,
-      createdAlert.price,
-      referencePrice,
-      createdAlert.message
-    )
-      .then(data => {
-        createdAlert.active = !data.error
-      })
-      .catch(err => {
-        store.dispatch('app/showNotice', {
-          id: 'alert-registration-failure',
-          title: `${err.message}\nYou need to make sure your browser is set to allow push notifications.`,
-          type: 'error'
-        })
-      })
+    aggregatorService.emit('alert', {
+      price: createdAlert.price,
+      market: createdAlert.market,
+      timestamp: createdAlert.timestamp,
+      message: createdAlert.message,
+      type: AlertEventType.ACTIVATED
+    })
 
-    if (createdAlert.active) {
-      aggregatorService.emit('alert', {
-        price: createdAlert.price,
-        market: createdAlert.market,
-        timestamp: createdAlert.timestamp,
-        message: createdAlert.message,
-        type: AlertEventType.ACTIVATED
-      })
-    }
+    store.dispatch('app/showNotice', {
+      title: `Added ${createdAlert.market} @${formatMarketPrice(
+        createdAlert.price,
+        createdAlert.market
+      )}`,
+      type: 'success'
+    })
 
     workspacesService.saveAlerts({
       market: createdAlert.market,
@@ -400,51 +310,11 @@ class AlertService {
     newAlert: MarketAlert,
     currentPrice: number
   ): Promise<void> {
-    const subscription = await this.getPushSubscription()
+    const coinPrice = this.getCoinPrice(market) || currentPrice
 
-    if (subscription) {
-      const origin = location.href
-
-      newAlert.triggered = false
-
-      newAlert.active = await fetch(this.url, {
-        method: 'POST',
-        body: JSON.stringify({
-          ...subscription,
-          origin,
-          market,
-          price,
-          newPrice: newAlert.price,
-          message: newAlert.message,
-          currentPrice
-        }),
-        headers: {
-          'Content-Type': 'application/json'
-        }
-      })
-        .then(response => response.json())
-        .then(json => {
-          if (json.error) {
-            throw new Error(json.error)
-          }
-
-          store.dispatch('app/showNotice', {
-            title: `Moved ${market} ${this.getNoticeLabel(
-              market,
-              price,
-              json.priceOffset
-            )}`,
-            type: 'success'
-          })
-
-          return true
-        })
-        .catch(err => {
-          handleFetchError(err)
-
-          return false
-        })
-    }
+    newAlert.triggered = false
+    newAlert.active = true
+    newAlert.above = coinPrice ? newAlert.price > coinPrice : undefined
 
     const alert = await this.getAlert(market, price)
 
@@ -481,45 +351,12 @@ class AlertService {
     }
   }
 
-  async deactivateAlert({ market, price }: { market: string; price: number }) {
-    const alert = await this.getAlert(market, price)
-
-    if (alert) {
-      alert.active = false
-
-      await workspacesService.saveAlerts({
-        market,
-        alerts: this.alerts[market]
-      })
-    }
-
-    aggregatorService.emit('alert', {
-      price,
-      market,
-      type: AlertEventType.DEACTIVATED
-    })
-  }
-
   async removeAlert(removedAlert: MarketAlert) {
     aggregatorService.emit('alert', {
       price: removedAlert.price,
       market: removedAlert.market,
       type: AlertEventType.DELETED
     })
-
-    if (!removedAlert.triggered) {
-      try {
-        await this.unsubscribe(removedAlert.market, removedAlert.price)
-      } catch (err) {
-        if (alert && removedAlert.active) {
-          store.dispatch('app/showNotice', {
-            id: 'alert-registration-failure',
-            title: `${err.message}\nYou need to make sure your browser is set to allow push notifications.`,
-            type: 'error'
-          })
-        }
-      }
-    }
 
     if (!this.alerts[removedAlert.market]) {
       await this.getAlerts(removedAlert.market)
@@ -548,21 +385,6 @@ class AlertService {
         `[alertService] couldn't update alert (no alerts data for market ${removedAlert.price})`
       )
     }
-  }
-
-  getNoticeLabel(market: string, price: number, offset?: number) {
-    const priceLabel = `@${formatMarketPrice(price, market)}`
-
-    let offsetLabel = ''
-
-    if (offset) {
-      const percent = Math.abs((1 - (price + offset) / price) * -1 * 100)
-      offsetLabel = ` (± ${formatMarketPrice(offset, market)}${
-        percent > 0.5 ? ` ⚠️` : ''
-      })`
-    }
-
-    return priceLabel + offsetLabel
   }
 }
 
