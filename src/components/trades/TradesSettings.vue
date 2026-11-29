@@ -22,6 +22,22 @@
         </label>
         <div class="toggable-section__title ml16">Trades</div>
         <span class="badge -outline ml8 mrauto">{{ thresholds.length }}</span>
+        <label
+          class="checkbox-control -extra-small mr0"
+          title="Only these 2 colors (no shade per threshold)"
+          v-tippy
+          @click.stop
+        >
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="singleColorTrades"
+            @change="
+              $store.commit(paneId + '/TOGGLE_PREFERENCE', 'singleColorTrades')
+            "
+          />
+          <div></div>
+        </label>
         <ThresholdColor :pane-id="paneId" type="thresholds" side="buy" />
         <ThresholdColor :pane-id="paneId" type="thresholds" side="sell" />
       </template>
@@ -58,6 +74,25 @@
         </label>
         <div class="toggable-section__title ml16">Liquidations</div>
         <span class="badge -outline ml8 mrauto">{{ liquidations.length }}</span>
+        <label
+          class="checkbox-control -extra-small mr0"
+          title="Only these 2 colors (no shade per threshold)"
+          v-tippy
+          @click.stop
+        >
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="singleColorLiquidations"
+            @change="
+              $store.commit(
+                paneId + '/TOGGLE_PREFERENCE',
+                'singleColorLiquidations'
+              )
+            "
+          />
+          <div></div>
+        </label>
         <ThresholdColor :pane-id="paneId" type="liquidations" side="buy" />
         <ThresholdColor :pane-id="paneId" type="liquidations" side="sell" />
       </template>
@@ -257,6 +292,15 @@ export default class TradesSettings extends Vue {
 
   get audioThreshold() {
     return (this.$store.state[this.paneId] as TradesPaneState).audioThreshold
+  }
+
+  get singleColorTrades() {
+    return (this.$store.state[this.paneId] as TradesPaneState).singleColorTrades
+  }
+
+  get singleColorLiquidations() {
+    return (this.$store.state[this.paneId] as TradesPaneState)
+      .singleColorLiquidations
   }
 
   get muted() {

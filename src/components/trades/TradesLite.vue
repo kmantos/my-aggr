@@ -189,6 +189,11 @@ export default class TradesLite extends Mixins(PaneMixin) {
           this.prepareTypeFilter(true)
           this.prepareDisplaySettings()
           this.refreshColumnsWidth()
+
+          if (/^singleColor/.test(mutation.payload)) {
+            this.prepareColors()
+          }
+
           this.renderHistory()
           break
         case this.paneId + '/SET_THRESHOLD_AUDIO':
@@ -334,12 +339,32 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
   getThresholdsByType(type: TradeType | string): Threshold[] {
     const paneSettings = this.$store.state[this.paneId] as TradesPaneState
+    const isLiquidation = +type === TradeType.liquidation
+    const thresholds = isLiquidation
+      ? paneSettings.liquidations
+      : paneSettings.thresholds
+    const singleColor = isLiquidation
+      ? paneSettings.singleColorLiquidations
+      : paneSettings.singleColorTrades
 
-    if (type === TradeType.liquidation) {
-      return paneSettings.liquidations
+    if (!singleColor || !thresholds[1]) {
+      return thresholds
     }
 
-    return paneSettings.thresholds
+    // every threshold in the main colors (the ones shown in the settings)
+    const opaque = color => {
+      const rgb = splitColorCode(color)
+      rgb[3] = 1
+      return joinRgba(rgb)
+    }
+    const buyColor = opaque(thresholds[1].buyColor)
+    const sellColor = opaque(thresholds[1].sellColor)
+
+    return thresholds.map(threshold => ({
+      ...threshold,
+      buyColor,
+      sellColor
+    }))
   }
 
   async prepareTypeFilter(checkRequirements?: boolean) {
@@ -384,7 +409,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
 
     for (let i = 0; i < this.tradesHistory.length; i++) {
-      if (!this.filters[(this.tradesHistory as any).type]) {
+      if (!this.filters[this.tradesHistory[i].type]) {
         this.tradesHistory.splice(i, 1)
         i--
       }

@@ -27,6 +27,9 @@ export interface TradesPaneState {
   showPrices: boolean
   showTrades: boolean
   showLiquidations: boolean
+  // every row in the 2 main colors (no shade per threshold)
+  singleColorTrades: boolean
+  singleColorLiquidations: boolean
 }
 
 const getters = {
@@ -55,7 +58,9 @@ const state = {
   showTrades: true,
   // new trades panes: trades only (liquidations have their own pane)
   showLiquidations: false,
-  showPrices: true
+  showPrices: true,
+  singleColorTrades: false,
+  singleColorLiquidations: false
 } as TradesPaneState
 
 const actions = {
