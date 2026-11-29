@@ -158,10 +158,11 @@
     </ToggableSection>
 
     <template v-if="!tab || tab === 'general'">
-      <div class="form-group column mb8">
-        <label class="-fill -center -inline">Lines count</label>
+      <div class="form-group d-flex mb8">
+        <label class="-center -inline mb0 mr8">Lines count</label>
         <input
           id="trades-limit"
+          style="width: 5rem"
           v-model="rowsInput"
           type="number"
           min="1"
