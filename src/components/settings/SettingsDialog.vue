@@ -495,49 +495,17 @@ export default {
     },
 
     async reset() {
-      const sounds = await workspacesService.db.getAllKeys('sounds')
-      const indicators = await workspacesService.db.getAllKeys('indicators')
-      const presets = await workspacesService.db.getAllKeys('presets')
-      const alerts = await workspacesService.db.getAllKeys('alerts')
-
-      const content = []
-
-      if (this.workspaces.length) {
-        content.push(['workspace', this.workspaces.length])
-      }
-
-      if (indicators.length) {
-        content.push(['indicator', indicators.length])
-      }
-
-      if (sounds.length) {
-        content.push(['sound', sounds.length])
-      }
-
-      if (presets.length) {
-        content.push(['preset', presets.length])
-      }
-
-      if (alerts.length) {
-        content.push(['alert', alerts.length])
-      }
-
       if (
         await dialogService.confirm({
-          title: 'Reset everything ?',
-          ok: 'Reset & reload',
-          message: `Everything will be removed${
-            content.length
-              ? ' including : \n\t - ' +
-                content
-                  .map(
-                    ([thing, count]) =>
-                      count + ' ' + thing + (count > 1 ? 's' : '')
-                  )
-                  .join('\n\t - ') +
-                '\n\n...and everything else!'
-              : '.'
-          }`
+          title: 'Reset everything?',
+          message:
+            'Everything will be removed and reset to default including:\n' +
+            '- Your workspaces\n' +
+            '- Your settings\n\n' +
+            '... and everything else!',
+          ok: 'Reset',
+          okIcon: null,
+          okClass: '-red'
         })
       ) {
         try {
