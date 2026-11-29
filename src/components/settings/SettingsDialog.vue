@@ -12,9 +12,9 @@
     <template v-slot:subheader>
       <tabs :value="tab" @input="tab = $event">
         <tab name="general">General</tab>
-        <tab name="workspaces">Workspaces</tab>
-        <tab name="data">Data</tab>
         <tab name="charts">Charts</tab>
+        <tab name="data">Data</tab>
+        <tab name="workspaces">Workspaces</tab>
         <tab name="status">Status</tab>
         <tab name="danger">Danger zone</tab>
       </tabs>
