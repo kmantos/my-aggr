@@ -8,7 +8,22 @@
       <hr />
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
-    <canvas ref="canvas" @dblclick="prepareEverything" />
+    <div
+      v-if="exchangeTooltip"
+      class="pane-trades__tooltip"
+      :style="{
+        left: exchangeTooltip.x + 'px',
+        top: exchangeTooltip.y + 'px'
+      }"
+    >
+      {{ exchangeTooltip.name }}
+    </div>
+    <canvas
+      ref="canvas"
+      @dblclick="prepareEverything"
+      @mousemove="onCanvasMouseMove"
+      @mouseleave="exchangeTooltip = null"
+    />
   </div>
 </template>
 
@@ -16,7 +31,11 @@
 import { Component, Mixins } from 'vue-property-decorator'
 import PaneMixin from '../../mixins/paneMixin'
 import aggregatorService from '../../services/aggregatorService'
-import { formatAmount, formatMarketPrice } from '../../services/productsService'
+import {
+  formatAmount,
+  formatMarketPrice,
+  getExchangeName
+} from '../../services/productsService'
 import { Threshold, TradesPaneState } from '../../store/panesSettings/trades'
 import {
   getColorByWeight,
@@ -136,6 +155,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
   private batchSize = 1
 
   paused = 0
+  // exchange name shown when hovering a row's logo
+  exchangeTooltip: { name: string; x: number; y: number } = null
 
   $refs!: {
     canvas: HTMLCanvasElement
@@ -849,6 +870,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
       : this.paddingTop
     // + 3px for a bit taller rows
     const height = this.lineHeight + paddingTop * 2 + 3 * this.pxRatio
+    // remembered for the logo tooltip (rows stack from the top)
+    trade.height = height
 
     this.ctx.drawImage(this.ctx.canvas, 0, height)
     this.ctx.fillStyle = trade.background
@@ -1099,6 +1122,57 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
   }
 
+  /**
+   * tooltip with the exchange name when the mouse is over a row's logo
+   */
+  onCanvasMouseMove(event: MouseEvent) {
+    const canvas = this.$refs.canvas
+    const rect = canvas.getBoundingClientRect()
+    const x = (event.clientX - rect.left) * this.pxRatio
+    const y = (event.clientY - rect.top) * this.pxRatio
+    const slack = 4 * this.pxRatio
+
+    let exchange = null
+
+    if (x >= this.margin - slack && x <= this.margin + this.logoWidth + slack) {
+      let top = 0
+
+      for (
+        let i = Math.round(this.offset);
+        i < this.tradesHistory.length;
+        i++
+      ) {
+        const trade = this.tradesHistory[i]
+
+        if (!trade.height) {
+          break
+        }
+
+        if (y < top + trade.height) {
+          exchange = trade.exchange
+          break
+        }
+
+        top += trade.height
+
+        if (top > this.height) {
+          break
+        }
+      }
+    }
+
+    if (!exchange) {
+      this.exchangeTooltip = null
+      return
+    }
+
+    this.exchangeTooltip = {
+      name: getExchangeName(exchange),
+      x: event.clientX - rect.left + 12,
+      y: event.clientY - rect.top + (canvas.offsetTop || 0) - 8
+    }
+  }
+
   drawLogo(exchange, x, y) {
     const logo = this.getLogo(exchange)
 
@@ -1117,6 +1191,19 @@ canvas {
 
 .pane-trades {
   position: relative;
+}
+
+.pane-trades__tooltip {
+  position: absolute;
+  z-index: 3;
+  padding: 0.125rem 0.375rem;
+  border-radius: 0.25rem;
+  background-color: rgba(0, 0, 0, 0.85);
+  color: white;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-100%);
 }
 
 .pane-trades__paused {
