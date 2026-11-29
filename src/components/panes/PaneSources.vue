@@ -177,7 +177,7 @@ import {
   QUOTE_CURRENCIES
 } from '@/services/productsService'
 import { Product } from '@/store/app'
-import coinIconsSymbols from 'virtual:coin-icons'
+import { getCoinIcon } from '@/utils/coinIcons'
 import exchangeLogos from '@/assets/exchanges'
 import {
   COPY_TOKENS,
@@ -188,24 +188,6 @@ import {
 
 // exchanges without historical data: not listed for charts
 const CHART_HIDDEN_EXCHANGES = ['HITBTC', 'BITMEX', 'BITMART', 'WHITEBIT']
-
-// colored coin logos (see vite.coin-icons.js)
-const COIN_ICONS = coinIconsSymbols.reduce(
-  (acc, symbol) => {
-    acc[symbol] = true
-    return acc
-  },
-  {} as { [symbol: string]: boolean }
-)
-
-function getCoinIcon(base: string) {
-  // ex: 1000SHIB -> SHIB
-  const symbol = base.replace(/^\d+M?(?=[A-Z])/, '')
-
-  return COIN_ICONS[symbol]
-    ? `${import.meta.env.BASE_URL}coins/${symbol}.svg`
-    : null
-}
 
 // coin tiles shown at once, others are found with the search
 const MAX_COINS = 33

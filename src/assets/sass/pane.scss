@@ -141,6 +141,16 @@
     width: 100%;
     cursor: move;
     pointer-events: none;
+    transition: background-color 0.15s;
+
+    // thin frosted bar while hovering the pane
+    @media (hover: hover) {
+      .pane:hover & {
+        background-color: var(--theme-background-o75) !important;
+        backdrop-filter: var(--glass);
+        box-shadow: inset 0 -1px 0 var(--border-soft);
+      }
+    }
 
     #app.-auto-hide-headers & {
       background-color: var(--theme-background-75);
@@ -177,14 +187,18 @@
         display: inline-flex;
       }
 
-      // header buttons (pane name, timeframes, settings) at 40%
+      // header buttons sit on the frosted bar (touch screens: own backdrop)
       &,
       &:hover,
       &:focus {
-        background-color: rgba(black, 0.4) !important;
+        background-color: transparent !important;
 
-        #app.-light & {
-          background-color: rgba(white, 0.4) !important;
+        @media (hover: none), (pointer: coarse) {
+          background-color: rgba(black, 0.4) !important;
+
+          #app.-light & {
+            background-color: rgba(white, 0.4) !important;
+          }
         }
       }
 
@@ -237,6 +251,20 @@
           font-size: 1.375em;
         }
       }
+    }
+
+    &__logo {
+      width: 1em;
+      height: 1em;
+      margin-right: 0.375em;
+      border-radius: 50%;
+    }
+
+    &__price {
+      margin-left: 0.5em;
+      color: var(--theme-color-50);
+      font-variant-numeric: tabular-nums;
+      text-transform: none;
     }
 
     &__highlight.btn {
