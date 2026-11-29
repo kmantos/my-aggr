@@ -39,6 +39,33 @@
     </section>
 
     <section class="mt16">
+      <h4 class="status-settings__title">This device</h4>
+      <table class="table status-settings__table">
+        <tbody>
+          <tr>
+            <td>Window</td>
+            <td class="text-right">
+              {{ screenInfo.window }} @{{ screenInfo.dpr }}x
+            </td>
+          </tr>
+          <tr>
+            <td>Screen</td>
+            <td class="text-right">{{ screenInfo.screen }}</td>
+          </tr>
+          <tr>
+            <td>Car browser</td>
+            <td class="text-right">{{ screenInfo.car ? 'yes' : 'no' }}</td>
+          </tr>
+          <tr>
+            <td colspan="2" class="status-settings__agent">
+              {{ screenInfo.agent }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="mt16">
       <div class="d-flex">
         <h4 class="status-settings__title mrauto">Outside services</h4>
         <button
@@ -77,6 +104,7 @@ import aggregatorService from '@/services/aggregatorService'
 import { getExchangeName, parseMarket } from '@/services/productsService'
 import logos from '@/assets/exchanges'
 import { Trade } from '@/types/types'
+import { IS_CAR_BROWSER } from '@/utils/constants'
 
 type ServiceState = 'checking' | 'up' | 'down'
 
@@ -106,6 +134,7 @@ export default class StatusSettings extends Vue {
   lastTrades: { [exchange: string]: number } = {}
   now = Date.now()
   checking = false
+  screenInfo = this.getScreenInfo()
 
   stateLabels = {
     up: 'Connected',
@@ -196,7 +225,22 @@ export default class StatusSettings extends Vue {
       })
   }
 
+  getScreenInfo() {
+    return {
+      window: `${window.innerWidth}×${window.innerHeight}`,
+      dpr: Math.round((window.devicePixelRatio || 1) * 100) / 100,
+      screen: `${window.screen.width}×${window.screen.height}`,
+      car: IS_CAR_BROWSER,
+      agent: navigator.userAgent
+    }
+  }
+
+  onWindowResize() {
+    this.screenInfo = this.getScreenInfo()
+  }
+
   created() {
+    window.addEventListener('resize', this.onWindowResize)
     aggregatorService.on('trades', this.onTrades)
     this.refreshConnections()
     this.refreshInterval = window.setInterval(() => {
@@ -207,6 +251,7 @@ export default class StatusSettings extends Vue {
   }
 
   beforeDestroy() {
+    window.removeEventListener('resize', this.onWindowResize)
     aggregatorService.off('trades', this.onTrades)
     clearInterval(this.refreshInterval)
   }
@@ -318,6 +363,13 @@ export default class StatusSettings extends Vue {
       text-align: right;
       font-family: var(--font-numbers);
     }
+  }
+
+  &__agent {
+    color: var(--theme-color-50);
+    font-size: var(--text-xs);
+    word-break: break-all;
+    user-select: text;
   }
 
   &__role {

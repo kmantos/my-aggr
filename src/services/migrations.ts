@@ -994,5 +994,11 @@ export const workspaceUpgrades = {
     if (workspace.states.settings) {
       delete workspace.states.settings.tradeRowsBySize
     }
+  },
+  39: (workspace: Workspace) => {
+    // screen resolution label removed (shown in Settings > Status instead)
+    if (workspace.states.settings) {
+      delete workspace.states.settings.showResolution
+    }
   }
 }

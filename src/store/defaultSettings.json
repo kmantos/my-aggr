@@ -129,7 +129,6 @@
   ],
   "favoriteTimeframes": {},
   "showAlertsLabel": true,
-  "showResolution": false,
   "chartRefreshRate": 1000,
   "showCountdown": true,
   "flipCharts": false,

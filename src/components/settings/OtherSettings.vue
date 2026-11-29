@@ -45,35 +45,6 @@
         <input
           type="checkbox"
           class="form-control"
-          :checked="!!timezoneOffset"
-          @change="
-            $store.commit(
-              'settings/SET_TIMEZONE_OFFSET',
-              !timezoneOffset ? new Date().getTimezoneOffset() * 60000 * -1 : 0
-            )
-          "
-        />
-        <div></div>
-        <span>Use local time for charts</span>
-      </label>
-    </div>
-    <div class="form-group mb8">
-      <label class="checkbox-control flex-left">
-        <input
-          type="checkbox"
-          class="form-control"
-          :checked="showResolution"
-          @change="$store.commit('settings/TOGGLE_RESOLUTION')"
-        />
-        <div></div>
-        <span>Show screen resolution</span>
-      </label>
-    </div>
-    <div class="form-group mb8">
-      <label class="checkbox-control flex-left">
-        <input
-          type="checkbox"
-          class="form-control"
           :checked="pauseTradesOnHover"
           @change="$store.commit('settings/TOGGLE_PAUSE_TRADES_ON_HOVER')"
         />
@@ -119,20 +90,12 @@ export default class OtherSettings extends Vue {
     return this.$store.state.panes.locked
   }
 
-  get timezoneOffset() {
-    return this.$store.state.settings.timezoneOffset
-  }
-
   get pauseTradesOnHover() {
     return this.$store.state.settings.pauseTradesOnHover
   }
 
   get showAlertsLabel() {
     return this.$store.state.settings.showAlertsLabel
-  }
-
-  get showResolution() {
-    return this.$store.state.settings.showResolution
   }
 }
 </script>

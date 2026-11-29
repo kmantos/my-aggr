@@ -37,7 +37,6 @@ export interface SettingsState {
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
   showAlertsLabel: boolean
-  showResolution: boolean
   pauseTradesOnHover: boolean
   chartRefreshRate: number
   showCountdown: boolean
@@ -434,9 +433,6 @@ const mutations = {
   },
   TOGGLE_PRICE_WATERMARK(state) {
     state.showPriceWatermark = !state.showPriceWatermark
-  },
-  TOGGLE_RESOLUTION(state) {
-    state.showResolution = !state.showResolution
   },
   TOGGLE_PAUSE_TRADES_ON_HOVER(state) {
     state.pauseTradesOnHover = !state.pauseTradesOnHover

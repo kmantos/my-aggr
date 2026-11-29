@@ -21,6 +21,23 @@
       intensive
     </p>
     <div class="form-group mb8">
+      <label class="checkbox-control flex-left">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="!!timezoneOffset"
+          @change="
+            $store.commit(
+              'settings/SET_TIMEZONE_OFFSET',
+              !timezoneOffset ? new Date().getTimezoneOffset() * 60000 * -1 : 0
+            )
+          "
+        />
+        <div></div>
+        <span>Use local time</span>
+      </label>
+    </div>
+    <div class="form-group mb8">
       <label class="checkbox-control">
         <input
           type="checkbox"
@@ -95,6 +112,10 @@ export default class ChartsSettings extends Vue {
 
   get showPriceWatermark() {
     return this.$store.state.settings.showPriceWatermark
+  }
+
+  get timezoneOffset() {
+    return this.$store.state.settings.timezoneOffset
   }
 
   get flipCharts() {
