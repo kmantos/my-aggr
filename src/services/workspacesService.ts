@@ -755,10 +755,6 @@ class WorkspacesService {
     return this.db.get('sounds', id)
   }
 
-  removeSound(id) {
-    return this.db.delete('sounds', id)
-  }
-
   saveColor(color: string) {
     return this.db.put('colors', color)
   }

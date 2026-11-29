@@ -113,14 +113,6 @@ const mutations = {
       Vue.set(threshold, 'max', !threshold.max)
     }
   },
-  SET_THRESHOLD_AUDIO(state, { id, buyAudio, sellAudio }) {
-    const threshold = this.getters[state._id + '/getThreshold'](id)
-
-    if (threshold) {
-      threshold['buyAudio'] = buyAudio
-      threshold['sellAudio'] = sellAudio
-    }
-  },
   ADD_THRESHOLD(state, type) {
     const previousThreshold = state[type][state[type].length - 1]
 

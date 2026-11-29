@@ -9,45 +9,6 @@ import workspacesService from './workspacesService'
 
 export type AudioFunction = (audioService: AudioService, ratio: number) => void
 
-export const audioParametersDescriptions = {
-  frequency: 'Tone frequency of the note you want to play (Hz)',
-  gain: `Determine how loud it should be (0 to 1 to avoid saturation)`,
-  fadeOut: `Duration of the OUT transition (in seconds, default is 1)`,
-  delay: `Wait n seconds before play the note`,
-  fadeIn: `Duration of the IN transition (in seconds, default is 0)`,
-  holdDuration: `Hold the note for n seconds (default 0)`,
-  osc: `Type of wave used for the note (can be triangle, square, sawtooth, sin etc)`,
-  startGain: `Initial gain (before fadeIn)`,
-  endGain: `Final gain (after fadeOut)`,
-  url: `Direct link to song (.mp3, .wav, .ogg) or name of already imported file`,
-  startTime: `Offset the start of the song at second n (to play only a part of it)`
-}
-
-export const audioParametersDefinitions = {
-  play: [
-    'frequency',
-    'gain',
-    'fadeOut',
-    'delay',
-    'fadeIn',
-    'holdDuration',
-    'osc',
-    'startGain',
-    'endGain'
-  ],
-  playurl: [
-    'url',
-    'gain',
-    'holdDuration',
-    'delay',
-    'startTime',
-    'fadeIn',
-    'fadeOut',
-    'startGain',
-    'endGain'
-  ]
-}
-
 export const audioDefaultParameters = {
   play: {
     frequency: 329.63,

@@ -42,21 +42,16 @@
               </small>
             </div>
           </td>
-          <td
-            v-if="useAudio"
-            class="thresholds-table__audio table-action"
-            @click="openThresholdAudio(threshold.id)"
-            title="Configure threshold audio"
-            v-tippy
-          >
-            <button class="btn -text"><i class="icon-music-note"></i></button>
-          </td>
-          <td
-            class="table-action"
-            @click="selectThreshold(threshold.id, $event)"
-          >
-            <button class="btn -text">
-              <i class="icon-more"></i>
+          <td class="table-action">
+            <button
+              type="button"
+              class="btn -text"
+              :disabled="thresholds.length <= 2"
+              title="Remove"
+              v-tippy
+              @click="removeThreshold(threshold.id)"
+            >
+              <i class="icon-trash"></i>
             </button>
           </td>
         </tr>
@@ -74,31 +69,16 @@
         <i class="icon-plus"></i>
       </button>
     </div>
-    <dropdown v-model="thresholdPanelTrigger" interactive>
-      <threshold-dropdown
-        :threshold="selectedThreshold"
-        :pane-id="paneId"
-        :can-delete="thresholds.length > 2"
-        @input="thresholdPanelTrigger = $event"
-      />
-    </dropdown>
   </div>
 </template>
 
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
 import { formatAmount } from '@/services/productsService'
-
-import dialogService from '@/services/dialogService'
-import ThresholdAudioDialog from '../trades/audio/ThresholdAudioDialog.vue'
 import { Threshold } from '@/store/panesSettings/trades'
-import ThresholdDropdown from './ThresholdDropdown.vue'
 
 @Component({
   name: 'Thresholds',
-  components: {
-    ThresholdDropdown
-  },
   props: {
     paneId: {
       type: String,
@@ -122,20 +102,7 @@ export default class Thresholds extends Vue {
   thresholds: Threshold[]
   type: string
 
-  selectedThresholdId = null
-  thresholdPanelTrigger = null
-
   private _onStoreMutation: () => void
-
-  get selectedThreshold() {
-    return this.$store.getters[this.paneId + '/getThreshold'](
-      this.selectedThresholdId
-    )
-  }
-
-  get useAudio() {
-    return this.$store.state.settings.useAudio
-  }
 
   get capToLastThreshold() {
     return this.thresholds[this.thresholds.length - 1].max
@@ -157,28 +124,17 @@ export default class Thresholds extends Vue {
     this._onStoreMutation()
   }
 
-  selectThreshold(id, event) {
-    if (this.thresholdPanelTrigger && this.selectedThresholdId === id) {
-      return
-    }
-
-    this.selectedThresholdId = id
-
-    if (this.selectedThresholdId) {
-      this.thresholdPanelTrigger = event.target
-    }
-  }
-
   reorderThresholds() {
     this.thresholds.sort((a, b) => a.amount - b.amount)
   }
 
-  openThresholdAudio(thresholdId) {
-    dialogService.open(ThresholdAudioDialog, {
-      paneId: this.paneId,
-      thresholds: this.thresholds,
-      thresholdId
-    })
+  // a pane keeps at least 2 thresholds (the button is disabled below that)
+  removeThreshold(id: string) {
+    if (this.thresholds.length <= 2) {
+      return
+    }
+
+    this.$store.commit(this.paneId + '/DELETE_THRESHOLD', id)
   }
 
   formatAmount(amount, precision?) {

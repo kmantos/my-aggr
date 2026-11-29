@@ -192,7 +192,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
           this.renderHistory()
           break
-        case this.paneId + '/SET_THRESHOLD_AUDIO':
         case this.paneId + '/TOGGLE_MUTED':
         case 'settings/SET_AUDIO_VOLUME':
         case 'settings/TOGGLE_AUDIO':
