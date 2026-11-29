@@ -121,6 +121,9 @@ export default class Chart {
   type: 'time' | 'tick' | 'bps' | 'vol'
   priceScales: string[] = []
   isLoading = false
+  // skeleton in Chart.vue until the first bars are drawn
+  hasData = false
+  onDataChange: (hasData: boolean) => void = null
   hasReachedEnd = false
   isPrepending = false
   isSyncingCrosshair = false
@@ -1012,6 +1015,8 @@ export default class Chart {
   clear() {
     console.log(`[chart/${this.paneId}/controller] clear`)
 
+    this.setHasData(false)
+
     this.chartCache.clear()
     this.clearData()
     this.clearChart()
@@ -1769,12 +1774,26 @@ export default class Chart {
    * replace whole chart with a set of computed series bars
    * @param {Bar[]} seriesData Lightweight Charts formated series
    */
+  setHasData(hasData: boolean) {
+    if (this.hasData !== hasData) {
+      this.hasData = hasData
+
+      if (this.onDataChange) {
+        this.onDataChange(hasData)
+      }
+    }
+  }
+
   replaceData(
     seriesData: {
       [id: string]: (LineData | BarData | HistogramData)[]
     },
     silent?: boolean
   ) {
+    if (Object.values(seriesData).some(serie => serie && serie.length)) {
+      this.setHasData(true)
+    }
+
     if (silent) {
       this.preventPan()
     }
@@ -1812,6 +1831,7 @@ export default class Chart {
    */
   updateBar(renderer: Renderer) {
     this.preventPan()
+    this.setHasData(true)
 
     const toUpdate = []
 

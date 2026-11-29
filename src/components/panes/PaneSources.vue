@@ -97,6 +97,13 @@
 
     <!-- exchanges -->
     <div class="pane-sources__grid">
+      <template v-if="isLoading && !groups.length">
+        <div
+          v-for="n in 6"
+          :key="'skeleton' + n"
+          class="skeleton pane-sources__tile-skeleton"
+        ></div>
+      </template>
       <div
         v-for="group of groups"
         :key="group.exchange"
@@ -852,5 +859,9 @@ export default class PaneSources extends Vue {
       color: var(--theme-accent-color);
     }
   }
+}
+
+.pane-sources__tile-skeleton {
+  height: 5.5rem;
 }
 </style>

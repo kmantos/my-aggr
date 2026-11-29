@@ -191,3 +191,29 @@ p {
     margin-left: 1rem;
   }
 }
+
+/* Skeleton loaders: shimmering placeholders while content loads
+*/
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+
+  100% {
+    background-position: 0 0;
+  }
+}
+
+.skeleton {
+  border-radius: var(--radius-sm);
+  background: linear-gradient(
+    90deg,
+    var(--theme-color-o10) 25%,
+    var(--theme-color-o20) 37%,
+    var(--theme-color-o10) 63%
+  );
+  background-size: 400% 100%;
+  animation: skeleton-shimmer 1.4s ease infinite;
+  pointer-events: none;
+}

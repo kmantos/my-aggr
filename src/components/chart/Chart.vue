@@ -34,6 +34,12 @@
     ></chart-layout>
 
     <div class="chart__container" ref="chartContainer"></div>
+    <div v-if="!hasData" class="pane-chart__skeleton">
+      <div class="skeleton pane-chart__skeleton-plot"></div>
+      <div class="pane-chart__skeleton-axis">
+        <div v-for="n in 6" :key="n" class="skeleton"></div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -65,6 +71,9 @@ import { Trade } from '@/types/types'
   }
 })
 export default class ChartComponent extends Mixins(PaneMixin) {
+  // skeleton until the first bars
+  hasData = false
+
   axis = {
     top: 0,
     left: 0,
@@ -107,6 +116,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   mounted() {
     this.chart = new Chart(this.paneId, this.$refs.chartContainer)
+    this.chart.onDataChange = hasData => (this.hasData = hasData)
+    this.hasData = this.chart.hasData
 
     this.bindAggregator()
 
@@ -306,5 +317,30 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   overflow: hidden;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+}
+
+.pane-chart__skeleton {
+  position: absolute;
+  inset: 2.5em 0.75em 0.75em 0.75em;
+  display: flex;
+  gap: 0.75em;
+  z-index: 2;
+  pointer-events: none;
+
+  &-plot {
+    flex-grow: 1;
+    opacity: 0.6;
+  }
+
+  &-axis {
+    width: 3.5em;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+
+    .skeleton {
+      height: 0.75em;
+    }
+  }
 }
 </style>

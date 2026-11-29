@@ -8,6 +8,9 @@
       <hr />
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
+    <div v-if="!hasTrades && !skeletonExpired" class="pane-trades__skeleton">
+      <div v-for="n in 8" :key="n" class="skeleton"></div>
+    </div>
     <div
       v-if="exchangeTooltip"
       class="pane-trades__tooltip"
@@ -155,6 +158,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
   private batchSize = 1
 
   paused = 0
+  // skeleton rows until the first trade (at most 8s: liquidations can be rare)
+  hasTrades = false
+  skeletonExpired = false
+  private skeletonTimeout: number
   // exchange name shown when hovering a row's logo
   exchangeTooltip: { name: string; x: number; y: number } = null
 
@@ -241,6 +248,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     aggregatorService.off('trades', this.onTrades)
+    clearTimeout(this.skeletonTimeout)
 
     this._onStoreMutation()
 
@@ -795,6 +803,12 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
     this.tradesRendering = []
     this.tradesHistory = []
+    this.hasTrades = false
+    this.skeletonExpired = false
+    clearTimeout(this.skeletonTimeout)
+    this.skeletonTimeout = window.setTimeout(() => {
+      this.skeletonExpired = true
+    }, 8000)
     this.volumeBySide = { buy: 0, sell: 0 }
     this.insignificantVolumeBySide = { buy: 0, sell: 0 }
     this.addedVolumeBySide = { buy: 0, sell: 0 }
@@ -828,6 +842,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
       }
 
       this.tradesHistory.unshift(trade)
+      this.hasTrades = true
 
       // keep at least a screen of rows so redraws (settings changes) show
       // everything that was visible
@@ -1213,5 +1228,20 @@ canvas {
   font-size: 0.75rem;
   letter-spacing: 0.05em;
   pointer-events: none;
+}
+
+.pane-trades__skeleton {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.5rem;
+  pointer-events: none;
+
+  .skeleton {
+    height: 1.5rem;
+    flex-shrink: 0;
+  }
 }
 </style>
