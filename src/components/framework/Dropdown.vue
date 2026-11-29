@@ -370,9 +370,11 @@ export default {
 .dropdown {
   position: fixed;
   z-index: 10;
-  border-radius: 0.75em;
-  background-color: var(--theme-background-150);
-  box-shadow: rgba(0, 0, 0, 0.2) 0px 18px 50px -10px;
+  border-radius: var(--radius-lg);
+  background-color: var(--theme-background-o75);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-soft);
   max-height: 150px;
   max-width: 300px;
   overflow-y: auto;
@@ -381,6 +383,8 @@ export default {
   &--transparent {
     box-shadow: none;
     background: 0;
+    border: 0;
+    backdrop-filter: none;
   }
 
   &--no-scroll {

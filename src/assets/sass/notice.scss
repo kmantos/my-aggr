@@ -70,7 +70,7 @@
   &__wrapper {
     padding: 0.5rem;
     margin: 4px;
-    border-radius: $border-radius-base;
+    border-radius: var(--radius-lg);
     background-color: var(--theme-background-200);
 
     display: flex;

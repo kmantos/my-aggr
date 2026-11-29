@@ -69,6 +69,7 @@ export default class Tabs extends Vue {
   list-style: none;
   margin: 0;
   height: 2.5rem;
-  box-shadow: inset 0 -1px 0 var(--theme-background-200);
+  gap: var(--space-1);
+  box-shadow: inset 0 -1px 0 var(--border-soft);
 }
 </style>

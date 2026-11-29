@@ -1,0 +1,23 @@
+// design tokens: one spacing scale, one radius, one type scale and calm
+// surfaces, used across dialogs, menus, inputs and buttons
+:root {
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+
+  --radius-sm: 6px;
+  --radius: 8px;
+  --radius-lg: 12px;
+
+  --text-xs: 0.75rem;
+  --text-sm: 0.8125rem;
+  --text-md: 0.9375rem;
+  --text-lg: 1.0625rem;
+
+  // calm surfaces: hairline borders, soft shadows, frosted glass
+  --border-soft: var(--theme-color-o10);
+  --shadow-soft: 0 16px 48px -16px rgba(0, 0, 0, 0.55);
+  --glass: saturate(140%) blur(14px);
+}
