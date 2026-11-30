@@ -69,6 +69,13 @@ enum TradeType {
 // trade rows background: the pane color at 16% (text in the full color)
 const ROW_TINT = 0.16
 
+// new rows glow a little in the pane color, then settle (short and light:
+// hundreds of trades can arrive per second)
+const GLOW_DURATION = 300
+const GLOW_STRENGTH = 0.2
+// at most that many rows animate at once (older ones are drawn settled)
+const GLOW_MAX_ROWS = 12
+
 @Component({
   name: 'TradesLite',
   components: {
@@ -102,6 +109,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
   private showPairs: boolean
   private showPrices: boolean
   private drawOffset: number
+  // rows still glowing: their y on the canvas and when they appeared
+  private glowing: { trade: any; y: number; born: number }[] = []
+  private glowFrame: number
+  private glowColors: { [key: string]: string } = {}
 
   // prepared thresholds by type (trade or liquidation)
   private minAmount: number
@@ -249,6 +260,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
   beforeDestroy() {
     aggregatorService.off('trades', this.onTrades)
     clearTimeout(this.skeletonTimeout)
+    cancelAnimationFrame(this.glowFrame)
 
     this._onStoreMutation()
 
@@ -474,6 +486,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
   }
 
   prepareColors() {
+    this.glowColors = {}
     const style = getComputedStyle(document.documentElement)
     this.themeBase = style.getPropertyValue('--theme-base')
 
@@ -839,7 +852,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
       const trade = this.tradesRendering.shift()
 
       if (this.renderTrades) {
-        this.renderTrade(trade)
+        this.renderTrade(trade, true)
 
         if (this.offset >= 1) {
           this.offset++
@@ -875,17 +888,96 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
   }
 
-  renderTrade(trade) {
-    const market = trade.exchange + ':' + trade.pair
-
+  renderTrade(trade, glow = false) {
     // every row the same height (+ 3px for a bit taller rows)
     const height = this.lineHeight + this.paddingTop * 2 + 3 * this.pxRatio
     // remembered for the logo tooltip (rows stack from the top)
     trade.height = height
 
     this.ctx.drawImage(this.ctx.canvas, 0, height)
-    this.ctx.fillStyle = trade.background
-    this.ctx.fillRect(0, this.drawOffset, this.width, height)
+
+    if (!glow) {
+      this.drawRow(trade, this.drawOffset, trade.background)
+      return
+    }
+
+    // the glowing rows moved down with the canvas
+    for (const row of this.glowing) {
+      row.y += height
+    }
+
+    this.glowing.unshift({ trade, y: this.drawOffset, born: performance.now() })
+
+    while (this.glowing.length > GLOW_MAX_ROWS) {
+      const row = this.glowing.pop()
+      this.drawRow(row.trade, row.y, row.trade.background)
+    }
+
+    this.drawRow(trade, this.drawOffset, this.getGlowColor(trade, 1))
+
+    if (!this.glowFrame) {
+      this.glowFrame = requestAnimationFrame(this.animateGlow)
+    }
+  }
+
+  // row background mixed with the pane color (strength 0 to 1)
+  getGlowColor(trade, strength: number) {
+    const level = Math.round(strength * 10)
+    const key = trade.background + trade.side + level
+
+    if (!this.glowColors[key]) {
+      const base = splitColorCode(trade.background)
+      const accent = splitColorCode(
+        trade.side === 'buy' ? this.buyColorBase : this.sellColorBase
+      )
+      const weight = (GLOW_STRENGTH * level) / 10
+
+      this.glowColors[key] = joinRgba([
+        Math.round(base[0] + (accent[0] - base[0]) * weight),
+        Math.round(base[1] + (accent[1] - base[1]) * weight),
+        Math.round(base[2] + (accent[2] - base[2]) * weight),
+        1
+      ])
+    }
+
+    return this.glowColors[key]
+  }
+
+  animateGlow() {
+    this.glowFrame = null
+
+    const now = performance.now()
+    const canvasHeight = this.ctx.canvas.height
+
+    for (let i = this.glowing.length - 1; i >= 0; i--) {
+      const row = this.glowing[i]
+      const progress = (now - row.born) / GLOW_DURATION
+
+      if (progress >= 1 || row.y > canvasHeight) {
+        this.drawRow(row.trade, row.y, row.trade.background)
+        this.glowing.splice(i, 1)
+        continue
+      }
+
+      // fast at first, then eases into the normal tint
+      const strength = (1 - progress) * (1 - progress)
+      this.drawRow(row.trade, row.y, this.getGlowColor(row.trade, strength))
+    }
+
+    if (this.glowing.length) {
+      this.glowFrame = requestAnimationFrame(this.animateGlow)
+    }
+  }
+
+  // one row at y (background, logo, pair, price, amount, time)
+  drawRow(trade, y: number, background: string) {
+    const market = trade.exchange + ':' + trade.pair
+    const height = trade.height
+    const drawOffset = this.drawOffset
+    this.drawOffset = y
+
+    this.ctx.fillStyle = background
+    this.ctx.fillRect(0, y, this.width, height)
 
     this.ctx.fillStyle = trade.color
 
@@ -908,6 +1000,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
     if (trade.time) {
       this.drawTime(trade, height)
     }
+
+    this.drawOffset = drawOffset
   }
 
   // time (hh:mm:ss) in a smaller 10px font
@@ -964,6 +1058,9 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
   renderHistory() {
     this.clear()
+
+    // full redraw: everything drawn settled
+    this.glowing = []
 
     if (!this.renderTrades) {
       return
