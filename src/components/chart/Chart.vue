@@ -423,7 +423,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 0.5rem;
   opacity: 0.6;
   transition: opacity 0.2s;
 
