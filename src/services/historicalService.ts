@@ -51,7 +51,8 @@ const INTERVALS: { [seconds: number]: string } = {
   21600: '6h',
   28800: '8h',
   43200: '12h',
-  86400: '1d'
+  86400: '1d',
+  604800: '1w'
 }
 
 // at most that many requests per market and fetch (older bars load on scroll)

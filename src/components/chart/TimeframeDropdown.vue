@@ -36,6 +36,7 @@
         :key="group.title"
         :id="`timeframe-${group.title}`"
         :title="group.title"
+        class="timeframe-dropdown__group"
         small
       >
         <button
@@ -43,6 +44,7 @@
           :key="timeframe.value"
           type="button"
           class="dropdown-item dropdown-item--space-between timeframe-option"
+          :class="{ '-current': timeframe.value == currentTimeframe }"
           @click="$store.dispatch(`${paneId}/setTimeframe`, timeframe.value)"
         >
           <span>{{ timeframe.label }}</span>
@@ -96,6 +98,10 @@ export default {
       return this.$store.state.settings.timeframes
     },
 
+    currentTimeframe() {
+      return this.$store.state[this.paneId].timeframe
+    },
+
     favoriteTimeframes() {
       return this.$store.state.settings.favoriteTimeframes
     },
@@ -103,24 +109,39 @@ export default {
     groups() {
       const minute = 60
       const hour = minute * 60
-      const units = ['seconds', 'minutes', 'hours', 'ticks', 'bps', 'vol']
+      const day = hour * 24
+      const week = day * 7
+      const units = [
+        'Ticks',
+        'Seconds',
+        'Minutes',
+        'Hours',
+        'Days',
+        'Weeks',
+        'Basis points',
+        'Volume'
+      ]
 
       return this.timeframes
         .map(timeframe => {
           const modifier = timeframe.value[timeframe.value.length - 1]
           let weight
           if (modifier === 't') {
-            weight = 3
-          } else if (modifier === 'b') {
-            weight = 4
-          } else if (modifier === 'v') {
-            weight = 5
-          } else if (timeframe.value >= hour) {
-            weight = 2
-          } else if (timeframe.value >= minute) {
-            weight = 1
-          } else {
             weight = 0
+          } else if (modifier === 'b') {
+            weight = 6
+          } else if (modifier === 'v') {
+            weight = 7
+          } else if (timeframe.value >= week) {
+            weight = 5
+          } else if (timeframe.value >= day) {
+            weight = 4
+          } else if (timeframe.value >= hour) {
+            weight = 3
+          } else if (timeframe.value >= minute) {
+            weight = 2
+          } else {
+            weight = 1
           }
 
           return {
@@ -197,7 +218,11 @@ export default {
 .timeframe-dropdown {
   &__header {
     &.dropdown-item {
+      margin: var(--space-2);
+      width: calc(100% - 2 * var(--space-2));
+      box-sizing: border-box;
       padding: 0;
+      border-radius: var(--radius);
       background-color: var(--theme-background-150);
     }
 
@@ -219,7 +244,30 @@ export default {
 
   &__input {
     padding: 0.5rem;
+    min-width: 0;
+    flex-grow: 1;
   }
+}
+
+// group titles: bold, normal case (same as the settings cards)
+.timeframe-dropdown__group {
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+
+.timeframe-dropdown__group ::v-deep .toggable-section__header {
+  text-transform: none;
+  letter-spacing: normal;
+
+  .toggable-section__title {
+    font-weight: 600;
+    font-size: var(--text-md);
+  }
+}
+
+.timeframe-option.-current {
+  color: var(--theme-accent-base);
+  font-weight: 600;
 }
 
 .dropdown-item {

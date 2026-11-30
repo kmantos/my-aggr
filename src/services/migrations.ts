@@ -10,6 +10,7 @@ import {
 } from './productsService'
 import { MarketAlert } from './alertService'
 import defaultThresholds from '@/store/defaultThresholds.json'
+import defaultSettings from '@/store/defaultSettings.json'
 import { cleanPersistedState } from '@/utils/persistedState'
 import {
   IS_CAR_BROWSER,
@@ -1024,6 +1025,30 @@ export const workspaceUpgrades = {
     // hidden thresholds lists or chart runtime values
     for (const id in workspace.states) {
       workspace.states[id] = cleanPersistedState(workspace.states[id])
+    }
+  },
+  41: (workspace: Workspace) => {
+    // timeframes: the standard list (ticks 1 / 10 / 100 / 1000, seconds,
+    // minutes, hours, days, weeks)
+    const settings = workspace.states.settings
+
+    if (!settings) {
+      return
+    }
+
+    settings.timeframes = JSON.parse(JSON.stringify(defaultSettings.timeframes))
+
+    // timeframe groups open by default: minutes, hours, days
+    settings.sections = (settings.sections || [])
+      .filter(section => !/^timeframe-/.test(section))
+      .concat(['timeframe-Minutes', 'timeframe-Hours', 'timeframe-Days'])
+
+    if (settings.favoriteTimeframes) {
+      for (const value in settings.favoriteTimeframes) {
+        if (!settings.timeframes.find(timeframe => timeframe.value === value)) {
+          delete settings.favoriteTimeframes[value]
+        }
+      }
     }
   }
 }

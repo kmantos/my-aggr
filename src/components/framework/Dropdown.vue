@@ -379,8 +379,11 @@ export default {
   max-width: 300px;
   overflow-y: auto;
   text-align: left;
+  // rows are rounded and inset (same look as the rest of the site)
+  padding: 0.25rem;
 
   &--transparent {
+    padding: 0;
     box-shadow: none;
     background: 0;
     border: 0;
@@ -452,7 +455,7 @@ export default {
     width: 100%;
     box-sizing: border-box;
     font-size: 1em;
-    border-radius: 0;
+    border-radius: var(--radius);
     box-shadow: none;
     line-height: 1;
     cursor: pointer;

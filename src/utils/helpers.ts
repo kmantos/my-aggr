@@ -2,6 +2,9 @@ import Vue from 'vue'
 import store from '@/store'
 
 const DAY = 60 * 60 * 24
+const WEEK = DAY * 7
+// Monday 1970-01-05, first Monday after the epoch
+const WEEK_OFFSET = DAY * 4
 
 export function ago(timestamp) {
   if (!timestamp) {
@@ -367,13 +370,18 @@ export function getTimeframeForHuman(timeframe, full?: boolean) {
   const normalized = timeframe.toString().trim()
 
   if (normalized[normalized.length - 1] === 't') {
-    return parseInt(normalized) + '\u2009ticks'
+    const ticks = parseInt(normalized)
+    return ticks + (ticks === 1 ? '\u2009tick' : '\u2009ticks')
   } else if (normalized[normalized.length - 1] === 'b') {
     const bps = parseFloat(normalized)
     return bps < 1 ? `${bps * 1000}\u2009mbps` : `${bps}\u2009bps`
   } else if (normalized[normalized.length - 1] === 'v') {
     return formatAmount(parseFloat(normalized)) + '\u2009$'
   } else if (!isNaN(normalized) && normalized > 0) {
+    if (!full && normalized % WEEK === 0) {
+      return normalized / WEEK + 'w'
+    }
+
     return full ? getHmsFull(normalized * 1000) : getHms(normalized * 1000)
   }
 
@@ -421,7 +429,13 @@ export function floorTimestampToTimeframe(
     isOdd = isOddTimeframe(timeframe)
   }
 
-  if (isOdd) {
+  if (timeframe % WEEK === 0) {
+    // weeks open on Monday 00:00 UTC (like Binance); 1970-01-01 was a Thursday
+    return (
+      Math.floor((timestamp - WEEK_OFFSET) / timeframe) * timeframe +
+      WEEK_OFFSET
+    )
+  } else if (isOdd) {
     const dayOpen = Math.floor(timestamp / DAY) * DAY
     return dayOpen + Math.floor((timestamp - dayOpen) / timeframe) * timeframe
   } else {
