@@ -43,16 +43,12 @@ import Menu from '@/components/Menu.vue'
 
 import Panes from '@/components/panes/Panes.vue'
 
-import upFavicon from '@/assets/up.png'
-import downFavicon from '@/assets/down.png'
-
 import { Notice } from '@/store/app'
 
 import workspacesService from '@/services/workspacesService'
 import { formatMarketPrice } from '@/services/productsService'
 import dialogService from '@/services/dialogService'
 import importService from '@/services/importService'
-import { pathToBase64 } from './utils/helpers'
 
 @Component({
   name: 'App',
@@ -76,12 +72,10 @@ export default class App extends Vue {
 
   private mainPrices: { [marketKey: string]: number }
   private mainMarkets: string[]
-  private faviconElement: HTMLLinkElement
   private stuckTimeout: number
   private mainPair: string
   // coin of the main pair (ex: BTC for BTCUSD), shown in the tab title
   private mainCoin: string
-  private favicons: { up?: string; down?: string }
 
   get isBooted() {
     const isBooted = this.$store.state.app && this.$store.state.app.isBooted
@@ -153,20 +147,11 @@ export default class App extends Vue {
     if (count) {
       price = price / count
 
-      if (this.price !== null) {
-        if (price > +this.price) {
-          this.updateFavicon('up')
-        } else if (price < +this.price) {
-          this.updateFavicon('down')
-        }
-      }
-
       this.price = formatMarketPrice(price, this.mainPair)
 
       window.document.title = this.mainCoin + ' ' + this.formatTitlePrice(price)
     } else {
       this.price = null
-      this.updateFavicon('neutral')
 
       window.document.title = this.mainCoin || 'Crypto'
     }
@@ -188,36 +173,14 @@ export default class App extends Vue {
     return formatMarketPrice(price, this.mainPair)
   }
 
-  async startUpdatingPrice() {
-    const up = await pathToBase64(upFavicon)
-    const down = await pathToBase64(downFavicon)
-    this.favicons = {
-      up,
-      down
-    }
-
+  // tab title: main coin and its price (the site icon stays the same)
+  startUpdatingPrice() {
     aggregatorService.on('tickers', this.updatePrice)
   }
 
   stopUpdatingPrice() {
     aggregatorService.off('tickers', this.updatePrice)
     this.price = null
-  }
-
-  updateFavicon(direction: 'up' | 'down' | 'neutral') {
-    if (!this.faviconElement) {
-      this.faviconElement = document.createElement('link')
-      this.faviconElement.id = 'favicon'
-      this.faviconElement.rel = 'shortcut icon'
-
-      document.head.appendChild(this.faviconElement)
-    }
-
-    if (direction === 'up') {
-      this.faviconElement.href = this.favicons.up
-    } else {
-      this.faviconElement.href = this.favicons.down
-    }
   }
 
   onDocumentKeyPress(event: KeyboardEvent) {

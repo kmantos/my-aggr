@@ -9,7 +9,7 @@
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
     <div v-if="!hasTrades && !skeletonExpired" class="pane-trades__skeleton">
-      <div v-for="n in 8" :key="n" class="skeleton"></div>
+      <div v-for="n in 60" :key="n" class="skeleton"></div>
     </div>
     <div
       v-if="exchangeTooltip"
@@ -1228,6 +1228,8 @@ canvas {
   gap: 0.5rem;
   padding: 0.5rem;
   pointer-events: none;
+  // enough rows for any pane height, the extra ones are cut
+  overflow: hidden;
 
   .skeleton {
     height: 1.5rem;

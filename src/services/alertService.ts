@@ -5,6 +5,9 @@ import audioService from './audioService'
 import { formatMarketPrice, stripStablePair } from './productsService'
 import workspacesService from './workspacesService'
 
+// markets further than this from the median are ignored (as on the chart)
+const OUTLIER_DEVIATION = 0.01
+
 export interface MarketAlerts {
   market: string
   alerts: MarketAlert[]
@@ -45,6 +48,8 @@ class AlertService {
 
   // last price of every listened market (from the aggregator tickers)
   private prices: { [market: string]: number } = {}
+  // coin price at the previous check, to catch the level being crossed
+  private lastPrices: { [coin: string]: number } = {}
   private allAlertsLoaded: Promise<void>
 
   formatPrice(price) {
@@ -93,6 +98,14 @@ class AlertService {
       .then((rows: MarketAlerts[]) => {
         for (const row of rows) {
           if (!this.alerts[row.market]) {
+            // the side is learned again from the first live price (older
+            // versions could save the wrong side)
+            for (const alert of row.alerts) {
+              if (!alert.triggered) {
+                delete alert.above
+              }
+            }
+
             this.alerts[row.market] = row.alerts
           }
         }
@@ -108,21 +121,41 @@ class AlertService {
    */
   getCoinPrice(coin: string) {
     const listeners = store.state.panes.marketsListeners
-
-    let total = 0
-    let count = 0
+    const prices: number[] = []
 
     for (const market in this.prices) {
       if (
         listeners[market] &&
         stripStablePair(listeners[market].local) === coin
       ) {
-        total += this.prices[market]
-        count++
+        prices.push(this.prices[market])
       }
     }
 
-    return count ? total / count : null
+    if (!prices.length) {
+      return null
+    }
+
+    // same rule as the chart price: with 3+ markets, ignore the ones more
+    // than 1% away from the median (stale or broken feeds)
+    if (prices.length >= 3) {
+      const sorted = prices.slice().sort((a, b) => a - b)
+      const middle = Math.floor(sorted.length / 2)
+      const median =
+        sorted.length % 2
+          ? sorted[middle]
+          : (sorted[middle - 1] + sorted[middle]) / 2
+
+      const kept = prices.filter(
+        price => Math.abs(price - median) / median <= OUTLIER_DEVIATION
+      )
+
+      if (kept.length) {
+        return kept.reduce((sum, price) => sum + price, 0) / kept.length
+      }
+    }
+
+    return prices.reduce((sum, price) => sum + price, 0) / prices.length
   }
 
   onTickers(tickers: { [market: string]: { price: number } }) {
@@ -145,17 +178,32 @@ class AlertService {
         continue
       }
 
-      for (const alert of pending) {
-        if (typeof alert.above !== 'boolean') {
-          // no reference price when it was created: side from the first price
-          alert.above = alert.price > price
-          continue
-        }
+      const previous = this.lastPrices[coin]
 
-        if (alert.above ? price >= alert.price : price <= alert.price) {
+      for (const alert of pending) {
+        // the price reached the level since the last check, from either side
+        // (58501 -> 58490 reaches 58500)
+        const crossed =
+          typeof previous === 'number' &&
+          (previous - alert.price) * (price - alert.price) <= 0
+
+        // or it is past the level on the side it was waiting for
+        const passed =
+          typeof alert.above === 'boolean' &&
+          (alert.above ? price >= alert.price : price <= alert.price)
+
+        if (crossed || passed) {
+          if (crossed) {
+            alert.above = previous < alert.price
+          }
+
           this.triggerAlert(alert, price)
+        } else if (typeof alert.above !== 'boolean') {
+          alert.above = alert.price > price
         }
       }
+
+      this.lastPrices[coin] = price
     }
   }
 
@@ -269,7 +317,8 @@ class AlertService {
       }
     }
 
-    const coinPrice = this.getCoinPrice(createdAlert.market) || referencePrice
+    // the price on the chart (what the alert was placed against) first
+    const coinPrice = referencePrice || this.getCoinPrice(createdAlert.market)
 
     if (coinPrice) {
       createdAlert.above = createdAlert.price > coinPrice
@@ -310,7 +359,7 @@ class AlertService {
     newAlert: MarketAlert,
     currentPrice: number
   ): Promise<void> {
-    const coinPrice = this.getCoinPrice(market) || currentPrice
+    const coinPrice = currentPrice || this.getCoinPrice(market)
 
     newAlert.triggered = false
     newAlert.active = true

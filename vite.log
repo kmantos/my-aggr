@@ -1,7 +1,7 @@
-(node:1014) [DEP0147] DeprecationWarning: In future versions of Node.js, fs.rmdir(path, { recursive: true }) will be removed. Use fs.rm(path, { recursive: true }) instead
+(node:253) [DEP0147] DeprecationWarning: In future versions of Node.js, fs.rmdir(path, { recursive: true }) will be removed. Use fs.rm(path, { recursive: true }) instead
 (Use `node --trace-deprecation ...` to show where the warning was created)
 
-  VITE v4.5.14  ready in 363 ms
+  VITE v4.5.14  ready in 2508 ms
 
   ➜  Local:   http://localhost:8093/
   ➜  Network: http://192.0.2.2:8093/
@@ -23,5 +23,10 @@
   █ █▄▄▄█ █▀█▄ ▀ ██▄▀▀▀ █   █
   █▄▄▄▄▄▄▄█▄▄█▄▄▄█▄▄▄▄██▄██▄█
   
-3:27:39 PM [vite] hmr update /src/components/panes/PaneSources.vue
-3:27:41 PM [vite] hmr update /src/components/panes/PaneSources.vue
+6:17:34 PM [vite] hmr update /src/components/trades/TradesLite.vue?vue&type=style&index=0&scoped=24e09884&lang.scss, /src/components/trades/TradesLite.vue
+6:17:56 PM [vite] page reload src/utils/helpers.ts
+6:17:56 PM [vite] hmr update /src/App.vue
+6:17:56 PM [vite] hmr update /src/App.vue
+6:17:56 PM [vite] hmr update /src/App.vue
+6:17:58 PM [vite] page reload src/utils/helpers.ts
+6:17:58 PM [vite] hmr update /src/App.vue
