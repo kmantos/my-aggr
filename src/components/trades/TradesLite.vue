@@ -71,8 +71,8 @@ const ROW_TINT = 0.16
 
 // new rows glow a little in the pane color, then settle (short and light:
 // hundreds of trades can arrive per second)
-const GLOW_DURATION = 300
-const GLOW_STRENGTH = 0.2
+const GLOW_DURATION = 400
+const GLOW_STRENGTH = 0.45
 // at most that many rows animate at once (older ones are drawn settled)
 const GLOW_MAX_ROWS = 12
 
