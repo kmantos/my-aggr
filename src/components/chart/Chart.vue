@@ -34,19 +34,17 @@
     ></chart-layout>
 
     <div class="chart__container" ref="chartContainer"></div>
-    <!-- bottom of the price axis (the pane resize handle takes the corner):
-    same as double clicking the axes -->
+    <!-- corner of the axes: same as double clicking the axes, colored while
+    the chart is on the latest candles / auto scaled -->
     <div
       v-if="hasData && axis.right && axis.time"
       class="pane-chart__corner"
-      :style="{
-        width: axis.right + 'px',
-        bottom: Math.max(axis.time, 48) + 'px'
-      }"
+      :style="{ width: axis.right + 'px', height: axis.time + 'px' }"
     >
       <button
         type="button"
         class="pane-chart__corner-btn"
+        :class="{ '-on': atRealtime }"
         title="Go to the latest candles (reset time scale)"
         v-tippy="{ placement: 'top' }"
         @click="resetTimeScale"
@@ -56,6 +54,7 @@
       <button
         type="button"
         class="pane-chart__corner-btn"
+        :class="{ '-on': autoScaled }"
         title="Auto scale the price"
         v-tippy="{ placement: 'top' }"
         @click="resetPriceScale"
@@ -102,6 +101,10 @@ import { Trade } from '@/types/types'
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
+  // state of the axes (corner buttons)
+  atRealtime = true
+  autoScaled = true
+  private axesInterval: number
 
   axis = {
     top: 0,
@@ -156,6 +159,9 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
     this.bindAggregator()
 
+    // no event when the user scales the price: checked twice a second
+    this.axesInterval = window.setInterval(() => this.refreshAxesState(), 500)
+
     paneActions.on('restart', this.onRestartAction)
     paneActions.on('zoom', this.onZoomAction)
     paneActions.on('alerts-context', this.onAlertsContextAction)
@@ -168,6 +174,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   }
 
   beforeDestroy() {
+    clearInterval(this.axesInterval)
     paneActions.off('restart', this.onRestartAction)
     paneActions.off('zoom', this.onZoomAction)
     paneActions.off('alerts-context', this.onAlertsContextAction)
@@ -214,11 +221,29 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // what double clicking the price axis does
   resetPriceScale() {
     this.chart.resetPriceScales()
+    this.refreshAxesState()
   }
 
   // what double clicking the time axis does
   resetTimeScale() {
     this.chart.chartInstance.timeScale().resetTimeScale()
+    this.refreshAxesState()
+  }
+
+  refreshAxesState() {
+    const chart = this.chart && this.chart.chartInstance
+
+    if (!chart || !this.hasData) {
+      return
+    }
+
+    try {
+      // scrolled back in time: negative position
+      this.atRealtime = chart.timeScale().scrollPosition() > -1
+      this.autoScaled = chart.priceScale('right').options().autoScale
+    } catch (error) {
+      // chart being rebuilt
+    }
   }
 
   onTrades(trades: Trade[]) {
@@ -392,11 +417,12 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 .pane-chart__corner {
   position: absolute;
   right: 0;
-  z-index: 2;
+  bottom: 0;
+  // above the pane resize handle
+  z-index: 3;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding-bottom: 0.25rem;
   gap: 2px;
   opacity: 0.6;
   transition: opacity 0.2s;
@@ -424,6 +450,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   &:hover {
     color: var(--theme-accent-base);
+  }
+
+  // the chart is on the latest candles / auto scaled
+  &.-on {
+    color: var(--theme-accent-color);
+    background-color: var(--theme-accent-base);
+    border-color: var(--theme-accent-base);
   }
 }
 </style>
