@@ -34,6 +34,35 @@
     ></chart-layout>
 
     <div class="chart__container" ref="chartContainer"></div>
+    <!-- bottom of the price axis (the pane resize handle takes the corner):
+    same as double clicking the axes -->
+    <div
+      v-if="hasData && axis.right && axis.time"
+      class="pane-chart__corner"
+      :style="{
+        width: axis.right + 'px',
+        bottom: Math.max(axis.time, 48) + 'px'
+      }"
+    >
+      <button
+        type="button"
+        class="pane-chart__corner-btn"
+        title="Go to the latest candles (reset time scale)"
+        v-tippy="{ placement: 'top' }"
+        @click="resetTimeScale"
+      >
+        »
+      </button>
+      <button
+        type="button"
+        class="pane-chart__corner-btn"
+        title="Auto scale the price"
+        v-tippy="{ placement: 'top' }"
+        @click="resetPriceScale"
+      >
+        A
+      </button>
+    </div>
     <div v-if="!hasData" class="pane-chart__skeleton">
       <div class="skeleton pane-chart__skeleton-plot"></div>
       <div class="pane-chart__skeleton-axis">
@@ -116,7 +145,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   mounted() {
     this.chart = new Chart(this.paneId, this.$refs.chartContainer)
-    this.chart.onDataChange = hasData => (this.hasData = hasData)
+    this.chart.onDataChange = hasData => {
+      this.hasData = hasData
+
+      if (hasData) {
+        this.refreshAxisSize()
+      }
+    }
     this.hasData = this.chart.hasData
 
     this.bindAggregator()
@@ -174,6 +209,16 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     if (paneId === this.paneId) {
       this.chart.setZoom(zoom, scrollToLatest)
     }
+  }
+
+  // what double clicking the price axis does
+  resetPriceScale() {
+    this.chart.resetPriceScales()
+  }
+
+  // what double clicking the time axis does
+  resetTimeScale() {
+    this.chart.chartInstance.timeScale().resetTimeScale()
   }
 
   onTrades(trades: Trade[]) {
@@ -341,6 +386,44 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     .skeleton {
       height: 0.75em;
     }
+  }
+}
+
+.pane-chart__corner {
+  position: absolute;
+  right: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 0.25rem;
+  gap: 2px;
+  opacity: 0.6;
+  transition: opacity 0.2s;
+
+  .pane-chart:hover & {
+    opacity: 1;
+  }
+}
+
+.pane-chart__corner-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-numbers);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--theme-color-50);
+  background-color: var(--theme-background-100);
+  border: 1px solid var(--border-soft);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--theme-accent-base);
   }
 }
 </style>
