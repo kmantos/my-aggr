@@ -1,7 +1,7 @@
 <template>
-  <div class="chart-alerts">
-    <div class="chart-alerts__header">
-      <span class="chart-alerts__title">
+  <div class="chart-alerts settings-section">
+    <div class="settings-section__header">
+      <span class="settings-section__title mb0">
         {{ market || 'Alerts' }}
         <small v-if="alerts.length" class="text-color-50">
           · {{ alerts.length }} alert{{ alerts.length === 1 ? '' : 's' }}
@@ -21,9 +21,8 @@
         :placeholder="currentPrice ? formatPrice(currentPrice) : 'Price'"
         :disabled="!market"
       />
-      <button type="submit" class="btn -green" :disabled="!market || isAdding">
-        <i class="icon-plus"></i>
-        <span class="ml8">Add alert</span>
+      <button type="submit" class="btn" :disabled="!market || isAdding">
+        <i class="icon-plus mr4"></i> Add alert
       </button>
     </form>
 
@@ -283,15 +282,8 @@ export default class ChartAlerts extends Vue {
   flex-direction: column;
   gap: 0.75rem;
 
-  &__header {
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 0.5rem;
-  }
-
-  &__title {
-    font-weight: 500;
+  .settings-section__header {
+    margin-bottom: 0;
   }
 
   &__add {

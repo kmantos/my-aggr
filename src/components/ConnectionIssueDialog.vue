@@ -107,7 +107,7 @@
             v-if="stepIndex"
             :disabled="isTesting"
             type="button"
-            class="btn -text -large mrauto"
+            class="btn -text mrauto"
             @click="prev"
           >
             Back
@@ -117,7 +117,7 @@
           <button type="button" class="btn -text mrauto" @click="dismiss">
             Dismiss
           </button>
-          <button type="button" class="btn -text ml8 -large" @click="next">
+          <button type="button" class="btn -text ml8" @click="next">
             Troubleshoot
           </button>
         </template>

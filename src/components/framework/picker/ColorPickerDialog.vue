@@ -130,14 +130,7 @@
 
 <script lang="ts">
 const ALLOWED_VISIBLE_FORMATS = ['hex', 'hsl', 'rgb']
-import {
-  getAppBackgroundColor,
-  getColorLuminance,
-  getLinearShade,
-  joinRgba,
-  PALETTE,
-  splitColorCode
-} from '@/utils/colors'
+import { PALETTE } from '@/utils/colors'
 
 import Dialog from '@/components/framework/Dialog.vue'
 import Slider from '@/components/framework/picker/Slider.vue'
@@ -410,11 +403,6 @@ export default {
       }
 
       this.$el.style.setProperty('--vacp-hsl-h', String(colors.hsl.h))
-      this.$el.style.setProperty(
-        '--text-color',
-        this.getLinearShadeText(this.outputColor)
-      )
-      this.$el.style.setProperty('--background-color', this.outputColor)
       this.$refs.canvas.setAttribute(
         'style',
         `
@@ -455,19 +443,6 @@ export default {
       }
 
       this.setColorFromProp(color)
-    },
-    getLinearShadeText(backgroundColor) {
-      if (!backgroundColor) {
-        return
-      }
-
-      const color = splitColorCode(backgroundColor, getAppBackgroundColor())
-      const scaledColor = getLinearShade(
-        color,
-        0.75 * (getColorLuminance(color) > 0 ? -1 : 1)
-      )
-
-      return joinRgba(scaledColor)
     }
   }
 }
@@ -481,15 +456,6 @@ export default {
     .dialog__body {
       padding: 0;
       background-color: var(--theme-background-100);
-    }
-
-    .dialog__header {
-      background-color: var(--background-color);
-    }
-
-    .dialog__title,
-    .dialog__close {
-      color: var(--text-color);
     }
 
     header,

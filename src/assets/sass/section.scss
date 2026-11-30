@@ -1,0 +1,37 @@
+// a group of settings: bordered card with a bold title, used by every window
+.settings-section {
+  padding: var(--space-4);
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+
+  &.-danger {
+    border-color: rgba(255, 123, 120, 0.35);
+  }
+
+  & + & {
+    margin-top: var(--space-4);
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+  }
+
+  &__title {
+    font-weight: 600;
+    margin-bottom: var(--space-2);
+  }
+
+  .form-group:last-child,
+  .form-feedback:last-child {
+    margin-bottom: 0;
+  }
+
+  &__text {
+    margin: 0 0 var(--space-3);
+    color: var(--theme-color-50);
+    font-size: var(--text-sm);
+  }
+}

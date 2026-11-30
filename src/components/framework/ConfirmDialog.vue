@@ -31,7 +31,6 @@
         v-if="ok"
         type="button"
         :disabled="!isSubmitEnabled"
-        class="-large"
         :class="okClass"
         v-autofocus
         @click="close(true)"
@@ -66,7 +65,7 @@ export default {
     },
     okIcon: {
       type: String,
-      default: 'icon-check'
+      default: null
     },
     okClass: {
       type: String,

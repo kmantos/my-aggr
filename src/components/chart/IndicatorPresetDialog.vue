@@ -87,7 +87,7 @@
         Cancel
       </a>
 
-      <button type="button" @click="submit" class="btn -green -pill">
+      <button type="button" @click="submit" class="btn -green">
         <span
           v-if="count > 0"
           class="badge -red ml8"

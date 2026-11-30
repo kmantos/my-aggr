@@ -52,7 +52,7 @@
             <Btn
               :href="output"
               target="_blank"
-              class="mt16 -theme -large mlauto mtauto"
+              class="mt16 -small mlauto mtauto"
             >
               Open <i class="icon-external-link-square-alt ml8"></i>
             </Btn>
@@ -64,7 +64,7 @@
           >
             <Btn
               type="submit"
-              class="-large -green -cases"
+              class="-green -cases"
               title="Automatic contribution"
               v-tippy
             >

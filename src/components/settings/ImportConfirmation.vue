@@ -48,9 +48,7 @@
       <a href="javascript:void(0);" class="btn -text mr8" @click="close(false)"
         >Cancel</a
       >
-      <button class="btn -large -green" @click="close(workspace)">
-        IMPORT
-      </button>
+      <button class="btn -green" @click="close(workspace)">Import</button>
     </footer>
   </Dialog>
 </template>

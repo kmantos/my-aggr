@@ -51,8 +51,8 @@
         <button type="button" class="btn -text" @click="close(false)">
           Cancel
         </button>
-        <button type="button" class="btn -green ml8 -large" @click="create">
-          <i class="icon-check mr8"></i> {{ submitLabel }}
+        <button type="button" class="btn -green ml8" @click="create">
+          {{ submitLabel }}
         </button>
       </template>
     </Dialog>

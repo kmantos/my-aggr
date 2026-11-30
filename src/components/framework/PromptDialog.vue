@@ -45,11 +45,11 @@
       </a>
       <button
         type="button"
-        class="btn -green ml8 -large"
+        class="btn -green ml8"
         :disabled="required && !value.trim()"
         @click="submit"
       >
-        <i class="icon-check mr8"></i> {{ submitLabel }}
+        {{ submitLabel }}
       </button>
     </template>
   </Dialog>

@@ -44,13 +44,11 @@
         ></slider>
       </div>
       <template v-slot:actions>
-        <button type="button" class="btn -text" @click="arrange">
-          <i class="icon-resize-height"></i>
-          <span class="ml8">Arrange price scales</span>
+        <button type="button" class="btn -small" @click="arrange">
+          <i class="icon-resize-height mr4"></i> Arrange price scales
         </button>
-        <button type="button" class="btn -text" @click="paneAction('restart')">
-          <i class="icon-refresh"></i>
-          <span class="ml8">Restart</span>
+        <button type="button" class="btn -small" @click="paneAction('restart')">
+          <i class="icon-refresh mr4"></i> Restart
         </button>
       </template>
     </pane-general-settings>

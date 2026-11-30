@@ -104,6 +104,7 @@
       class="indicator-options indicator-options--tab hide-scrollbar"
     >
       <ToggableSection
+        card
         v-if="scriptOptionsKeys.length"
         :badge="scriptOptionsKeys.length"
         title="Script options"
@@ -124,6 +125,7 @@
         </div>
       </ToggableSection>
       <ToggableSection
+        card
         v-if="colorOptionsKeys.length"
         :badge="colorOptionsKeys.length"
         title="Colors"
@@ -143,6 +145,7 @@
         </div>
       </ToggableSection>
       <ToggableSection
+        card
         v-if="defaultOptionsKeys.length"
         :badge="defaultOptionsKeys.length"
         title="Other options"
@@ -215,6 +218,7 @@
       </div>
       <template v-else>
         <ToggableSection
+          card
           v-if="colorOptionsKeys.length"
           :badge="colorOptionsKeys.length"
           title="Colors"
@@ -235,6 +239,7 @@
         </ToggableSection>
 
         <ToggableSection
+          card
           v-if="scriptOptionsKeys.length"
           :badge="scriptOptionsKeys.length"
           title="Script"
@@ -255,6 +260,7 @@
         </ToggableSection>
 
         <ToggableSection
+          card
           v-if="defaultOptionsKeys.length"
           :badge="defaultOptionsKeys.length"
           title="Other"
@@ -273,7 +279,7 @@
           </div>
         </ToggableSection>
 
-        <ToggableSection title="Scale" id="indicator-right-scale">
+        <ToggableSection card title="Scale" id="indicator-right-scale">
           <div class="form-group">
             <label
               >Scale with
@@ -289,7 +295,7 @@
           </div>
         </ToggableSection>
 
-        <ToggableSection title="Format" id="indicator-right-format">
+        <ToggableSection card title="Format" id="indicator-right-format">
           <div class="d-flex mb4">
             <div class="mrauto">Format</div>
             <div>Precision</div>
@@ -1042,12 +1048,14 @@ export default {
     display: block;
     overflow: auto;
     flex-grow: 1;
+    padding: var(--space-3);
   }
 
   &--column {
     width: 15rem;
     flex-shrink: 0;
     flex-direction: column;
+    padding: var(--space-3);
     display: none;
     overflow-y: auto;
 

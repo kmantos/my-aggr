@@ -1,37 +1,50 @@
 <template>
   <div class="pane-general-settings">
-    <div class="form-group mb16">
-      <label for="pane-name">Name</label>
-      <input
-        id="pane-name"
-        type="text"
-        class="form-control w-100"
-        :value="paneName"
-        :placeholder="defaultName"
-        @change="setName($event.target.value)"
-      />
-    </div>
-    <div v-if="isInFrame" class="form-group mb16">
-      <label class="checkbox-control">
+    <div class="settings-section">
+      <div class="settings-section__title">Pane</div>
+      <div class="form-group mb16">
+        <label for="pane-name">Name</label>
         <input
-          type="checkbox"
-          class="form-control"
-          :checked="syncedWithParent"
-          @change="$store.commit('panes/TOGGLE_SYNC_WITH_PARENT_FRAME', paneId)"
+          id="pane-name"
+          type="text"
+          class="form-control w-100"
+          :value="paneName"
+          :placeholder="defaultName"
+          @change="setName($event.target.value)"
         />
-        <div></div>
-        <span>Sync with parent page</span>
-      </label>
+      </div>
+      <div v-if="isInFrame" class="form-group mb16">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="syncedWithParent"
+            @change="
+              $store.commit('panes/TOGGLE_SYNC_WITH_PARENT_FRAME', paneId)
+            "
+          />
+          <div></div>
+          <span>Sync with parent page</span>
+        </label>
+      </div>
+
+      <slot />
     </div>
 
-    <slot />
+    <div v-if="$slots.actions" class="settings-section">
+      <div class="settings-section__title">Actions</div>
+      <div class="pane-general-settings__actions">
+        <slot name="actions" />
+      </div>
+    </div>
 
-    <div class="divider" />
-    <div class="pane-general-settings__actions">
-      <slot name="actions" />
-      <button type="button" class="btn -text text-danger" @click="removePane">
-        <i class="icon-trash"></i>
-        <span class="ml8">Remove pane</span>
+    <div class="settings-section -danger">
+      <div class="settings-section__title">Remove pane</div>
+      <p class="settings-section__text">
+        Removes this pane and its settings from the workspace.
+      </p>
+      <button type="button" class="btn -red" @click="removePane">
+        Remove pane
       </button>
     </div>
   </div>
@@ -92,7 +105,14 @@ export default class PaneGeneralSettings extends Vue {
   async removePane() {
     const name = this.paneName || this.defaultName
 
-    if (await dialogService.confirm(`Delete pane "${name}" ?`)) {
+    if (
+      await dialogService.confirm({
+        title: 'Remove pane?',
+        message: `"${name}" and its settings will be removed.`,
+        ok: 'Remove',
+        okClass: '-red'
+      })
+    ) {
       this.$emit('close')
       this.$store.dispatch('panes/removePane', this.paneId)
     }
@@ -105,8 +125,7 @@ export default class PaneGeneralSettings extends Vue {
   &__actions {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.25rem 0.5rem;
-    margin-top: 0.5rem;
+    gap: var(--space-2);
   }
 }
 </style>

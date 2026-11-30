@@ -1,10 +1,14 @@
 <template>
-  <div class="chart-indicators-settings">
-    <div class="chart-indicators-settings__header">
-      <span class="chart-indicators-settings__count">{{ label }}</span>
-      <button type="button" class="btn -green mlauto" @click="addIndicator">
-        <i class="icon-plus"></i>
-        <span class="ml8">Add indicator</span>
+  <div class="chart-indicators-settings settings-section">
+    <div class="settings-section__header">
+      <div class="settings-section__title mb0">
+        Indicators
+        <small v-if="order.length" class="text-color-50">
+          · {{ order.length }}
+        </small>
+      </div>
+      <button type="button" class="btn -small" @click="addIndicator">
+        <i class="icon-plus mr4"></i> Add indicator
       </button>
     </div>
 
@@ -111,12 +115,6 @@ export default class ChartIndicatorsSettings extends Vue {
     return this.paneState.indicatorsErrors || {}
   }
 
-  get label() {
-    const count = this.order.length
-
-    return `${count} indicator${count === 1 ? '' : 's'}`
-  }
-
   getName(id: string) {
     const indicator = this.paneState.indicators[id]
 
@@ -164,16 +162,6 @@ export default class ChartIndicatorsSettings extends Vue {
 
 <style lang="scss" scoped>
 .chart-indicators-settings {
-  &__header {
-    display: flex;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-
-  &__count {
-    opacity: 0.75;
-  }
-
   &__indicator {
     display: flex;
     align-items: center;

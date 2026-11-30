@@ -238,13 +238,11 @@ const actions = {
 
     if (state.indicators[id].unsavedChanges && confirm) {
       const output = await dialogService.confirm({
-        title: 'Save changes ?',
+        title: 'Save changes?',
         message: `Indicator has unsaved&nbsp;changes&nbsp;<i class="icon-warning"></i>`,
-        cancel: 'DISCARD',
-        ok: 'SAVE',
-        okIcon: 'icon-save',
-        cancelClass: '-red',
-        cancelIcon: 'icon-eraser',
+        cancel: 'Discard',
+        ok: 'Save',
+        cancelClass: '-red -text',
         actions: [
           {
             label: 'Cancel',

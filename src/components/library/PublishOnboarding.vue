@@ -62,7 +62,7 @@
               <div class="mr8"></div>
               <span>Never see again</span>
             </label>
-            <Btn type="submit" class="btn -green ml8 -large">
+            <Btn type="submit" class="btn -green ml8">
               <span class="mr8">Next</span>
               <i class="icon-down -small"></i>
             </Btn>

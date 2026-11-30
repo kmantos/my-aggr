@@ -53,21 +53,17 @@
     />
 
     <template v-slot:footer>
-      <button class="btn -theme -large -cases -file">
+      <button class="btn -small -file">
         <input
           type="file"
           class="input-file"
           @change="handleFile"
           ref="importButton"
         />
-        Import <i class="icon-upload ml8"></i>
+        <i class="icon-upload mr4"></i> Import
       </button>
-      <button
-        class="mlauto btn -green -large -cases"
-        @click="promptCreateIndicator"
-      >
-        Create
-        <i class="icon-plus ml8"></i>
+      <button class="mlauto btn -small" @click="promptCreateIndicator">
+        <i class="icon-plus mr4"></i> Create
       </button>
     </template>
   </Dialog>

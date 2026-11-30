@@ -1,5 +1,27 @@
 <template>
+  <section v-if="card" class="settings-section toggable-section--card">
+    <div class="settings-section__header">
+      <slot name="title">
+        <div class="settings-section__title mb0">
+          {{ title }}
+        </div>
+      </slot>
+      <div v-if="$slots.control" class="toggable-section__control">
+        <slot name="control" />
+      </div>
+    </div>
+    <small v-if="description" class="settings-section__text">
+      {{ description }}
+    </small>
+    <div
+      class="toggable-section__content"
+      :class="[disabled && 'toggable-section--disabled']"
+    >
+      <slot />
+    </div>
+  </section>
   <section
+    v-else
     class="toggable-section"
     :class="[
       small && 'toggable-section--small',
@@ -79,6 +101,11 @@ export default {
       default: false
     },
     outline: {
+      type: Boolean,
+      default: false
+    },
+    // always open bordered card (same look as the settings groups)
+    card: {
       type: Boolean,
       default: false
     },

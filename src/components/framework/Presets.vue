@@ -160,7 +160,7 @@ interface PresetSummary {
     },
     classes: {
       type: String,
-      default: '-green'
+      default: '-small'
     }
   },
   components: {

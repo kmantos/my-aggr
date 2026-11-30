@@ -2,9 +2,9 @@
   <div>
     <div
       v-if="!tab || tab === 'thresholds'"
-      class="form-group trades-settings__colors"
+      class="settings-section trades-settings__colors"
     >
-      <label class="-center mb0 mr8">Colors</label>
+      <div class="settings-section__title mb0 mr8">Colors</div>
       <color-picker-control
         :value="buyColor"
         label="Buy color"
@@ -27,13 +27,12 @@
     </div>
     <ToggableSection
       v-if="!tab || tab === 'thresholds'"
-      :auto-open="!!tab"
       class="thresholds"
       title="Thresholds"
       id="trades-thresholds"
       :badge="thresholds.length"
       :disabled="!showTrades"
-      inset
+      card
     >
       <template #title>
         <label class="checkbox-control -small mr0" @click.stop>
@@ -45,7 +44,7 @@
           />
           <div></div>
         </label>
-        <div class="toggable-section__title ml16">Trades</div>
+        <div class="settings-section__title mb0 ml8">Trades</div>
         <span class="badge -outline ml8 mrauto">{{ thresholds.length }}</span>
       </template>
       <div class="form-group">
@@ -59,12 +58,11 @@
     </ToggableSection>
     <ToggableSection
       v-if="!tab || tab === 'thresholds'"
-      :auto-open="!!tab"
       class="thresholds"
       id="trades-liquidations"
       :badge="liquidations.length"
       :disabled="!showLiquidations"
-      inset
+      card
     >
       <template #title>
         <label class="checkbox-control -small mr0" @click.stop>
@@ -79,7 +77,7 @@
           />
           <div></div>
         </label>
-        <div class="toggable-section__title ml16">Liquidations</div>
+        <div class="settings-section__title mb0 ml8">Liquidations</div>
         <span class="badge -outline ml8 mrauto">{{ liquidations.length }}</span>
       </template>
       <div class="form-group">
@@ -94,10 +92,9 @@
 
     <ToggableSection
       v-if="!tab || tab === 'audio'"
-      :auto-open="!!tab"
       title="Audio"
       id="trades-audio"
-      inset
+      card
     >
       <div class="column mb16">
         <div class="form-group text-nowrap">
@@ -334,6 +331,5 @@ export default class TradesSettings extends Vue {
 .trades-settings__colors {
   display: flex;
   align-items: center;
-  padding: 0.5rem 0 1rem;
 }
 </style>

@@ -1,9 +1,9 @@
 <template>
   <div class="pane-sources">
     <!-- coin -->
-    <div class="pane-sources__section">
+    <div class="pane-sources__section settings-section">
       <div class="pane-sources__section-header">
-        <span class="pane-sources__title"
+        <span class="pane-sources__title settings-section__title mb0"
           >Coins<template v-if="coinsCount"> · {{ coinsCount }}</template></span
         >
         <input
@@ -45,113 +45,121 @@
       </p>
     </div>
 
-    <!-- filters + summary -->
-    <div class="pane-sources__toolbar">
-      <div class="pane-sources__filters">
-        <button
-          v-for="type of typeFilters"
-          :key="type.id"
-          type="button"
-          class="pane-sources__filter"
-          :class="{ '-active': types[type.id] }"
-          @click="toggleFilter(types, type.id)"
-        >
-          {{ type.label }}
-        </button>
-        <span class="pane-sources__divider"></span>
-        <button
-          v-for="quote of quoteFilters"
-          :key="quote"
-          type="button"
-          class="pane-sources__filter"
-          :class="{ '-active': quotes[quote] }"
-          @click="toggleFilter(quotes, quote)"
-        >
-          {{ quote }}
-        </button>
-      </div>
-      <div class="pane-sources__summary">
-        <span class="pane-sources__count">{{ label }}</span>
-        <label
-          class="checkbox-control -small pane-sources__all"
-          :class="{ '-disabled': !shownMarkets.length }"
-          title="Add (or remove) every market shown below"
-          v-tippy
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="allSelected"
-            :disabled="!shownMarkets.length"
-            @change="toggleAll"
-          />
-          <div></div>
-          <span>Select all</span>
-        </label>
-      </div>
-    </div>
-
-    <p v-if="isLoading" class="pane-sources__loading">
-      Loading markets… {{ loadedCount }}/{{ exchanges.length }} exchanges
-    </p>
-
-    <!-- exchanges -->
-    <div class="pane-sources__grid">
-      <template v-if="isLoading && !groups.length">
-        <div
-          v-for="n in 6"
-          :key="'skeleton' + n"
-          class="skeleton pane-sources__tile-skeleton"
-        ></div>
-      </template>
-      <div
-        v-for="group of groups"
-        :key="group.exchange"
-        class="pane-sources__tile"
-        :class="{ '-off': !group.selected }"
-      >
-        <button
-          type="button"
-          class="pane-sources__tile-header"
-          :title="
-            group.selected === group.markets.length
-              ? 'Remove all ' + group.name + ' markets'
-              : 'Add all ' + group.name + ' markets'
-          "
-          @click="toggleExchange(group)"
-        >
-          <img :src="exchangeLogos[group.exchange]" alt="" />
-          <span class="pane-sources__tile-name">{{ group.name }}</span>
-          <span class="pane-sources__tile-count"
-            >{{ group.selected }}/{{ group.markets.length }}</span
-          >
-        </button>
-        <div class="pane-sources__chips">
+    <div class="pane-sources__section settings-section">
+      <div class="settings-section__title mb0">Markets</div>
+      <!-- filters + summary -->
+      <div class="pane-sources__toolbar">
+        <div class="pane-sources__filters">
           <button
-            v-for="market of group.markets"
-            :key="market.id"
+            v-for="type of typeFilters"
+            :key="type.id"
             type="button"
-            class="pane-sources__chip"
-            :class="{ '-active': selection[market.id] }"
-            @click="toggleMarket(market.id)"
+            class="pane-sources__filter"
+            :class="{ '-active': types[type.id] }"
+            @click="toggleFilter(types, type.id)"
           >
-            {{ market.label }}
-            <small>{{ market.type }}</small>
+            {{ type.label }}
+          </button>
+          <span class="pane-sources__divider"></span>
+          <button
+            v-for="quote of quoteFilters"
+            :key="quote"
+            type="button"
+            class="pane-sources__filter"
+            :class="{ '-active': quotes[quote] }"
+            @click="toggleFilter(quotes, quote)"
+          >
+            {{ quote }}
           </button>
         </div>
+        <div class="pane-sources__summary">
+          <span class="pane-sources__count">{{ label }}</span>
+          <label
+            class="checkbox-control -small pane-sources__all"
+            :class="{ '-disabled': !shownMarkets.length }"
+            title="Add (or remove) every market shown below"
+            v-tippy
+          >
+            <input
+              type="checkbox"
+              class="form-control"
+              :checked="allSelected"
+              :disabled="!shownMarkets.length"
+              @change="toggleAll"
+            />
+            <div></div>
+            <span>Select all</span>
+          </label>
+        </div>
       </div>
+
+      <p v-if="isLoading" class="pane-sources__loading">
+        Loading markets… {{ loadedCount }}/{{ exchanges.length }} exchanges
+      </p>
+
+      <!-- exchanges -->
+      <div class="pane-sources__grid">
+        <template v-if="isLoading && !groups.length">
+          <div
+            v-for="n in 6"
+            :key="'skeleton' + n"
+            class="skeleton pane-sources__tile-skeleton"
+          ></div>
+        </template>
+        <div
+          v-for="group of groups"
+          :key="group.exchange"
+          class="pane-sources__tile"
+          :class="{ '-off': !group.selected }"
+        >
+          <button
+            type="button"
+            class="pane-sources__tile-header"
+            :title="
+              group.selected === group.markets.length
+                ? 'Remove all ' + group.name + ' markets'
+                : 'Add all ' + group.name + ' markets'
+            "
+            @click="toggleExchange(group)"
+          >
+            <img :src="exchangeLogos[group.exchange]" alt="" />
+            <span class="pane-sources__tile-name">{{ group.name }}</span>
+            <span class="pane-sources__tile-count"
+              >{{ group.selected }}/{{ group.markets.length }}</span
+            >
+          </button>
+          <div class="pane-sources__chips">
+            <button
+              v-for="market of group.markets"
+              :key="market.id"
+              type="button"
+              class="pane-sources__chip"
+              :class="{ '-active': selection[market.id] }"
+              @click="toggleMarket(market.id)"
+            >
+              {{ market.label }}
+              <small>{{ market.type }}</small>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p
+        v-if="!isLoading && !groups.length"
+        class="pane-sources__empty text-center"
+      >
+        No {{ coin }} market matches these filters.
+      </p>
     </div>
 
-    <p
-      v-if="!isLoading && !groups.length"
-      class="pane-sources__empty text-center"
-    >
-      No {{ coin }} market matches these filters.
-    </p>
-
     <!-- markets of the pane that aren't listed above (other coin, unknown) -->
-    <div v-if="otherMarkets.length" class="pane-sources__section">
-      <div class="pane-sources__title">Other markets in this pane</div>
+    <div
+      v-if="otherMarkets.length"
+      class="pane-sources__section settings-section"
+    >
+      <div class="pane-sources__title settings-section__title mb0">
+        Other markets in this pane
+      </div>
       <div class="pane-sources__chips">
         <button
           v-for="market of otherMarkets"
@@ -607,19 +615,17 @@ export default class PaneSources extends Vue {
     display: flex;
     flex-direction: column;
     gap: 0.5rem;
+
+    // the column gap already spaces the cards
+    & + & {
+      margin-top: 0;
+    }
   }
 
   &__section-header {
     display: flex;
     align-items: center;
     gap: 0.75rem;
-  }
-
-  &__title {
-    opacity: 0.75;
-    text-transform: uppercase;
-    font-size: 0.75rem;
-    letter-spacing: 0.05em;
   }
 
   &__search {
