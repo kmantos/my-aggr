@@ -26,3 +26,4 @@ yarn-error.log*
 # icon font generator by-products (npm run svg2font)
 src/assets/fonts/icon.scss
 src/assets/fonts/icon.symbol.svg
+*.log

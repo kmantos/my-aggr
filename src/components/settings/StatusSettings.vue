@@ -79,6 +79,8 @@
             <th>Window</th>
             <th>Screen</th>
             <th>Car browser</th>
+            <th>Notifications</th>
+            <th>Sound</th>
           </tr>
         </thead>
         <tbody>
@@ -88,9 +90,39 @@
             </td>
             <td class="status-settings__number">{{ screenInfo.screen }}</td>
             <td>{{ screenInfo.car ? 'yes' : 'no' }}</td>
+            <td>
+              <span
+                class="status-settings__dot"
+                :class="'-' + notificationState"
+              ></span>
+              {{ notificationLabel }}
+              <button
+                v-if="notificationPermission === 'default'"
+                type="button"
+                class="btn -small ml4"
+                @click="allowNotifications"
+              >
+                Allow
+              </button>
+              <button
+                v-else-if="notificationPermission === 'granted'"
+                type="button"
+                class="btn -text -small ml4"
+                @click="testAlert"
+              >
+                Test
+              </button>
+            </td>
+            <td>
+              <span
+                class="status-settings__dot"
+                :class="'-' + (soundState === 'running' ? 'up' : 'down')"
+              ></span>
+              {{ soundLabel }}
+            </td>
           </tr>
           <tr>
-            <td colspan="3" class="status-settings__agent">
+            <td colspan="5" class="status-settings__agent">
               {{ screenInfo.agent }}
             </td>
           </tr>
@@ -103,6 +135,8 @@
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
 import aggregatorService from '@/services/aggregatorService'
+import alertService from '@/services/alertService'
+import audioService from '@/services/audioService'
 import { getExchangeName, parseMarket } from '@/services/productsService'
 import logos from '@/assets/exchanges'
 import { Trade } from '@/types/types'
@@ -137,6 +171,8 @@ export default class StatusSettings extends Vue {
   now = Date.now()
   checking = false
   screenInfo = this.getScreenInfo()
+  notificationPermission = this.getNotificationPermission()
+  soundState = audioService.context ? audioService.context.state : 'closed'
 
   stateLabels = {
     up: 'Connected',
@@ -227,6 +263,50 @@ export default class StatusSettings extends Vue {
       })
   }
 
+  get notificationState() {
+    return this.notificationPermission === 'granted'
+      ? 'up'
+      : this.notificationPermission === 'default'
+        ? 'partial'
+        : 'down'
+  }
+
+  get notificationLabel() {
+    return (
+      {
+        granted: 'Allowed',
+        default: 'Not asked',
+        denied: 'Blocked',
+        unsupported: 'Not supported'
+      }[this.notificationPermission] || this.notificationPermission
+    )
+  }
+
+  get soundLabel() {
+    if (!this.$store.state.settings.useAudio) {
+      return 'Off (volume 0)'
+    }
+
+    return this.soundState === 'running'
+      ? 'On'
+      : 'Blocked until you click the page'
+  }
+
+  getNotificationPermission() {
+    return 'Notification' in window ? Notification.permission : 'unsupported'
+  }
+
+  async allowNotifications() {
+    await alertService.requestNotificationPermission()
+    this.notificationPermission = this.getNotificationPermission()
+  }
+
+  // sample notification + sound, as an alert would
+  testAlert() {
+    alertService.playSound()
+    alertService.notify('Test alert', 'Alerts will look like this')
+  }
+
   getScreenInfo() {
     return {
       window: `${window.innerWidth}×${window.innerHeight}`,
@@ -247,6 +327,10 @@ export default class StatusSettings extends Vue {
     this.refreshConnections()
     this.refreshInterval = window.setInterval(() => {
       this.now = Date.now()
+      this.notificationPermission = this.getNotificationPermission()
+      this.soundState = audioService.context
+        ? audioService.context.state
+        : 'closed'
       this.refreshConnections()
     }, 1000)
     this.checkServices()

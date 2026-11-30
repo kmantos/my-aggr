@@ -5,6 +5,10 @@ import audioService from './audioService'
 import { formatMarketPrice, stripStablePair } from './productsService'
 import workspacesService from './workspacesService'
 
+// site icon in browser notifications
+const NOTIFICATION_ICON =
+  import.meta.env.BASE_URL + 'android-chrome-192x192.png'
+
 // markets further than this from the median are ignored (as on the chart)
 const OUTLIER_DEVIATION = 0.01
 
@@ -66,11 +70,18 @@ class AlertService {
       return this.alerts[market]
     }
 
-    const alerts = await workspacesService.getAlerts(market)
+    const alerts = this.withoutTriggered(
+      await workspacesService.getAlerts(market)
+    )
 
     this.alerts[market] = alerts
 
     return this.alerts[market]
+  }
+
+  // older versions kept triggered alerts
+  withoutTriggered(alerts: MarketAlert[]) {
+    return (alerts || []).filter(alert => !alert.triggered)
   }
 
   async getAlert(market, price) {
@@ -100,10 +111,10 @@ class AlertService {
           if (!this.alerts[row.market]) {
             // the side is learned again from the first live price (older
             // versions could save the wrong side)
+            row.alerts = this.withoutTriggered(row.alerts)
+
             for (const alert of row.alerts) {
-              if (!alert.triggered) {
-                delete alert.above
-              }
+              delete alert.above
             }
 
             this.alerts[row.market] = row.alerts
@@ -166,7 +177,7 @@ class AlertService {
     }
 
     for (const coin in this.alerts) {
-      const pending = this.alerts[coin].filter(alert => !alert.triggered)
+      const pending = this.alerts[coin].slice()
 
       if (!pending.length) {
         continue
@@ -207,20 +218,22 @@ class AlertService {
     }
   }
 
+  // a triggered alert is removed (chart line and list): only active alerts
+  // are kept
   async triggerAlert(alert: MarketAlert, price: number) {
-    alert.triggered = true
-    alert.active = false
+    const alerts = this.alerts[alert.market]
+    const index = alerts.indexOf(alert)
 
-    await workspacesService.saveAlerts({
-      market: alert.market,
-      alerts: this.alerts[alert.market]
-    })
+    if (index === -1) {
+      return
+    }
+
+    alerts.splice(index, 1)
 
     aggregatorService.emit('alert', {
       price: alert.price,
       market: alert.market,
-      message: alert.message,
-      type: AlertEventType.TRIGGERED
+      type: AlertEventType.DELETED
     })
 
     const title = `${alert.market} ${alert.above ? '▲' : '▼'} ${formatMarketPrice(
@@ -230,18 +243,44 @@ class AlertService {
     const body =
       alert.message || `Price is now ${formatMarketPrice(price, alert.market)}`
 
+    // stays on screen until clicked
     store.dispatch('app/showNotice', {
       id: 'alert-' + alert.market + alert.price,
-      title: `${title} · ${body}`,
+      title: `🔔 ${title} · ${body} — click to dismiss`,
       type: 'success',
-      timeout: 15000
+      timeout: 0
     })
 
-    // default sound: two short tones
-    audioService.play(880, 1, 0.4, 0, 0, 0.1, 'sine')
-    audioService.play(1318.5, 1, 0.5, 0.15, 0, 0.1, 'sine')
+    this.playSound()
 
     this.notify(title, body)
+
+    await workspacesService.saveAlerts({
+      market: alert.market,
+      alerts
+    })
+  }
+
+  // default sound: two short tones
+  async playSound() {
+    const context = audioService.context
+
+    if (!context) {
+      return
+    }
+
+    if (context.state === 'suspended') {
+      // browsers block sound until the page was clicked once
+      try {
+        await context.resume()
+      } catch (error) {
+        console.debug('[alertService] sound blocked until a click', error)
+      }
+    }
+
+    // frequency, gain, fade out, delay, fade in, hold, wave, start / end gain
+    audioService.play(880, 1, 0.4, 0, 0, 0.1, 'sine', 0.001, 0.001)
+    audioService.play(1318.5, 1, 0.5, 0.15, 0, 0.1, 'sine', 0.001, 0.001)
   }
 
   // browser notification (also when the tab is in the background)
@@ -259,6 +298,9 @@ class AlertService {
       if (registration) {
         await registration.showNotification(title, {
           body,
+          icon: NOTIFICATION_ICON,
+          // stays until the user closes or clicks it
+          requireInteraction: true,
           data: { url: location.href }
         })
         return
@@ -267,12 +309,31 @@ class AlertService {
       console.error(error)
     }
 
-    new Notification(title, { body })
+    new Notification(title, {
+      body,
+      icon: NOTIFICATION_ICON,
+      requireInteraction: true
+    })
   }
 
   // the browser asks for notifications the first time an alert is created
   async requestNotificationPermission() {
-    if (!('Notification' in window) || Notification.permission !== 'default') {
+    if (!('Notification' in window)) {
+      return
+    }
+
+    if (Notification.permission === 'denied') {
+      store.dispatch('app/showNotice', {
+        id: 'notifications-blocked',
+        type: 'error',
+        title:
+          'Browser notifications are blocked for this site: allow them from the lock icon in the address bar',
+        timeout: 10000
+      })
+      return
+    }
+
+    if (Notification.permission !== 'default') {
       return
     }
 
@@ -288,6 +349,10 @@ class AlertService {
     referencePrice?: number,
     askMessage?: boolean
   ) {
+    // asked right away, while the click that creates the alert still counts
+    // as a user action (later, the browser silently ignores the request)
+    this.requestNotificationPermission()
+
     if (!this.alerts[createdAlert.market]) {
       await this.getAlerts(createdAlert.market)
     }
@@ -328,8 +393,6 @@ class AlertService {
     createdAlert.triggered = false
 
     this.alerts[createdAlert.market].push(createdAlert)
-
-    await this.requestNotificationPermission()
 
     aggregatorService.emit('alert', {
       price: createdAlert.price,

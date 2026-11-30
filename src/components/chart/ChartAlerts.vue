@@ -32,11 +32,7 @@
 
     <table v-else class="table chart-alerts__table">
       <tbody>
-        <tr
-          v-for="alert of sortedAlerts"
-          :key="alert.price"
-          :class="{ '-triggered': alert.triggered }"
-        >
+        <tr v-for="alert of sortedAlerts" :key="alert.price">
           <td class="chart-alerts__price-cell">
             <i class="icon-dollar"></i>
             <input
@@ -48,7 +44,6 @@
                   ? drafts[alert.price]
                   : formatPrice(alert.price)
               "
-              :disabled="alert.triggered"
               title="Edit, then Save to move the alert"
               @input="$set(drafts, alert.price, $event.target.value)"
             />
@@ -62,13 +57,7 @@
               Save
             </button>
           </td>
-          <td
-            v-else
-            class="chart-alerts__status"
-            :class="'-' + getStatus(alert)"
-          >
-            {{ statusLabels[getStatus(alert)] }}
-          </td>
+          <td v-else class="chart-alerts__status">Active</td>
           <td class="table-action">
             <button
               type="button"
@@ -97,8 +86,6 @@ import aggregatorService from '@/services/aggregatorService'
 import { formatMarketPrice } from '@/services/productsService'
 import paneActions from '@/utils/paneActions'
 
-type AlertStatus = 'active' | 'triggered'
-
 /**
  * Alerts tab of the chart settings: the chart's coin alerts, add / edit price
  * / remove (alerts are checked by the page itself, see alertService)
@@ -123,11 +110,6 @@ export default class ChartAlerts extends Vue {
   // edited prices, by original price
   drafts: { [price: string]: string } = {}
   priceFormat: (price: number) => string = null
-
-  statusLabels = {
-    active: 'Active',
-    triggered: 'Triggered'
-  }
 
   get sortedAlerts() {
     return this.alerts.slice().sort((a, b) => b.price - a.price)
@@ -168,10 +150,6 @@ export default class ChartAlerts extends Vue {
     const alerts = (await alertService.getAlerts(this.market)) || []
 
     this.alerts = alerts.map(alert => ({ ...alert }))
-  }
-
-  getStatus(alert: MarketAlert): AlertStatus {
-    return alert.triggered ? 'triggered' : 'active'
   }
 
   formatPrice(price: number) {
@@ -264,13 +242,10 @@ export default class ChartAlerts extends Vue {
       this.alerts.splice(index, 1)
     } else if (type === AlertEventType.UPDATED) {
       this.$set(this.alerts[index], 'price', newPrice)
-      this.$set(this.alerts[index], 'triggered', false)
     } else if (type === AlertEventType.ACTIVATED) {
       this.$set(this.alerts[index], 'active', true)
     } else if (type === AlertEventType.DEACTIVATED) {
       this.$set(this.alerts[index], 'active', false)
-    } else if (type === AlertEventType.TRIGGERED) {
-      this.$set(this.alerts[index], 'triggered', true)
     }
   }
 }
@@ -299,10 +274,6 @@ export default class ChartAlerts extends Vue {
 
   &__table {
     width: 100%;
-
-    tr.-triggered {
-      opacity: 0.6;
-    }
 
     td {
       vertical-align: middle;
@@ -342,14 +313,7 @@ export default class ChartAlerts extends Vue {
     white-space: nowrap;
     text-align: right;
     font-weight: 600;
-
-    &.-active {
-      color: var(--theme-buy-100);
-    }
-
-    &.-triggered {
-      font-weight: 400;
-    }
+    color: var(--theme-buy-100);
   }
 }
 </style>

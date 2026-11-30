@@ -129,7 +129,7 @@ class AudioService {
     startGain?: number,
     endGain?: number
   ) {
-    if (this.context.state !== 'running') {
+    if (!this.context || this.context.state !== 'running') {
       return
     }
 

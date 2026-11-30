@@ -66,7 +66,6 @@ import {
   ISeriesApi,
   LineData,
   PriceScaleOptions,
-  UTCTimestamp,
   IChartApi,
   MismatchDirection,
   Time
@@ -1722,22 +1721,6 @@ export default class Chart {
       return
     }
 
-    let index
-
-    if (alert.timestamp) {
-      const timestamp = floorTimestampToTimeframe(
-        alert.timestamp,
-        this.timeframe
-      )
-      index = this.chartInstance
-        .timeScale()
-        .coordinateToLogical(
-          this.chartInstance
-            .timeScale()
-            .timeToCoordinate(timestamp as UTCTimestamp)
-        )
-    }
-
     const showLabel = store.state.settings.showAlertsLabel
     let title = ''
 
@@ -1747,11 +1730,7 @@ export default class Chart {
 
     let color = ALERT_LINE_COLOR
 
-    if (alert.triggered) {
-      title += '✔'
-    }
-
-    if (opacity || alert.triggered) {
+    if (opacity) {
       const colorRgb = splitColorCode(color)
       colorRgb[3] = (colorRgb[3] || 1) * (opacity || 0.5)
       color = joinRgba(colorRgb)
@@ -1760,7 +1739,7 @@ export default class Chart {
     return api.createPriceLine({
       market: alert.market,
       message: alert.message,
-      index,
+      // no start index: the line spans the whole chart
       price: alert.price,
       lineWidth: ALERT_LINE_WIDTH,
       lineStyle: ALERT_LINE_STYLE,
