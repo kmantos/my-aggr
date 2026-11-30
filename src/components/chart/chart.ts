@@ -1621,7 +1621,10 @@ export default class Chart {
     for (const index of this.marketsIndexes) {
       const alerts = await alertService.getAlerts(index)
       for (let i = 0; i < alerts.length; i++) {
-        this.renderAlert(alerts[i], api)
+        // triggered alerts are only listed in the Alerts tab
+        if (!alerts[i].triggered) {
+          this.renderAlert(alerts[i], api)
+        }
       }
     }
 
@@ -1678,8 +1681,6 @@ export default class Chart {
         if (priceline) {
           api.removePriceLine(priceline)
         }
-
-        this.renderAlert(existingAlert, api)
         break
 
       case AlertEventType.CREATED:

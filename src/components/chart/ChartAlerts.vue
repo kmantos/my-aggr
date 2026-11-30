@@ -32,7 +32,11 @@
 
     <table v-else class="table chart-alerts__table">
       <tbody>
-        <tr v-for="alert of sortedAlerts" :key="alert.price">
+        <tr
+          v-for="alert of sortedAlerts"
+          :key="alert.price"
+          :class="{ '-triggered': alert.triggered }"
+        >
           <td class="chart-alerts__price-cell">
             <i class="icon-dollar"></i>
             <input
@@ -44,6 +48,7 @@
                   ? drafts[alert.price]
                   : formatPrice(alert.price)
               "
+              :disabled="alert.triggered"
               title="Edit, then Save to move the alert"
               @input="$set(drafts, alert.price, $event.target.value)"
             />
@@ -57,7 +62,13 @@
               Save
             </button>
           </td>
-          <td v-else class="chart-alerts__status">Active</td>
+          <td
+            v-else
+            class="chart-alerts__status"
+            :class="{ '-triggered': alert.triggered }"
+          >
+            {{ alert.triggered ? triggeredLabel(alert) : 'Active' }}
+          </td>
           <td class="table-action">
             <button
               type="button"
@@ -173,7 +184,7 @@ export default class ChartAlerts extends Vue {
       return
     }
 
-    if (this.alerts.some(alert => alert.price === price)) {
+    if (this.alerts.some(alert => alert.price === price && !alert.triggered)) {
       this.newPrice = ''
       return
     }
@@ -194,6 +205,31 @@ export default class ChartAlerts extends Vue {
     } finally {
       this.isAdding = false
     }
+  }
+
+  // "Triggered 17:29" (with the date when not today)
+  triggeredLabel(alert: MarketAlert) {
+    if (!alert.triggeredAt) {
+      return 'Triggered'
+    }
+
+    const date = new Date(alert.triggeredAt)
+    const today = new Date().toDateString() === date.toDateString()
+
+    return (
+      'Triggered ' +
+      date.toLocaleString(
+        undefined,
+        today
+          ? { hour: '2-digit', minute: '2-digit' }
+          : {
+              month: 'short',
+              day: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit'
+            }
+      )
+    )
   }
 
   // price typed but not saved yet
@@ -236,10 +272,19 @@ export default class ChartAlerts extends Vue {
 
     if (type === AlertEventType.CREATED && index === -1) {
       this.alerts.push({ price, market })
+    } else if (
+      type === AlertEventType.CREATED &&
+      this.alerts[index].triggered
+    ) {
+      // placed again at the price of a triggered alert: replaces it
+      this.alerts.splice(index, 1, { price, market })
     } else if (index === -1) {
       return
     } else if (type === AlertEventType.DELETED) {
       this.alerts.splice(index, 1)
+    } else if (type === AlertEventType.TRIGGERED) {
+      this.$set(this.alerts[index], 'triggered', true)
+      this.$set(this.alerts[index], 'triggeredAt', Date.now())
     } else if (type === AlertEventType.UPDATED) {
       this.$set(this.alerts[index], 'price', newPrice)
     } else if (type === AlertEventType.ACTIVATED) {
@@ -278,6 +323,10 @@ export default class ChartAlerts extends Vue {
     td {
       vertical-align: middle;
     }
+
+    tr.-triggered {
+      opacity: 0.6;
+    }
   }
 
   &__price-cell {
@@ -314,6 +363,11 @@ export default class ChartAlerts extends Vue {
     text-align: right;
     font-weight: 600;
     color: var(--theme-buy-100);
+
+    &.-triggered {
+      color: inherit;
+      font-weight: 400;
+    }
   }
 }
 </style>

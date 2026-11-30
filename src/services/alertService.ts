@@ -12,6 +12,24 @@ const NOTIFICATION_ICON =
 // markets further than this from the median are ignored (as on the chart)
 const OUTLIER_DEVIATION = 0.01
 
+// last time the site was open (to check the alerts hit while away)
+const LAST_SEEN_KEY = 'alertsLastSeen'
+
+// candles used to check the time away: the smallest interval that covers it
+// in one request (Binance: at most 1000 candles)
+const AWAY_INTERVALS: [number, string][] = [
+  [60, '1m'],
+  [300, '5m'],
+  [900, '15m'],
+  [3600, '1h'],
+  [14400, '4h'],
+  [86400, '1d']
+]
+const AWAY_SOURCES = [
+  'https://data-api.binance.vision/api/v3/klines',
+  'https://fapi.binance.com/fapi/v1/klines'
+]
+
 export interface MarketAlerts {
   market: string
   alerts: MarketAlert[]
@@ -24,6 +42,8 @@ export interface MarketAlert {
   active?: boolean
   timestamp?: number
   triggered?: boolean
+  // when it was triggered (ms)
+  triggeredAt?: number
   // true: triggers when the price goes up to it, false: down to it
   above?: boolean
 }
@@ -66,22 +86,23 @@ class AlertService {
    * @returns
    */
   async getAlerts(market) {
+    // one shared list per market: wait for the initial load instead of
+    // reading a second copy
+    if (this.allAlertsLoaded) {
+      await this.allAlertsLoaded
+    }
+
     if (this.alerts[market]) {
       return this.alerts[market]
     }
 
-    const alerts = this.withoutTriggered(
-      await workspacesService.getAlerts(market)
-    )
+    const alerts = (await workspacesService.getAlerts(market)) || []
 
-    this.alerts[market] = alerts
+    if (!this.alerts[market]) {
+      this.alerts[market] = alerts
+    }
 
     return this.alerts[market]
-  }
-
-  // older versions kept triggered alerts
-  withoutTriggered(alerts: MarketAlert[]) {
-    return (alerts || []).filter(alert => !alert.triggered)
   }
 
   async getAlert(market, price) {
@@ -111,10 +132,10 @@ class AlertService {
           if (!this.alerts[row.market]) {
             // the side is learned again from the first live price (older
             // versions could save the wrong side)
-            row.alerts = this.withoutTriggered(row.alerts)
-
             for (const alert of row.alerts) {
-              delete alert.above
+              if (!alert.triggered) {
+                delete alert.above
+              }
             }
 
             this.alerts[row.market] = row.alerts
@@ -124,6 +145,158 @@ class AlertService {
       .catch(error => console.error('[alertService] load', error))
 
     aggregatorService.on('tickers', this.onTickers.bind(this))
+
+    const lastSeen = this.getLastSeen()
+    this.trackLastSeen()
+
+    this.allAlertsLoaded
+      .then(() => this.checkAlertsHitWhileAway(lastSeen))
+      .catch(error => console.error('[alertService] away check', error))
+  }
+
+  getLastSeen(): number {
+    try {
+      return +localStorage.getItem(LAST_SEEN_KEY) || 0
+    } catch (error) {
+      return 0
+    }
+  }
+
+  // saved regularly while the site is open, and when it is left
+  trackLastSeen() {
+    const save = () => {
+      try {
+        localStorage.setItem(LAST_SEEN_KEY, String(Date.now()))
+      } catch (error) {
+        // private mode: no check on next visit
+      }
+    }
+
+    save()
+    setInterval(save, 15000)
+    window.addEventListener('pagehide', save)
+    document.addEventListener('visibilitychange', save)
+  }
+
+  /**
+   * Alerts whose price was reached while the site was closed: the candles of
+   * the time away (Binance) tell if the price went through the level. Those
+   * alerts are removed and listed in a dialog.
+   */
+  async checkAlertsHitWhileAway(since: number) {
+    const now = Date.now()
+
+    // first visit, or the live check covered it
+    if (!since || now - since < 60000) {
+      return
+    }
+
+    const hits: { alert: MarketAlert; time: number }[] = []
+
+    for (const coin in this.alerts) {
+      const pending = this.alerts[coin].filter(alert => !alert.triggered)
+
+      if (!pending.length) {
+        continue
+      }
+
+      const candles = await this.fetchAwayCandles(coin, since, now)
+
+      if (!candles) {
+        continue
+      }
+
+      for (const alert of pending) {
+        // only candles that end after the alert was placed
+        const created = (alert.timestamp || 0) * 1000
+        const candle = candles.find(
+          ([, high, low, end]) =>
+            end > created && low <= alert.price && high >= alert.price
+        )
+
+        if (candle) {
+          hits.push({ alert, time: candle[0] })
+        }
+      }
+    }
+
+    if (!hits.length) {
+      return
+    }
+
+    for (const { alert, time } of hits) {
+      await this.markTriggered(alert, time)
+    }
+
+    await this.waitForBoot()
+
+    const lines = hits
+      .sort((a, b) => a.time - b.time)
+      .map(
+        ({ alert, time }) =>
+          `${alert.market} ${formatMarketPrice(
+            alert.price,
+            alert.market
+          )} reached ${new Date(time).toLocaleString(undefined, {
+            dateStyle: 'medium',
+            timeStyle: 'short'
+          })}` + (alert.message ? ` · ${alert.message}` : '')
+      )
+
+    dialogService.confirm({
+      title: `Alert${hits.length > 1 ? 's' : ''} hit while you were away`,
+      message: lines.join('\n'),
+      ok: 'OK',
+      cancel: null
+    })
+  }
+
+  // [open time, high, low, close time] candles of a coin (BTCUSD -> BTCUSDT)
+  async fetchAwayCandles(
+    coin: string,
+    from: number,
+    to: number
+  ): Promise<[number, number, number, number][]> {
+    if (!/USD$/.test(coin)) {
+      return null
+    }
+
+    const symbol = coin.replace(/USD$/, 'USDT')
+    const seconds = (to - from) / 1000
+    const [interval, name] =
+      AWAY_INTERVALS.find(([interval]) => seconds / interval <= 1000) ||
+      AWAY_INTERVALS[AWAY_INTERVALS.length - 1]
+
+    // the candle containing "from" (the price then was already checked live)
+    const start = Math.floor(from / 1000 / interval) * interval * 1000
+
+    for (const url of AWAY_SOURCES) {
+      try {
+        const response = await fetch(
+          `${url}?symbol=${symbol}&interval=${name}&startTime=${start}&endTime=${to}&limit=1000`
+        )
+
+        if (!response.ok) {
+          continue
+        }
+
+        const rows = await response.json()
+
+        if (Array.isArray(rows) && rows.length) {
+          return rows.map(row => [row[0], +row[2], +row[3], row[6]])
+        }
+      } catch (error) {
+        console.debug('[alertService] away candles', url, error)
+      }
+    }
+
+    return null
+  }
+
+  async waitForBoot() {
+    for (let i = 0; i < 60 && !store.state.app.isBooted; i++) {
+      await new Promise(resolve => setTimeout(resolve, 500))
+    }
   }
 
   /**
@@ -177,7 +350,7 @@ class AlertService {
     }
 
     for (const coin in this.alerts) {
-      const pending = this.alerts[coin].slice()
+      const pending = this.alerts[coin].filter(alert => !alert.triggered)
 
       if (!pending.length) {
         continue
@@ -218,23 +391,31 @@ class AlertService {
     }
   }
 
-  // a triggered alert is removed (chart line and list): only active alerts
-  // are kept
-  async triggerAlert(alert: MarketAlert, price: number) {
-    const alerts = this.alerts[alert.market]
-    const index = alerts.indexOf(alert)
-
-    if (index === -1) {
-      return
-    }
-
-    alerts.splice(index, 1)
+  // a triggered alert stays in the Alerts list (as Triggered) but its line
+  // leaves the chart
+  async markTriggered(alert: MarketAlert, time = Date.now()) {
+    alert.triggered = true
+    alert.triggeredAt = time
+    alert.active = false
 
     aggregatorService.emit('alert', {
       price: alert.price,
       market: alert.market,
-      type: AlertEventType.DELETED
+      type: AlertEventType.TRIGGERED
     })
+
+    await workspacesService.saveAlerts({
+      market: alert.market,
+      alerts: this.alerts[alert.market]
+    })
+  }
+
+  async triggerAlert(alert: MarketAlert, price: number) {
+    if (alert.triggered) {
+      return
+    }
+
+    this.markTriggered(alert)
 
     const title = `${alert.market} ${alert.above ? '▲' : '▼'} ${formatMarketPrice(
       alert.price,
@@ -243,22 +424,21 @@ class AlertService {
     const body =
       alert.message || `Price is now ${formatMarketPrice(price, alert.market)}`
 
-    // stays on screen until clicked
+    // stays on screen until closed with its ✕ button
     store.dispatch('app/showNotice', {
       id: 'alert-' + alert.market + alert.price,
-      title: `🔔 ${title} · ${body} — click to dismiss`,
-      type: 'success',
+      title,
+      alert: {
+        market: alert.market,
+        above: alert.above,
+        price: formatMarketPrice(alert.price, alert.market)
+      },
       timeout: 0
     })
 
     this.playSound()
 
     this.notify(title, body)
-
-    await workspacesService.saveAlerts({
-      market: alert.market,
-      alerts
-    })
   }
 
   // default sound: two short tones
@@ -392,6 +572,10 @@ class AlertService {
     createdAlert.active = true
     createdAlert.triggered = false
 
+    // a new alert replaces a triggered one at the same price
+    this.alerts[createdAlert.market] = this.alerts[createdAlert.market].filter(
+      alert => !(alert.triggered && alert.price === createdAlert.price)
+    )
     this.alerts[createdAlert.market].push(createdAlert)
 
     aggregatorService.emit('alert', {

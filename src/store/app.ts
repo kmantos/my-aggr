@@ -11,6 +11,8 @@ export interface Notice {
   timeout?: number
   button: NoticeButton
   _timeoutId?: number
+  // price alert notice (bell, coin, price, close button)
+  alert?: { market: string; above: boolean; price: string }
 }
 
 interface NoticeButton {
