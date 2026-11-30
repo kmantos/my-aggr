@@ -3,12 +3,7 @@ import defaultPresets from '@/store/defaultPresets.json'
 import defaultPanes from '@/store/defaultPanes.json'
 import store, { boot } from '@/store'
 import { IndicatorSettings } from '@/store/panesSettings/chart'
-import {
-  ImportedSound,
-  Preset,
-  ProductsStorage,
-  Workspace
-} from '@/types/types'
+import { Preset, ProductsStorage, Workspace } from '@/types/types'
 import {
   downloadAnything,
   parseVersion,
@@ -21,6 +16,7 @@ import { PanesState } from '@/store/panes'
 import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
 import { stripStablePair } from './productsService'
+import { cleanPersistedState } from '@/utils/persistedState'
 
 export interface AggrDB extends DBSchema {
   products: {
@@ -39,10 +35,6 @@ export interface AggrDB extends DBSchema {
   }
   presets: {
     value: Preset
-    key: string
-  }
-  sounds: {
-    value: ImportedSound
     key: string
   }
   colors: {
@@ -377,15 +369,7 @@ class WorkspacesService {
   }
 
   cleanState(state) {
-    state = JSON.parse(JSON.stringify(state))
-
-    for (const prop in state) {
-      if (prop[0] === '_' && prop !== '_id') {
-        delete state[prop]
-      }
-    }
-
-    return state
+    return cleanPersistedState(state)
   }
 
   async downloadWorkspace(id?: string | Workspace) {
@@ -713,14 +697,6 @@ class WorkspacesService {
     return this.db.delete('presets', id)
   }
 
-  saveSound(sound: ImportedSound) {
-    return this.db.put('sounds', sound)
-  }
-
-  async getSound(id: string): Promise<ImportedSound> {
-    return this.db.get('sounds', id)
-  }
-
   saveColor(color: string) {
     return this.db.put('colors', color)
   }
@@ -784,17 +760,8 @@ class WorkspacesService {
 
     const db = await new Dexie('aggr').open()
     const blob = await exportDB(db, {
-      filter: tableName => {
-        if (
-          tableName === 'products' ||
-          tableName === 'gifs' ||
-          tableName === 'sounds'
-        ) {
-          return false
-        }
-
-        return true
-      }
+      // products are a cache, downloaded again when missing
+      filter: tableName => tableName !== 'products'
     })
 
     const workspaces = (await this.getWorkspaces())

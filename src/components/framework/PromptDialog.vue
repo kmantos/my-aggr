@@ -43,7 +43,12 @@
       <a href="javascript:void(0);" class="btn -text" @click="close(null)">
         Cancel
       </a>
-      <button type="button" class="btn -green ml8 -large" @click="submit">
+      <button
+        type="button"
+        class="btn -green ml8 -large"
+        :disabled="required && !value.trim()"
+        @click="submit"
+      >
         <i class="icon-check mr8"></i> {{ submitLabel }}
       </button>
     </template>
@@ -85,6 +90,11 @@ export default {
     label: {
       type: String,
       default: null
+    },
+    // the value can't be empty
+    required: {
+      type: Boolean,
+      default: false
     }
   },
   mixins: [DialogMixin],
@@ -99,7 +109,11 @@ export default {
   },
   methods: {
     submit() {
-      this.close(this.value)
+      if (this.required && !this.value.trim()) {
+        return
+      }
+
+      this.close(this.required ? this.value.trim() : this.value)
     }
   }
 }

@@ -1,7 +1,7 @@
 <template>
   <div class="status-settings">
-    <section>
-      <h4 class="status-settings__title">Exchanges</h4>
+    <section class="settings-section">
+      <div class="settings-section__title">Exchanges</div>
       <table class="table status-settings__table -exchanges">
         <thead>
           <tr>
@@ -40,36 +40,9 @@
       </table>
     </section>
 
-    <section class="mt16">
-      <h4 class="status-settings__title">This device</h4>
-      <table class="table status-settings__table">
-        <tbody>
-          <tr>
-            <td>Window</td>
-            <td class="text-right">
-              {{ screenInfo.window }} @{{ screenInfo.dpr }}x
-            </td>
-          </tr>
-          <tr>
-            <td>Screen</td>
-            <td class="text-right">{{ screenInfo.screen }}</td>
-          </tr>
-          <tr>
-            <td>Car browser</td>
-            <td class="text-right">{{ screenInfo.car ? 'yes' : 'no' }}</td>
-          </tr>
-          <tr>
-            <td colspan="2" class="status-settings__agent">
-              {{ screenInfo.agent }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </section>
-
-    <section class="mt16">
-      <div class="d-flex">
-        <h4 class="status-settings__title mrauto">Outside services</h4>
+    <section class="settings-section">
+      <div class="settings-section__header">
+        <div class="settings-section__title mb0">Outside services</div>
         <button
           type="button"
           class="btn -text -small"
@@ -92,6 +65,33 @@
                 :class="'-' + service.state"
               ></span>
               {{ service.label }}
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="settings-section">
+      <div class="settings-section__title">This device</div>
+      <table class="table status-settings__table">
+        <thead>
+          <tr>
+            <th>Window</th>
+            <th>Screen</th>
+            <th>Car browser</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="status-settings__number">
+              {{ screenInfo.window }} @{{ screenInfo.dpr }}x
+            </td>
+            <td class="status-settings__number">{{ screenInfo.screen }}</td>
+            <td>{{ screenInfo.car ? 'yes' : 'no' }}</td>
+          </tr>
+          <tr>
+            <td colspan="3" class="status-settings__agent">
+              {{ screenInfo.agent }}
             </td>
           </tr>
         </tbody>
@@ -336,15 +336,6 @@ export default class StatusSettings extends Vue {
 
 <style lang="scss" scoped>
 .status-settings {
-  &__title {
-    margin: 0 0 var(--space-2);
-    font-size: var(--text-sm);
-    font-weight: 600;
-    color: var(--theme-color-50);
-    text-transform: uppercase;
-    letter-spacing: 0.04em;
-  }
-
   &__table {
     width: 100%;
     font-size: var(--text-sm);
@@ -372,6 +363,10 @@ export default class StatusSettings extends Vue {
       text-align: right;
       font-family: var(--font-numbers);
     }
+  }
+
+  &__number {
+    font-family: var(--font-numbers);
   }
 
   &__agent {

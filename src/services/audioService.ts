@@ -5,7 +5,6 @@ import {
   findClosingBracketMatchIndex,
   parseFunctionArguments
 } from '@/utils/helpers'
-import workspacesService from './workspacesService'
 
 export type AudioFunction = (audioService: AudioService, ratio: number) => void
 
@@ -20,23 +19,10 @@ export const audioDefaultParameters = {
     osc: `'triangle'`,
     startGain: 0.001,
     endGain: 0.001
-  },
-  playurl: {
-    url: "'https://d7d3471nr939s.cloudfront.net/DeepHouseSessions_Noiz_SP/MP3/One+Shots/Bongo_08_73_SP.mp3?cb=6cfb91bb-f15f-432a-bfae-17ef22b22005'",
-    gain: 1,
-    holdDuration: 1,
-    delay: 0,
-    startTime: 0,
-    fadeIn: 0,
-    fadeOut: 0,
-    startGain: 0.00001,
-    endGain: 0.00001
   }
 }
 
 class AudioService {
-  static savedAudioBuffers = {}
-
   context: AudioContext
   private releaseUserGesture: () => void
 
@@ -130,96 +116,6 @@ class AudioService {
     }
 
     this.gainNode.gain.value = gain
-  }
-
-  fetchArrayBuffer(url: string) {
-    return fetch(url).then(res => res.arrayBuffer())
-  }
-
-  async retrieveArrayBuffer(name: string) {
-    const savedSound = await workspacesService.getSound(name)
-
-    if (!savedSound) {
-      return null
-    }
-
-    const blob = savedSound.data
-    const reader = new FileReader()
-
-    return new Promise<ArrayBuffer>(resolve => {
-      reader.onloadend = event => resolve(event.target.result as ArrayBuffer)
-      reader.readAsArrayBuffer(blob)
-    })
-  }
-
-  async loadSoundBuffer(url) {
-    if (AudioService.savedAudioBuffers[url]) {
-      return AudioService.savedAudioBuffers[url]
-    }
-
-    let arrayBuffer: ArrayBuffer
-
-    if (url.indexOf('/') !== -1) {
-      arrayBuffer = await this.fetchArrayBuffer(url)
-    } else {
-      arrayBuffer = await this.retrieveArrayBuffer(url)
-    }
-
-    if (!arrayBuffer) {
-      return false
-    }
-
-    AudioService.savedAudioBuffers[url] =
-      await this.context.decodeAudioData(arrayBuffer)
-
-    return true
-  }
-
-  async playurl(
-    url?: string,
-    gain?: number,
-    holdDuration?: number,
-    delay?: number,
-    startTime?: number,
-    fadeIn?: number,
-    fadeOut?: number,
-    startGain?: number,
-    endGain?: number
-  ) {
-    if (
-      this.context.state !== 'running' ||
-      !AudioService.savedAudioBuffers[url]
-    ) {
-      return
-    }
-
-    const time = this.getNextTime(delay)
-
-    setTimeout(
-      () => {
-        const gainNode = this.context.createGain()
-        const source = this.context.createBufferSource()
-
-        source.buffer = AudioService.savedAudioBuffers[url]
-
-        source.connect(gainNode)
-        gainNode.connect(this.output)
-
-        this.fade(
-          source,
-          gainNode,
-          time,
-          gain,
-          startGain,
-          fadeIn,
-          holdDuration,
-          fadeOut * 1.1,
-          endGain,
-          startTime
-        )
-      },
-      (time - this.context.currentTime) * 1000
-    )
   }
 
   async play(
@@ -458,7 +354,7 @@ class AudioService {
     var gain = Math.sqrt(ratio);
     ${litteral}`
 
-    const FUNCTION_LOOKUP_REGEX = /(play|playurl)\(/g
+    const FUNCTION_LOOKUP_REGEX = /play\(/g
     let functionMatch = null
 
     if (gainMultiplier === null) {
@@ -484,9 +380,7 @@ class AudioService {
             )
           }
 
-          const defaultArguments = Object.values(
-            audioDefaultParameters[functionMatch[1] as 'play' | 'playurl']
-          )
+          const defaultArguments = Object.values(audioDefaultParameters.play)
 
           for (let i = 0; i < defaultArguments.length; i++) {
             let argumentValue = defaultArguments[i]
@@ -526,24 +420,12 @@ class AudioService {
             }
           }
 
-          if (functionMatch[1] === 'play') {
-            if (
-              +functionArguments[0] &&
-              frequencyMultiplier &&
-              frequencyMultiplier !== 1
-            ) {
-              functionArguments[0] *= frequencyMultiplier
-            }
-          } else if (
-            !(await this.loadSoundBuffer(
-              functionArguments[0].slice(1, functionArguments[0].length - 1)
-            ))
+          if (
+            +functionArguments[0] &&
+            frequencyMultiplier &&
+            frequencyMultiplier !== 1
           ) {
-            litteral = litteral.replace(
-              functionMatch[0] + originalParameters + ')',
-              ''
-            )
-            continue
+            functionArguments[0] *= frequencyMultiplier
           }
 
           // volume: multiply the gain argument (once)
@@ -565,7 +447,7 @@ class AudioService {
         }
       } while (functionMatch)
 
-      litteral = litteral.replace(/(play|playurl)\(/g, "audioService['$1'](")
+      litteral = litteral.replace(/play\(/g, 'audioService.play(')
 
       return new Function('audioService', 'ratio', litteral) as AudioFunction
     } catch (error) {
@@ -584,49 +466,6 @@ class AudioService {
         })
 
         return new Function() as AudioFunction
-      }
-    }
-  }
-
-  /**
-   * Play a saved audio buffer by it's ID
-   * @param id savedAudioBuffers key
-   * @param duration in ms (optional)
-   */
-  async playOnce(id, duration?) {
-    if (!this.context) {
-      this.connect()
-    }
-
-    try {
-      if (!(await this.loadSoundBuffer(id))) {
-        throw new Error(`Failed to load sound buffer ${id}`)
-      }
-
-      this.count++
-
-      const source = this.context.createBufferSource()
-      source.buffer = AudioService.savedAudioBuffers[id]
-      source.connect(this.output)
-      const currentTime = this.context.currentTime
-      source.start(0)
-
-      if (duration && duration > 0) {
-        const stopTime = currentTime + duration / 1000
-        source.stop(stopTime)
-      }
-
-      await new Promise<void>(resolve => {
-        source.onended = () => {
-          source.disconnect()
-          source.onended = null
-          this.count--
-          resolve()
-        }
-      })
-    } finally {
-      if (!store.state.settings.useAudio && !this.count) {
-        this.disconnect()
       }
     }
   }

@@ -34,32 +34,6 @@ class ImportService {
     })
   }
 
-  async importSound(file: File) {
-    if (file.type.indexOf('audio') !== 0) {
-      throw new Error('File must be audio file')
-    }
-
-    let uploadedSound = await workspacesService.getSound(file.name)
-
-    if (uploadedSound) {
-      return
-    }
-
-    uploadedSound = {
-      name: file.name,
-      data: new Blob([file], { type: file.type })
-    }
-
-    await workspacesService.saveSound(uploadedSound)
-
-    store.dispatch('app/showNotice', {
-      title: `Imported sound ${file.name}`,
-      type: 'info'
-    })
-
-    return uploadedSound
-  }
-
   async importPreset(file: File, presetType?: string) {
     const preset: Preset = await this.getJSON(file)
 
@@ -232,8 +206,6 @@ class ImportService {
       } else {
         await this.importWorkspace(file)
       }
-    } else if (/^audio\//.test(file.type)) {
-      await this.importSound(file)
     }
   }
 

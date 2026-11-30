@@ -21,7 +21,7 @@
     </template>
     <div v-if="tab === 'workspaces' && currentWorkspace" class="settings-tab">
       <div class="settings-section">
-        <div class="workspaces__header">
+        <div class="settings-section__header">
           <div class="settings-section__title mb0">Workspaces</div>
           <Btn type="button" class="btn -small" @click="createBlankWorkspace">
             <i class="icon-plus mr4"></i> New
@@ -80,7 +80,7 @@
         </button>
       </dropdown>
 
-      <div class="settings-section mt16">
+      <div class="settings-section">
         <div class="settings-section__title">Backup</div>
         <p class="settings-section__text">
           Save everything (workspaces, indicators, presets, alerts) to a file,
@@ -112,102 +112,107 @@
     </div>
 
     <div v-if="tab === 'data'" class="settings-tab">
-      <div class="form-group column">
-        <label
-          class="checkbox-control -aggr -auto flex-grow-1"
-          title="Granularity preference"
-          v-tippy="{ placement: 'left', boundary: 'window' }"
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="true"
-            @click.prevent="$store.commit('settings/TOGGLE_AGGREGATION')"
-          />
-          <div :on="aggregationLengthLabel" off="No aggregation"></div>
-          <span v-if="aggregationLength < 0">
-            <strong>RAW</strong> trades
-            <i
-              class="icon-info"
-              v-tippy="{ followCursor: true, distance: 32 }"
-              title="Will pull Binance tick data"
-            ></i>
-          </span>
-          <span v-else-if="aggregationLength">
-            {{ aggregationLengthLabel }} aggregation
-            <i
-              class="icon-info"
-              v-tippy="{ followCursor: true, distance: 32 }"
-              :title="`Will pull aggregated data <br>so that 1 tick = ${aggregationLength}ms`"
-            ></i>
-          </span>
-          <span v-else>
-            No aggregation
-            <i
-              class="icon-info"
-              v-tippy="{ followCursor: true, distance: 32 }"
-              title="Will pull aggregated Binance data but won't aggregate on top of it"
-            ></i>
-          </span>
-        </label>
-      </div>
-      <p v-if="aggregationLength < 0" class="form-feedback mt4">
-        <i class="icon-warning"></i> Processing raw data eats up CPU power
-      </p>
-
-      <div class="form-group mt8 mb8">
-        <label
-          class="checkbox-control -auto"
-          :title="
-            calculateSlippage === 'price'
-              ? 'Show slippage in $'
-              : calculateSlippage === 'bps'
-                ? 'Show slippage in basis point (bps)'
-                : 'Slippage disabled'
-          "
-          v-tippy="{ placement: 'left', boundary: 'window' }"
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="calculateSlippage"
-            @change="$store.commit('settings/TOGGLE_SLIPPAGE')"
-          />
-          <div>
-            <span v-if="calculateSlippage === 'price'">
-              change <i class="icon-dollar"></i>
+      <div class="settings-section">
+        <div class="settings-section__title">Trades</div>
+        <div class="form-group column">
+          <label
+            class="checkbox-control -aggr -auto flex-grow-1"
+            title="Granularity preference"
+            v-tippy="{ placement: 'left', boundary: 'window' }"
+          >
+            <input
+              type="checkbox"
+              class="form-control"
+              :checked="true"
+              @click.prevent="$store.commit('settings/TOGGLE_AGGREGATION')"
+            />
+            <div :on="aggregationLengthLabel" off="No aggregation"></div>
+            <span v-if="aggregationLength < 0">
+              <strong>RAW</strong> trades
+              <i
+                class="icon-info"
+                v-tippy="{ followCursor: true, distance: 32 }"
+                title="Will pull Binance tick data"
+              ></i>
             </span>
-            <span v-if="calculateSlippage === 'bps'">
-              bps <i class="icon-bps"></i>
+            <span v-else-if="aggregationLength">
+              {{ aggregationLengthLabel }} aggregation
+              <i
+                class="icon-info"
+                v-tippy="{ followCursor: true, distance: 32 }"
+                :title="`Will pull aggregated data <br>so that 1 tick = ${aggregationLength}ms`"
+              ></i>
             </span>
-          </div>
-          <span>Show Slippage</span>
-        </label>
-      </div>
+            <span v-else>
+              No aggregation
+              <i
+                class="icon-info"
+                v-tippy="{ followCursor: true, distance: 32 }"
+                title="Will pull aggregated Binance data but won't aggregate on top of it"
+              ></i>
+            </span>
+          </label>
+        </div>
+        <p v-if="aggregationLength < 0" class="form-feedback mt4">
+          <i class="icon-warning"></i> Processing raw data eats up CPU power
+        </p>
 
-      <div class="form-group">
-        <label
-          class="checkbox-control checkbox-control-input -auto"
-          v-tippy="{ placement: 'left', boundary: 'window' }"
-          title="Size display preference"
-        >
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="preferQuoteCurrencySize"
-            @change="
-              $store.commit(
-                'settings/SET_QUOTE_AS_PREFERED_CURRENCY',
-                $event.target.checked
-              )
+        <div class="form-group mt8 mb8">
+          <label
+            class="checkbox-control -auto"
+            :title="
+              calculateSlippage === 'price'
+                ? 'Show slippage in $'
+                : calculateSlippage === 'bps'
+                  ? 'Show slippage in basis point (bps)'
+                  : 'Slippage disabled'
             "
-          />
-          <span>Size in</span>
-          <div on="quote currency" off="base currency"></div>
-          <span>
-            <span class="text-success"> (<i class="icon-currency"></i>) </span>
-          </span>
-        </label>
+            v-tippy="{ placement: 'left', boundary: 'window' }"
+          >
+            <input
+              type="checkbox"
+              class="form-control"
+              :checked="calculateSlippage"
+              @change="$store.commit('settings/TOGGLE_SLIPPAGE')"
+            />
+            <div>
+              <span v-if="calculateSlippage === 'price'">
+                change <i class="icon-dollar"></i>
+              </span>
+              <span v-if="calculateSlippage === 'bps'">
+                bps <i class="icon-bps"></i>
+              </span>
+            </div>
+            <span>Show Slippage</span>
+          </label>
+        </div>
+
+        <div class="form-group">
+          <label
+            class="checkbox-control checkbox-control-input -auto"
+            v-tippy="{ placement: 'left', boundary: 'window' }"
+            title="Size display preference"
+          >
+            <input
+              type="checkbox"
+              class="form-control"
+              :checked="preferQuoteCurrencySize"
+              @change="
+                $store.commit(
+                  'settings/SET_QUOTE_AS_PREFERED_CURRENCY',
+                  $event.target.checked
+                )
+              "
+            />
+            <span>Size in</span>
+            <div on="quote currency" off="base currency"></div>
+            <span>
+              <span class="text-success">
+                (<i class="icon-currency"></i>)
+              </span>
+            </span>
+          </label>
+        </div>
       </div>
     </div>
 
@@ -220,16 +225,25 @@
     </div>
 
     <div v-if="tab === 'general'" class="settings-tab">
-      <audio-settings />
-      <div class="form-group column mt16">
-        <color-picker-control
-          :value="backgroundColor"
-          label="Background color"
-          @input="$store.dispatch('settings/setBackgroundColor', $event)"
-        ></color-picker-control>
-        <label class="-fill -center ml8">Background color</label>
+      <div class="settings-section">
+        <div class="settings-section__title">Sound</div>
+        <audio-settings />
       </div>
-      <other-settings class="mt16" />
+      <div class="settings-section">
+        <div class="settings-section__title">Appearance</div>
+        <div class="form-group column">
+          <color-picker-control
+            :value="backgroundColor"
+            label="Background color"
+            @input="$store.dispatch('settings/setBackgroundColor', $event)"
+          ></color-picker-control>
+          <label class="-fill -center ml8">Background color</label>
+        </div>
+      </div>
+      <div class="settings-section">
+        <div class="settings-section__title">Interface</div>
+        <other-settings />
+      </div>
     </div>
 
     <template v-slot:footer>
@@ -403,10 +417,11 @@ export default {
         label: 'Name',
         action: 'New workspace',
         placeholder: 'Workspace name',
-        submitLabel: 'Create'
+        submitLabel: 'Create',
+        required: true
       })
 
-      if (typeof name !== 'string') {
+      if (typeof name !== 'string' || !name.trim()) {
         return
       }
 
@@ -440,7 +455,8 @@ export default {
 
       const name = await dialogService.prompt({
         action: 'Rename',
-        input: workspace.name
+        input: workspace.name,
+        required: true
       })
 
       if (name) {
@@ -521,9 +537,25 @@ export default {
     border-color: rgba(255, 123, 120, 0.35);
   }
 
+  & + & {
+    margin-top: var(--space-4);
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--space-2);
+  }
+
   &__title {
     font-weight: 600;
-    margin-bottom: var(--space-1);
+    margin-bottom: var(--space-2);
+  }
+
+  .form-group:last-child,
+  .form-feedback:last-child {
+    margin-bottom: 0;
   }
 
   &__text {
@@ -531,13 +563,6 @@ export default {
     color: var(--theme-color-50);
     font-size: var(--text-sm);
   }
-}
-
-.workspaces__header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: var(--space-2);
 }
 
 .workspaces__list {

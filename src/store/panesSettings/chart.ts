@@ -357,7 +357,7 @@ const mutations = {
     }
   },
   SET_INDICATOR_OPTIONS_DEFINITIONS(state, { id, optionsDefinitions }) {
-    state.indicators[id].optionsDefinitions = optionsDefinitions
+    Vue.set(state.indicators[id], 'optionsDefinitions', optionsDefinitions)
   },
   SET_TIMEFRAME(state, value) {
     state.timeframe = value

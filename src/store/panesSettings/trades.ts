@@ -9,8 +9,6 @@ import defaultTresholds from '@/store/defaultThresholds.json'
 export interface Threshold {
   id: string
   amount: number
-  buyAudio: string
-  sellAudio: string
   max?: boolean
 }
 
@@ -62,13 +60,15 @@ const state = {
 } as TradesPaneState
 
 const actions = {
+  // a hidden list (trades or liquidations) isn't saved: it comes back with
+  // the default amounts
   boot({ state }) {
     if (
       !state.thresholds.length ||
       (state.thresholds.length === 1 &&
         typeof state.thresholds[0].id === 'undefined')
     ) {
-      state.thresholds = defaultTresholds.thresholds
+      state.thresholds = JSON.parse(JSON.stringify(defaultTresholds.thresholds))
     }
 
     if (
@@ -76,7 +76,9 @@ const actions = {
       (state.liquidations.length === 1 &&
         typeof state.liquidations[0].id === 'undefined')
     ) {
-      state.liquidations = defaultTresholds.liquidations
+      state.liquidations = JSON.parse(
+        JSON.stringify(defaultTresholds.liquidations)
+      )
     }
   }
 } as ActionTree<TradesPaneState, ModulesState>
@@ -114,21 +116,9 @@ const mutations = {
     }
   },
   ADD_THRESHOLD(state, type) {
-    const previousThreshold = state[type][state[type].length - 1]
-
-    let buyAudio = `play(659.26, ratio, ratio, 0)`
-    let sellAudio = `play(493.88, ratio, ratio, 0)`
-
-    if (previousThreshold) {
-      buyAudio = previousThreshold.buyAudio
-      sellAudio = previousThreshold.sellAudio
-    }
-
     state[type].push({
       id: randomString(8),
-      amount: state[type][state[type].length - 1].amount * 2,
-      buyAudio,
-      sellAudio
+      amount: state[type][state[type].length - 1].amount * 2
     })
   },
   DELETE_THRESHOLD(state, id: string) {

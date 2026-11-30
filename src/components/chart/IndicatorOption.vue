@@ -90,8 +90,8 @@ export default class IndicatorOption extends Vue {
 
   get definition() {
     return (
-      this.$store.state[this.paneId].indicators[this.indicatorId]
-        .optionsDefinitions[this.name] || {}
+      (this.$store.state[this.paneId].indicators[this.indicatorId]
+        .optionsDefinitions || {})[this.name] || {}
     )
   }
 

@@ -65,10 +65,6 @@ export interface Preset {
   version?: string
 }
 
-export interface ImportedSound {
-  name: string
-  data: any
-}
 export type ProductsData = string[] | { [prop: string]: any }
 
 export interface Ticker {

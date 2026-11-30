@@ -51,6 +51,7 @@ import {
 } from '../../utils/colors'
 
 import PaneHeader from '@/components/panes/PaneHeader.vue'
+import { getThresholdSound } from '@/store/thresholdSounds'
 import audioService, { AudioFunction } from '../../services/audioService'
 import logos from '@/assets/exchanges'
 import { Trade } from '../../types/types'
@@ -461,15 +462,11 @@ export default class TradesLite extends Mixins(PaneMixin) {
     const sounds = []
 
     for (let i = 0; i < thresholds.length; i++) {
+      const sound = getThresholdSound(+type === TradeType.liquidation, i)
+
       sounds.push({
-        buy: await audioService.buildAudioFunction(
-          thresholds[i].buyAudio,
-          'buy'
-        ),
-        sell: await audioService.buildAudioFunction(
-          thresholds[i].sellAudio,
-          'sell'
-        )
+        buy: await audioService.buildAudioFunction(sound.buy, 'buy'),
+        sell: await audioService.buildAudioFunction(sound.sell, 'sell')
       })
     }
 

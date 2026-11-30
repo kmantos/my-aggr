@@ -10,6 +10,7 @@ import {
 } from './productsService'
 import { MarketAlert } from './alertService'
 import defaultThresholds from '@/store/defaultThresholds.json'
+import { cleanPersistedState } from '@/utils/persistedState'
 import {
   IS_CAR_BROWSER,
   isDesktopDevice,
@@ -127,6 +128,23 @@ export const databaseUpgrades = {
     // gifs (trades animations) removed
     if (db.objectStoreNames.contains('gifs' as any)) {
       ;(db as any).deleteObjectStore('gifs')
+    }
+  },
+  11: async (db: IDBPDatabase<AggrDB>, tx: IDBPTransaction<AggrDB>) => {
+    // custom sounds and threshold presets (colors, sounds): nothing uses them
+    const database = db as any
+
+    if (database.objectStoreNames.contains('sounds')) {
+      database.deleteObjectStore('sounds')
+    }
+
+    const presets = tx.objectStore('presets')
+    const names = (await presets.getAllKeys()) as string[]
+
+    for (const name of names) {
+      if (/^threshold:/.test(name)) {
+        await presets.delete(name)
+      }
     }
   }
 }
@@ -999,6 +1017,13 @@ export const workspaceUpgrades = {
     // screen resolution label removed (shown in Settings > Status instead)
     if (workspace.states.settings) {
       delete workspace.states.settings.showResolution
+    }
+  },
+  40: (workspace: Workspace) => {
+    // smaller saves: no markets listeners cache, threshold sounds (fixed now),
+    // hidden thresholds lists or chart runtime values
+    for (const id in workspace.states) {
+      workspace.states[id] = cleanPersistedState(workspace.states[id])
     }
   }
 }
