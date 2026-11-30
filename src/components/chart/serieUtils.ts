@@ -2,6 +2,57 @@
 import { joinRgba, mix, splitColorCode } from '@/utils/colors'
 import { IndicatorFunction } from './chart.d'
 
+// a market whose price is this far from the other markets is left out of the
+// chart price (illiquid or mismatched markets made the candle jump)
+const OUTLIER_DEVIATION = 0.01
+const warnedOutliers = {}
+
+/**
+ * markets of the renderer whose close is too far from the median close
+ * @param renderer
+ */
+function getOutlierSources(renderer) {
+  const closes = []
+
+  for (const identifier in renderer.sources) {
+    const source = renderer.sources[identifier]
+
+    if (source.active && source.open !== null && source.close) {
+      closes.push(source.close)
+    }
+  }
+
+  const outliers = {}
+
+  if (closes.length < 3) {
+    return outliers
+  }
+
+  closes.sort((a, b) => a - b)
+  const median = closes[Math.floor(closes.length / 2)]
+
+  for (const identifier in renderer.sources) {
+    const source = renderer.sources[identifier]
+
+    if (
+      source.active &&
+      source.close &&
+      Math.abs(source.close - median) / median > OUTLIER_DEVIATION
+    ) {
+      outliers[identifier] = true
+
+      if (!warnedOutliers[identifier]) {
+        warnedOutliers[identifier] = true
+        console.warn(
+          `[chart] ${identifier} ignored in the chart price (${source.close} vs ${median})`
+        )
+      }
+    }
+  }
+
+  return outliers
+}
+
 /**
  * Close ohlc bar (all props to close value for smooth transition, but also fake opens)
  * @param fn
@@ -121,10 +172,13 @@ export default {
         open = 0
       }
 
+      const outliers = getOutlierSources(renderer)
+
       for (const identifier in renderer.sources) {
         if (
           !renderer.sources[identifier].active ||
-          renderer.sources[identifier].open === null
+          renderer.sources[identifier].open === null ||
+          outliers[identifier]
         ) {
           continue
         }
@@ -221,10 +275,13 @@ export default {
       state.low = 0
       state.close = 0
 
+      const outliers = getOutlierSources(renderer)
+
       for (const identifier in renderer.sources) {
         if (
           !renderer.sources[identifier].active ||
-          renderer.sources[identifier].open === null
+          renderer.sources[identifier].open === null ||
+          outliers[identifier]
         ) {
           continue
         }
@@ -287,10 +344,13 @@ export default {
       let low = 0
       let close = 0
 
+      const outliers = getOutlierSources(renderer)
+
       for (const identifier in renderer.sources) {
         if (
           !renderer.sources[identifier].active ||
-          renderer.sources[identifier].open === null
+          renderer.sources[identifier].open === null ||
+          outliers[identifier]
         ) {
           continue
         }
@@ -339,10 +399,13 @@ export default {
 
       state.close = 0
 
+      const outliers = getOutlierSources(renderer)
+
       for (const identifier in renderer.sources) {
         if (
           !renderer.sources[identifier].active ||
-          renderer.sources[identifier].open === null
+          renderer.sources[identifier].open === null ||
+          outliers[identifier]
         ) {
           continue
         }
