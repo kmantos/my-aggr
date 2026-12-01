@@ -313,6 +313,7 @@ export default class ChartControl {
 
       components.timeframeDropdown.$on('input', value => {
         components.timeframeDropdown.value = value
+        pinPane(value)
       })
     } else {
       if (components.timeframeDropdown.value === event.currentTarget) {
@@ -322,5 +323,25 @@ export default class ChartControl {
         components.timeframeDropdown.value = propsData.value
       }
     }
+
+    pinPane(components.timeframeDropdown.value)
+  }
+}
+
+// the pane's header stays visible (as when hovered) while its timeframe
+// menu is open: the menu is outside the pane
+let pinnedPane: HTMLElement = null
+
+function pinPane(trigger: HTMLElement) {
+  if (pinnedPane) {
+    pinnedPane.classList.remove('-pinned')
+    pinnedPane = null
+  }
+
+  const pane = trigger && trigger.closest ? trigger.closest('.pane') : null
+
+  if (pane) {
+    pane.classList.add('-pinned')
+    pinnedPane = pane as HTMLElement
   }
 }

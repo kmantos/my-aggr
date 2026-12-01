@@ -145,7 +145,8 @@
 
     // thin frosted bar while hovering the pane
     @media (hover: hover) {
-      .pane:hover & {
+      .pane:hover &,
+      .pane.-pinned & {
         background-color: var(--theme-background-o75) !important;
         backdrop-filter: var(--glass);
         box-shadow: inset 0 -1px 0 var(--border-soft);
@@ -183,7 +184,8 @@
         padding: 0.25em;
       }
 
-      .pane:hover & {
+      .pane:hover &,
+      .pane.-pinned & {
         display: inline-flex;
       }
 
@@ -210,7 +212,8 @@
         font-size: 0.75em;
         display: none;
 
-        #{$pane}:hover & {
+        #{$pane}:hover &,
+        #{$pane}.-pinned & {
           display: inline-flex;
         }
       }
@@ -268,7 +271,8 @@
         display: none;
       }
 
-      #app.-auto-hide-headers.-auto-hide-names .pane:hover & {
+      #app.-auto-hide-headers.-auto-hide-names .pane:hover &,
+      #app.-auto-hide-headers.-auto-hide-names .pane.-pinned & {
         display: inline-flex;
       }
     }

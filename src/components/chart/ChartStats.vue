@@ -141,7 +141,8 @@ export default class ChartStats extends Vue {
 .chart-stats {
   display: none;
 
-  .pane:hover & {
+  .pane:hover &,
+  .pane.-pinned & {
     display: inline-flex;
   }
 
