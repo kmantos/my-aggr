@@ -1,36 +1,6 @@
 <template>
   <dropdown :value="value" @input="$emit('input', $event)">
     <div class="timeframe-dropdown">
-      <div class="dropdown-item timeframe-dropdown__header" @click.stop>
-        <timeframe-input
-          @input="onInput"
-          @submit="addTimeframe"
-          placeholder="ex 1m"
-          class="timeframe-dropdown__input"
-        />
-        <div
-          v-if="typeaheadTimeframe && typeaheadTimeframe.value"
-          class="text-nowrap text-monospace text-muted"
-        >
-          ~ {{ typeaheadTimeframe.label }}
-        </div>
-        <button
-          v-if="!typeaheadTimeframe"
-          type="button"
-          class="btn -text"
-          @click="toggleEdit"
-        >
-          <i :class="editing ? 'icon-cross' : 'icon-edit'"></i>
-        </button>
-        <button
-          v-else
-          type="button"
-          class="btn -text"
-          @click="addTimeframe(typeaheadTimeframe.value, true)"
-        >
-          <i class="icon-save"></i>
-        </button>
-      </div>
       <ToggableSection
         v-for="group in groups"
         :key="group.title"
@@ -50,12 +20,6 @@
           <span>{{ timeframe.label }}</span>
 
           <i
-            v-if="editing"
-            class="icon-trash"
-            @click.stop="removeTimeframe(timeframe.value)"
-          ></i>
-          <i
-            v-else
             :class="[
               favoriteTimeframes[timeframe.value] && 'icon-star-filled',
               !favoriteTimeframes[timeframe.value] && 'icon-star'
@@ -69,14 +33,11 @@
 </template>
 
 <script lang="ts">
-import TimeframeInput from '@/components/chart/TimeframeInput.vue'
-import { getTimeframeForHuman } from '@/utils/helpers'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
 
 export default {
   name: 'TimeframeDropdown',
   components: {
-    TimeframeInput,
     ToggableSection
   },
   props: {
@@ -89,10 +50,6 @@ export default {
       default: null
     }
   },
-  data: () => ({
-    editing: false,
-    typeaheadTimeframe: null
-  }),
   computed: {
     timeframes() {
       return this.$store.state.settings.timeframes
@@ -179,76 +136,11 @@ export default {
   methods: {
     toggleFavoriteTimeframe(timeframe) {
       this.$store.commit('settings/TOGGLE_FAVORITE_TIMEFRAME', timeframe)
-    },
-
-    addTimeframe(value, save?: boolean) {
-      if (!value) {
-        return
-      }
-
-      this.$store.commit(this.paneId + '/SET_TIMEFRAME', value)
-
-      if (
-        save &&
-        !this.timeframes.find(timeframe => timeframe.value == value)
-      ) {
-        this.$store.commit('settings/ADD_TIMEFRAME', value)
-
-        this.$store.dispatch('app/showNotice', {
-          title: `Added timeframe ${getTimeframeForHuman(value)} to the list !`
-        })
-      }
-    },
-
-    removeTimeframe(value) {
-      this.$store.commit('settings/REMOVE_TIMEFRAME', value)
-    },
-
-    toggleEdit() {
-      this.editing = !this.editing
-    },
-
-    onInput(event) {
-      this.typeaheadTimeframe = event
     }
   }
 }
 </script>
 <style lang="scss" scoped>
-.timeframe-dropdown {
-  &__header {
-    &.dropdown-item {
-      margin: var(--space-2);
-      width: calc(100% - 2 * var(--space-2));
-      box-sizing: border-box;
-      padding: 0;
-      border-radius: var(--radius);
-      background-color: var(--theme-background-150);
-    }
-
-    button {
-      visibility: hidden;
-      color: var(--theme-color-100);
-
-      &:hover {
-        color: var(--theme-color-base);
-      }
-    }
-
-    &:hover {
-      button {
-        visibility: visible;
-      }
-    }
-  }
-
-  &__input {
-    padding: 0.5rem;
-    min-width: 0;
-    flex-grow: 1;
-  }
-}
-
 // group titles: bold, normal case (same as the settings cards)
 .timeframe-dropdown__group {
   border-radius: var(--radius);

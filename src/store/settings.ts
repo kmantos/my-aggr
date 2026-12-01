@@ -410,21 +410,6 @@ const mutations = {
   TOGGLE_ALERTS_LABEL(state) {
     state.showAlertsLabel = !state.showAlertsLabel
   },
-  REMOVE_TIMEFRAME(state, value) {
-    const index = state.timeframes.indexOf(
-      state.timeframes.find(timeframe => timeframe.value === value)
-    )
-
-    if (index !== -1) {
-      state.timeframes.splice(index, 1)
-    }
-  },
-  ADD_TIMEFRAME(state, value) {
-    state.timeframes.push({
-      label: getTimeframeForHuman(value),
-      value
-    })
-  },
   SET_CHART_REFRESH_RATE(state, value) {
     state.chartRefreshRate = +value || 0
   },
