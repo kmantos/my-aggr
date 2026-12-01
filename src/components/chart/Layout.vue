@@ -10,15 +10,6 @@
   >
     <!-- under the pane header (it would cover them) -->
     <div class="chart-layout__controls">
-      <button
-        type="button"
-        class="btn -text -small"
-        title="Back to the positions before arranging"
-        v-tippy="{ placement: 'bottom', boundary: 'window' }"
-        @click="cancel"
-      >
-        Revert
-      </button>
       <button type="button" class="btn -green -small" @click="close">
         Save
       </button>
@@ -67,7 +58,6 @@ export default class Layout extends Vue {
   }
   activePriceScales: { [id: string]: PriceScaleSettings }
 
-  private _originalActivePriceScales: { [id: string]: PriceScaleSettings }
   private _handleEscKey: (event: KeyboardEvent) => void
 
   created() {
@@ -113,10 +103,6 @@ export default class Layout extends Vue {
         return priceScales
       },
       {}
-    )
-
-    this._originalActivePriceScales = JSON.parse(
-      JSON.stringify(this.activePriceScales)
     )
   }
 
@@ -166,17 +152,6 @@ export default class Layout extends Vue {
     }
 
     return hasSynced
-  }
-
-  cancel() {
-    for (const id in this._originalActivePriceScales) {
-      this.$store.commit(this.paneId + '/SET_PRICE_SCALE', {
-        id,
-        priceScale: this._originalActivePriceScales[id]
-      })
-    }
-
-    this.$store.commit(this.paneId + '/TOGGLE_LAYOUTING')
   }
 
   close() {
