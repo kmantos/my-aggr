@@ -136,16 +136,12 @@ export default class ChartStats extends Vue {
 </script>
 
 <style lang="scss" scoped>
-// shown with the settings button: while the mouse is over the pane (always
-// on touch screens)
+// shown while the mouse is over the pane (on touch screens: after tapping
+// the pane, until tapping elsewhere)
 .chart-stats {
   display: none;
 
   .pane:hover & {
-    display: inline-flex;
-  }
-
-  @media (hover: none), (pointer: coarse) {
     display: inline-flex;
   }
 

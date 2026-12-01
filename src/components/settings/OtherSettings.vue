@@ -13,7 +13,14 @@
       </label>
     </div>
     <transition-height :duration="5000">
-      <div v-if="autoHideHeaders" key="a" class="form-group mb8">
+      <!-- padding, not margin: the settings cards drop the margin of the
+      last item, and this one is alone in its transition wrapper -->
+      <div
+        v-if="autoHideHeaders"
+        key="a"
+        class="form-group"
+        style="padding-bottom: 0.5rem"
+      >
         <label class="checkbox-control">
           <input
             type="checkbox"
