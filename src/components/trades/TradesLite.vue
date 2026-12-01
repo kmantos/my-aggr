@@ -1314,12 +1314,13 @@ canvas {
   right: 0;
   bottom: 0;
   z-index: 2;
-  height: 2rem;
+  height: 2.75rem;
   pointer-events: none;
+  // solid only at the very bottom
   background: linear-gradient(
     to bottom,
     transparent,
-    var(--theme-background-base)
+    var(--theme-background-base) 90%
   );
 }
 
