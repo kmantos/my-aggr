@@ -1,7 +1,6 @@
 {
   "preferQuoteCurrencySize": true,
   "aggregationLength": 1,
-  "calculateSlippage": null,
   "wsProxyUrl": null,
   "autoHideHeaders": true,
   "autoHideNames": true,

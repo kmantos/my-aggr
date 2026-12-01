@@ -1,11 +1,11 @@
 $iconpath: '../fonts/';
 @font-face {font-family: "icon";
-  src: url('#{$iconpath}icon.eot?t=1795821020281'); /* IE9*/
-  src: url('#{$iconpath}icon.eot?t=1795821020281#iefix') format('embedded-opentype'), /* IE6-IE8 */
-  url("#{$iconpath}icon.woff2?t=1795821020281") format("woff2"),
-  url("#{$iconpath}icon.woff?t=1795821020281") format("woff"),
-  url('#{$iconpath}icon.ttf?t=1795821020281') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
-  url('#{$iconpath}icon.svg?t=1795821020281#icon') format('svg'); /* iOS 4.1- */
+  src: url('#{$iconpath}icon.eot?t=1796155375262'); /* IE9*/
+  src: url('#{$iconpath}icon.eot?t=1796155375262#iefix') format('embedded-opentype'), /* IE6-IE8 */
+  url("#{$iconpath}icon.woff2?t=1796155375262") format("woff2"),
+  url("#{$iconpath}icon.woff?t=1796155375262") format("woff"),
+  url('#{$iconpath}icon.ttf?t=1796155375262') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
+  url('#{$iconpath}icon.svg?t=1796155375262#icon') format('svg'); /* iOS 4.1- */
 }
 
 [class^="icon-"], [class*=" icon-"] {
@@ -39,7 +39,6 @@ $iconpath: '../fonts/';
 
 .icon-BINANCE:before { content: "\ea01"; }
 .icon-BINANCE_FUTURES:before { content: "\ea02"; }
-.icon-bps:before { content: "\ea03"; }
 .icon-check:before { content: "\ea04"; }
 .icon-click:before { content: "\ea05"; }
 .icon-cog:before { content: "\ea06"; }

@@ -12,7 +12,7 @@ import {
   splitColorCode
 } from '@/utils/colors'
 import { ModulesState } from '.'
-import { AggregationLength, SlippageMode } from '@/types/types'
+import { AggregationLength } from '@/types/types'
 import aggregatorService from '@/services/aggregatorService'
 import audioService from '@/services/audioService'
 import { getTimeframeForHuman } from '@/utils/helpers'
@@ -20,7 +20,6 @@ import { ACCENT_COLOR, isDesktopDevice } from '@/utils/constants'
 
 export interface SettingsState {
   preferQuoteCurrencySize?: boolean
-  calculateSlippage?: SlippageMode
   aggregationLength?: AggregationLength
   wsProxyUrl: string
   theme?: string
@@ -64,11 +63,6 @@ const state = Object.assign(
 
 const actions = {
   async boot({ state, dispatch }) {
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'calculateSlippage', value: state.calculateSlippage }
-    })
-
     aggregatorService.dispatch({
       op: 'configureAggregator',
       data: { key: 'aggregationLength', value: state.aggregationLength }
@@ -327,18 +321,6 @@ const mutations = {
       action() {
         window.location.reload()
       }
-    })
-  },
-  TOGGLE_SLIPPAGE(state) {
-    const values: SlippageMode[] = [false, 'bps', 'price']
-
-    const index = Math.max(0, values.indexOf(state.calculateSlippage))
-
-    state.calculateSlippage = values[(index + 1) % values.length]
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: { key: 'calculateSlippage', value: state.calculateSlippage }
     })
   },
   TOGGLE_AGGREGATION(state) {

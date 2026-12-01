@@ -1094,6 +1094,12 @@ export const workspaceUpgrades = {
         )
       }
     }
+  },
+  44: (workspace: Workspace) => {
+    // slippage removed (it was calculated but never shown)
+    if (workspace.states.settings) {
+      delete workspace.states.settings.calculateSlippage
+    }
   }
 }
 

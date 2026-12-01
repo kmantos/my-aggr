@@ -1,6 +1,5 @@
 import 'vite/client'
 
-export type SlippageMode = false | 'price' | 'bps'
 export type AggregationLength = 0 | 1 | 10 | 100 | 1000 | -1
 
 export interface AggregatorPayload {
@@ -11,7 +10,6 @@ export interface AggregatorPayload {
 
 export interface AggregatorSettings {
   aggregationLength: AggregationLength
-  calculateSlippage?: SlippageMode
   preferQuoteCurrencySize?: boolean
   wsProxyUrl?: string
 }
@@ -23,12 +21,10 @@ export interface Trade {
   price: number
   size: number
   side: 'buy' | 'sell'
-  originalPrice?: number
   avgPrice?: number
   amount?: number
   count?: number
   liquidation?: boolean
-  slippage?: number
 }
 
 export interface AggregatedTrade extends Trade {

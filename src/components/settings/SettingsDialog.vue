@@ -162,37 +162,7 @@
           <i class="icon-warning"></i> Processing raw data eats up CPU power
         </p>
 
-        <div class="form-group mt8 mb8">
-          <label
-            class="checkbox-control -auto"
-            :title="
-              calculateSlippage === 'price'
-                ? 'Show slippage in $'
-                : calculateSlippage === 'bps'
-                  ? 'Show slippage in basis point (bps)'
-                  : 'Slippage disabled'
-            "
-            v-tippy="{ placement: 'left', boundary: 'window' }"
-          >
-            <input
-              type="checkbox"
-              class="form-control"
-              :checked="calculateSlippage"
-              @change="$store.commit('settings/TOGGLE_SLIPPAGE')"
-            />
-            <div>
-              <span v-if="calculateSlippage === 'price'">
-                change <i class="icon-dollar"></i>
-              </span>
-              <span v-if="calculateSlippage === 'bps'">
-                bps <i class="icon-bps"></i>
-              </span>
-            </div>
-            <span>Show Slippage</span>
-          </label>
-        </div>
-
-        <div class="form-group">
+        <div class="form-group mt8">
           <label
             class="checkbox-control checkbox-control-input -auto"
             v-tippy="{ placement: 'left', boundary: 'window' }"
@@ -339,10 +309,6 @@ export default {
 
     preferQuoteCurrencySize() {
       return this.$store.state.settings.preferQuoteCurrencySize
-    },
-
-    calculateSlippage() {
-      return this.$store.state.settings.calculateSlippage
     }
   },
 

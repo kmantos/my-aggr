@@ -74,10 +74,6 @@ class Aggregator {
         continue
       }
 
-      if (settings.calculateSlippage) {
-        trade.originalPrice = this.tickers[marketKey].price || trade.price
-      }
-
       trade.count = trade.count || 1
 
       this.processTrade(trade)
@@ -117,7 +113,6 @@ class Aggregator {
         }
       }
 
-      trade.originalPrice = this.tickers[marketKey].price || trade.price
       trade.value = trade.price * trade.size
 
       trade.count = trade.count || 1
@@ -186,22 +181,6 @@ class Aggregator {
 
   processTrade(trade: AggregatedTrade | Trade): Trade {
     const marketKey = trade.exchange + ':' + trade.pair
-
-    if (settings.calculateSlippage) {
-      if (settings.calculateSlippage === 'price') {
-        trade.slippage =
-          Math.round(
-            (trade.price - trade.originalPrice + Number.EPSILON) * 10
-          ) / 10
-        if (Math.abs(trade.slippage) / trade.price < 0.000025) {
-          trade.slippage = 0
-        }
-      } else if (settings.calculateSlippage === 'bps') {
-        trade.slippage = Math.round(
-          ((trade.price - trade.originalPrice) / trade.originalPrice) * 1e4
-        )
-      }
-    }
 
     trade.avgPrice = this.isAggregatedTrade(trade)
       ? trade.value / trade.size
