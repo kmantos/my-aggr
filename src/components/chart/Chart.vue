@@ -5,7 +5,7 @@
       :paneId="paneId"
       :settings="() => import('@/components/chart/ChartDialog.vue')"
     >
-      <!-- favorite timeframes (stars in the timeframe list), always shown -->
+      <!-- favorite timeframes (stars in the timeframe list) -->
       <button
         v-for="favorite of favoriteList"
         :key="favorite.value"
@@ -437,8 +437,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   &__timeframe {
     $timeframe: &;
-    // always visible (the other header buttons show on hover)
-    display: inline-flex !important;
+    // shown with the rest of the header (hover, or menu open)
     opacity: 0.6;
     padding-inline: 0.25em;
 
