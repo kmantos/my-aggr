@@ -153,6 +153,8 @@ export default class ChartStats extends Vue {
   font-size: 0.875em;
   white-space: nowrap;
   text-transform: none;
+  // the header is the pane's drag handle ("move" cursor): not the stats
+  cursor: default;
   // shrinks (and clips) instead of pushing the coin name out of the header
   flex: 0 1 auto;
   min-width: 0;
