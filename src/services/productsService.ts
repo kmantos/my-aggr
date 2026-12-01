@@ -27,6 +27,7 @@ const EVERYTHING_BINANCE_REGEX = /BINANCE/
 const REVERSE_MATCH_REGEX = /(\w+)[^a-z0-9]/i
 const COMMON_FUTURES_SUFFIX_REGEX = /[HUZ_-]\d{2}/
 const PARSE_MARKET_REGEX = /([^:]*):(.*)/
+const STABLECOIN_USD_SUFFIX_REGEX = /^[A-Z0-9]{3,}[-/:_]?(TUSD|FDUSD)$/
 const BITUNIX_PERP_REGEX = /[A-Z]/
 
 const stablecoins = [
@@ -429,7 +430,13 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
   let localSymbolAlpha = localSymbol.replace(SYMBOL_DELIMITER_REGEX, '')
 
   let match
-  if (!EVERYTHING_BINANCE_REGEX.test(exchangeId)) {
+
+  // stablecoins ending in USD first (BTCTUSD is BTC / TUSD, not BTCT / USD)
+  if (STABLECOIN_USD_SUFFIX_REGEX.test(localSymbol)) {
+    match = localSymbol.match(stablecoinPairLookup)
+  }
+
+  if (!match && !EVERYTHING_BINANCE_REGEX.test(exchangeId)) {
     match = localSymbol.match(currencyPairLookup)
   }
 

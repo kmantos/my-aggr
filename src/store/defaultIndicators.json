@@ -52,8 +52,8 @@
         "type": "volume"
       },
       "priceScaleId": "volume_liquidations",
-      "upColor": "rgb(255,76,243)",
-      "downColor": "rgb(255,183,77)",
+      "upColor": "rgb(59,202,109)",
+      "downColor": "rgb(239,67,82)",
       "scaleMargins": {
         "top": 0.75,
         "bottom": 0.17

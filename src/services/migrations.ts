@@ -147,6 +147,16 @@ export const databaseUpgrades = {
         await presets.delete(name)
       }
     }
+  },
+  12: async (db: IDBPDatabase<AggrDB>, tx: IDBPTransaction<AggrDB>) => {
+    // liquidations indicator of the library: shorts green, longs red
+    const indicators = tx.objectStore('indicators')
+    const liquidations = (await indicators.get('liquidations')) as any
+
+    if (liquidations && liquidations.options) {
+      recolorLiquidations(liquidations.options)
+      await indicators.put(liquidations)
+    }
   }
 }
 
@@ -1050,5 +1060,51 @@ export const workspaceUpgrades = {
         }
       }
     }
+  },
+  42: (workspace: Workspace) => {
+    // liquidations on the charts: shorts green, longs red (were pink/orange)
+    for (const id in workspace.states) {
+      const indicators = workspace.states[id] && workspace.states[id].indicators
+
+      if (!indicators) {
+        continue
+      }
+
+      for (const indicatorId in indicators) {
+        const indicator = indicators[indicatorId]
+
+        if (
+          indicator.libraryId === 'liquidations' ||
+          indicatorId === 'liquidations'
+        ) {
+          recolorLiquidations(indicator.options || {})
+        }
+      }
+    }
+  },
+  43: (workspace: Workspace) => {
+    // BTC / TUSD (ex: HUOBI:btctusd) was read as BTCT / USD and auto-added:
+    // TUSD isn't a quote currency the site uses
+    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
+
+    for (const paneId in panes) {
+      if (Array.isArray(panes[paneId].markets)) {
+        panes[paneId].markets = panes[paneId].markets.filter(
+          market => !/:[a-z]{3,}(tusd|fdusd)$/i.test(market)
+        )
+      }
+    }
+  }
+}
+
+// liquidations: shorts liquidated (forced buys, up) green, longs liquidated
+// (forced sells, down) red; custom colors are kept
+function recolorLiquidations(options: any) {
+  if (options.upColor === 'rgb(255,76,243)') {
+    options.upColor = 'rgb(59,202,109)'
+  }
+
+  if (options.downColor === 'rgb(255,183,77)') {
+    options.downColor = 'rgb(239,67,82)'
   }
 }
