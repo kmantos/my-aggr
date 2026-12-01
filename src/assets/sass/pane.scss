@@ -187,19 +187,11 @@
         display: inline-flex;
       }
 
-      // header buttons sit on the frosted bar (touch screens: own backdrop)
+      // header buttons sit on the frosted bar, no backdrop of their own
       &,
       &:hover,
       &:focus {
         background-color: transparent !important;
-
-        @media (hover: none), (pointer: coarse) {
-          background-color: rgba(black, 0.4) !important;
-
-          #app.-light & {
-            background-color: rgba(white, 0.4) !important;
-          }
-        }
       }
 
       &:hover,
