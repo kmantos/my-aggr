@@ -8,22 +8,19 @@
     }"
     @dblclick="close"
   >
+    <!-- under the pane header (it would cover them) -->
     <div class="chart-layout__controls">
       <button
-        class="btn -text"
-        title="Revert back to original positions"
+        type="button"
+        class="btn -text -small"
+        title="Back to the positions before arranging"
         v-tippy="{ placement: 'bottom', boundary: 'window' }"
         @click="cancel"
       >
-        <i class="icon-eraser"></i>
+        Revert
       </button>
-      <button
-        class="btn -text"
-        title="Save positions"
-        v-tippy="{ placement: 'bottom', boundary: 'window' }"
-        @click="close"
-      >
-        <i class="icon-check"></i>
+      <button type="button" class="btn -green -small" @click="close">
+        Save
       </button>
     </div>
     <chart-price-scale
@@ -217,17 +214,19 @@ export default class Layout extends Vue {
 
   &__controls {
     position: absolute;
-    top: 0;
-    border-radius: 0 0 4px 4px;
-    background-color: var(--theme-background-100);
+    top: 2.25rem;
     left: 50%;
     transform: translateX(-50%);
-    z-index: 4;
-    box-shadow: 0 0.2rem 1rem rgba(black, 0.2);
-
-    .btn {
-      font-size: 1.25em;
-    }
+    z-index: 5;
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    padding: var(--space-1) var(--space-2);
+    border-radius: var(--radius-lg);
+    border: 1px solid var(--border-soft);
+    background-color: var(--theme-background-o75);
+    backdrop-filter: var(--glass);
+    box-shadow: var(--shadow-soft);
   }
 }
 </style>

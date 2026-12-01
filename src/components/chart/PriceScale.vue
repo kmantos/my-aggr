@@ -4,7 +4,7 @@
     :style="{ top: roundedTop + '%', bottom: roundedBottom + '%' }"
     :class="{ '-active': !!currentSide }"
     v-tippy="{ followCursor: true }"
-    :title="`<code>${priceScale.scaleMargins.top}</code><br><code>${priceScale.scaleMargins.bottom}</code>`"
+    :title="`<code>${displayTop}</code><br><code>${displayBottom}</code>`"
   >
     <div class="chart-pricescale__content">
       <div
@@ -34,7 +34,7 @@
       </div>
       <div
         class="chart-pricescale__size pane-overlay"
-        v-text="100 - roundedTop - roundedBottom + '%'"
+        v-text="displaySize + '%'"
       ></div>
     </div>
     <div
@@ -114,6 +114,39 @@ export default class PriceScale extends Vue {
 
   created() {
     this.getSize()
+  }
+
+  mounted() {
+    // the header's part of the chart, for the displayed values
+    this.currentContainerHeight = this.getContainerHeight()
+    this.minTop = this.getHeaderOverlap()
+    this.currentContainerHeight = null
+  }
+
+  // displayed values: measured in the area under the header (0 = just
+  // under it), the stored margins stay relative to the whole chart
+  get usableHeight() {
+    return 100 - this.minTop
+  }
+
+  get displayTop() {
+    return (
+      Math.round(
+        (Math.max(0, this.roundedTop - this.minTop) / this.usableHeight) * 100
+      ) / 100
+    )
+  }
+
+  get displayBottom() {
+    return Math.round((this.roundedBottom / this.usableHeight) * 100) / 100
+  }
+
+  get displaySize() {
+    return Math.round(
+      ((100 - Math.max(this.roundedTop, this.minTop) - this.roundedBottom) /
+        this.usableHeight) *
+        100
+    )
   }
 
   beforeDestroy() {
