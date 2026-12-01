@@ -102,6 +102,8 @@ export default class PriceScale extends Vue {
   currentSide: 'top' | 'bottom' | 'both' = null
   currentOrigin: number = null
   currentContainerHeight: number = null
+  // lowest top margin (%): a scale can't go above the pane header
+  minTop = 0
 
   modes = {
     0: 'Linear',
@@ -176,6 +178,12 @@ export default class PriceScale extends Vue {
     this.top += percentMove
     this.bottom -= percentMove
 
+    // moved up to the header: stops there, same height
+    if (this.top < this.minTop) {
+      this.bottom -= this.minTop - this.top
+      this.top = this.minTop
+    }
+
     this.updateScaleMargins(event)
   }
 
@@ -206,7 +214,7 @@ export default class PriceScale extends Vue {
     const top = Math.round(this.top)
     const bottom = Math.round(this.bottom)
 
-    this.roundedTop = Math.max(0, Math.min(100 - bottom, top))
+    this.roundedTop = Math.max(this.minTop, Math.min(100 - bottom, top))
     this.roundedBottom = Math.max(0, Math.min(bottom, 100 - top))
 
     const scaleMargins = {
@@ -265,6 +273,25 @@ export default class PriceScale extends Vue {
     this.currentSide = side
     this.currentOrigin = origin
     this.currentContainerHeight = this.getContainerHeight()
+    this.minTop = this.getHeaderOverlap()
+  }
+
+  // part of the chart covered by the pane header, in % of the chart height
+  // (0 when the header sits above the chart)
+  getHeaderOverlap() {
+    const container = this.$el.parentElement
+    const pane = this.$el.closest('.pane')
+    const header = pane && pane.querySelector('.pane-header')
+
+    if (!container || !header || !this.currentContainerHeight) {
+      return 0
+    }
+
+    const overlap =
+      header.getBoundingClientRect().bottom -
+      container.getBoundingClientRect().top
+
+    return Math.max(0, Math.ceil((overlap / this.currentContainerHeight) * 100))
   }
 }
 </script>
