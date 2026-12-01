@@ -43,8 +43,13 @@
                   class="workspaces__current"
                   >Current</span
                 >
+                <small class="workspaces__updated -below text-color-50">
+                  updated {{ ago(workspace.updatedAt) }} ago
+                </small>
               </td>
-              <td class="table-min text-nowrap text-color-50">
+              <td
+                class="workspaces__updated -column table-min text-nowrap text-color-50"
+              >
                 updated {{ ago(workspace.updatedAt) }} ago
               </td>
               <td class="table-action">
@@ -533,6 +538,25 @@ export default {
 
   tr.-current .workspaces__name {
     font-weight: 600;
+  }
+}
+
+// phones: the update time goes under the name (the "Current" pill keeps
+// its room)
+.workspaces__updated {
+  &.-below {
+    display: none;
+  }
+
+  @media screen and (max-width: 480px) {
+    &.-column {
+      display: none;
+    }
+
+    &.-below {
+      display: block;
+      margin-top: 0.125rem;
+    }
   }
 }
 

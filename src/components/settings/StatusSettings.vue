@@ -7,8 +7,14 @@
           <tr>
             <th>Exchange</th>
             <th>Status</th>
-            <th class="text-right">Markets</th>
-            <th class="text-right">Trades/s</th>
+            <th class="text-right">
+              <span class="status-settings__long">Markets</span>
+              <span class="status-settings__short">Mkts</span>
+            </th>
+            <th class="text-right">
+              <span class="status-settings__long">Trades/s</span>
+              <span class="status-settings__short">T/s</span>
+            </th>
             <th class="text-right">Last</th>
           </tr>
         </thead>
@@ -73,61 +79,60 @@
 
     <section class="settings-section">
       <div class="settings-section__title">This device</div>
-      <table class="table status-settings__table">
-        <thead>
-          <tr>
-            <th>Window</th>
-            <th>Screen</th>
-            <th>Car browser</th>
-            <th>Notifications</th>
-            <th>Sound</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td class="status-settings__number">
-              {{ screenInfo.window }} @{{ screenInfo.dpr }}x
-            </td>
-            <td class="status-settings__number">{{ screenInfo.screen }}</td>
-            <td>{{ screenInfo.car ? 'yes' : 'no' }}</td>
-            <td>
-              <span
-                class="status-settings__dot"
-                :class="'-' + notificationState"
-              ></span>
-              {{ notificationLabel }}
-              <button
-                v-if="notificationPermission === 'default'"
-                type="button"
-                class="btn -small ml4"
-                @click="allowNotifications"
-              >
-                Allow
-              </button>
-              <button
-                v-else-if="notificationPermission === 'granted'"
-                type="button"
-                class="btn -text -small ml4"
-                @click="testAlert"
-              >
-                Test
-              </button>
-            </td>
-            <td>
-              <span
-                class="status-settings__dot"
-                :class="'-' + (soundState === 'running' ? 'up' : 'down')"
-              ></span>
-              {{ soundLabel }}
-            </td>
-          </tr>
-          <tr>
-            <td colspan="5" class="status-settings__agent">
-              {{ screenInfo.agent }}
-            </td>
-          </tr>
-        </tbody>
-      </table>
+      <!-- one row of values, wrapping on narrow screens -->
+      <div class="status-settings__device">
+        <div>
+          <small>Window</small>
+          <span class="status-settings__number">
+            {{ screenInfo.window }} @{{ screenInfo.dpr }}x
+          </span>
+        </div>
+        <div>
+          <small>Screen</small>
+          <span class="status-settings__number">{{ screenInfo.screen }}</span>
+        </div>
+        <div>
+          <small>Car browser</small>
+          <span>{{ screenInfo.car ? 'yes' : 'no' }}</span>
+        </div>
+        <div>
+          <small>Notifications</small>
+          <span>
+            <span
+              class="status-settings__dot"
+              :class="'-' + notificationState"
+            ></span>
+            {{ notificationLabel }}
+            <button
+              v-if="notificationPermission === 'default'"
+              type="button"
+              class="btn -small ml4"
+              @click="allowNotifications"
+            >
+              Allow
+            </button>
+            <button
+              v-else-if="notificationPermission === 'granted'"
+              type="button"
+              class="btn -text -small ml4"
+              @click="testAlert"
+            >
+              Test
+            </button>
+          </span>
+        </div>
+        <div>
+          <small>Sound</small>
+          <span>
+            <span
+              class="status-settings__dot"
+              :class="'-' + (soundState === 'running' ? 'up' : 'down')"
+            ></span>
+            {{ soundLabel }}
+          </span>
+        </div>
+      </div>
+      <p class="status-settings__agent">{{ screenInfo.agent }}</p>
     </section>
   </div>
 </template>
@@ -442,6 +447,27 @@ export default class StatusSettings extends Vue {
       text-overflow: ellipsis;
     }
 
+    // phones: smaller, narrower name column, tighter cells
+    @media screen and (max-width: 579px) {
+      &.-exchanges {
+        font-size: var(--text-xs);
+
+        td,
+        th {
+          padding-right: var(--space-1);
+        }
+
+        td:first-child {
+          max-width: 6.5rem;
+        }
+
+        td:last-child,
+        th:last-child {
+          padding-right: 0;
+        }
+      }
+    }
+
     td.text-right,
     th.text-right {
       text-align: right;
@@ -453,7 +479,33 @@ export default class StatusSettings extends Vue {
     font-family: var(--font-numbers);
   }
 
+  &__device {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3) var(--space-4);
+    font-size: var(--text-sm);
+
+    > div {
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+      min-width: 0;
+    }
+
+    small {
+      color: var(--theme-color-50);
+      font-size: var(--text-xs);
+    }
+
+    > div > span {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+    }
+  }
+
   &__agent {
+    margin: var(--space-3) 0 0;
     color: var(--theme-color-50);
     font-size: var(--text-xs);
     word-break: break-all;
@@ -474,6 +526,20 @@ export default class StatusSettings extends Vue {
     img {
       width: 1rem;
       height: 1rem;
+    }
+  }
+
+  &__short {
+    display: none;
+  }
+
+  @media screen and (max-width: 579px) {
+    &__long {
+      display: none;
+    }
+
+    &__short {
+      display: inline;
     }
   }
 
