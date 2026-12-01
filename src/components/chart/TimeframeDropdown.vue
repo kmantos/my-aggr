@@ -270,33 +270,19 @@ export default {
   font-weight: 600;
 }
 
+// star on every row (outline, teal when favorite): favorites are shown in
+// the chart header
 .dropdown-item {
   .icon-star {
-    display: none;
-    color: var(--theme-color-o50);
+    color: var(--theme-color-o20);
 
-    &.icon-star-filled {
-      display: block;
-      color: var(--theme-accent-100);
-    }
-  }
-
-  @media (hover: hover) and (pointer: fine) {
     &:hover {
-      .icon-star {
-        display: block;
-
-        &:hover {
-          color: var(--theme-color-base);
-        }
-      }
+      color: var(--theme-color-base);
     }
   }
 
-  @media (hover: none) and (pointer: coarse) {
-    .icon-star {
-      display: block;
-    }
+  .icon-star-filled {
+    color: var(--theme-accent-base);
   }
 }
 </style>

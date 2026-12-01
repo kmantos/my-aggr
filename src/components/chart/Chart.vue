@@ -5,17 +5,16 @@
       :paneId="paneId"
       :settings="() => import('@/components/chart/ChartDialog.vue')"
     >
+      <!-- favorite timeframes (stars in the timeframe list), always shown -->
       <button
-        v-for="(timeframeLabel, timeframe) of favoriteTimeframes"
-        :key="timeframe"
-        @click="selectTimeframe($event, timeframe)"
+        v-for="favorite of favoriteList"
+        :key="favorite.value"
+        @click="selectTimeframe($event, favorite.value)"
         title="Maintain shift key to change timeframe on all panes"
         class="btn pane-chart__timeframe -text -cases"
-        :class="[
-          timeframeForHuman === timeframeLabel && 'pane-header__highlight'
-        ]"
+        :class="{ '-current': favorite.value == timeframe }"
       >
-        <span>{{ timeframeLabel }}</span>
+        <span>{{ favorite.label }}</span>
       </button>
       <Btn
         ref="timeframeButton"
@@ -174,6 +173,20 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   get timeframe() {
     return this.$store.state[this.paneId].timeframe
+  }
+
+  // favorites in order: ticks, then by duration (seconds to weeks)
+  get favoriteList() {
+    return Object.keys(this.favoriteTimeframes)
+      .map(value => ({
+        value,
+        label: getTimeframeForHuman(value),
+        ticks: /t$/.test(value),
+        size: parseFloat(value)
+      }))
+      .sort((a, b) =>
+        a.ticks !== b.ticks ? (a.ticks ? -1 : 1) : a.size - b.size
+      )
   }
 
   get isKnownTimeframe() {
@@ -424,18 +437,19 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   &__timeframe {
     $timeframe: &;
-    opacity: 0.5;
-    padding-inline: 0.125em;
+    // always visible (the other header buttons show on hover)
+    display: inline-flex !important;
+    opacity: 0.6;
+    padding-inline: 0.25em;
 
-    &.pane-header__highlight {
+    // current timeframe
+    &.-current {
       opacity: 1;
+      color: var(--theme-accent-base) !important;
+      font-weight: 600;
 
       ~ #{$timeframe}-selector {
-        opacity: 0.5;
-
-        .pane:not(:hover) & {
-          padding-inline: 0.0625em;
-        }
+        opacity: 0.6;
 
         &:after {
           margin-inline: -0.25em;
