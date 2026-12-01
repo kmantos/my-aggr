@@ -1929,6 +1929,48 @@ export default class Chart {
     return points
   }
 
+  /**
+   * volumes, trade counts and liquidations of the candle at that time, summed
+   * over the chart's active markets (latest candle: the live totals)
+   */
+  getCandleTotals(time?: number) {
+    const totals = { vbuy: 0, vsell: 0, cbuy: 0, csell: 0, lbuy: 0, lsell: 0 }
+    const keys = Object.keys(totals)
+
+    if (
+      this.activeRenderer &&
+      (typeof time !== 'number' || time >= this.activeRenderer.timestamp)
+    ) {
+      for (const key of keys) {
+        totals[key] = this.activeRenderer.bar[key] || 0
+      }
+
+      return totals
+    }
+
+    for (const chunk of this.chartCache.chunks) {
+      if (time < chunk.from || time > chunk.to) {
+        continue
+      }
+
+      for (const bar of chunk.bars) {
+        if (
+          bar.time !== time ||
+          bar.empty ||
+          !this.marketsFilters[bar.exchange + ':' + bar.pair]
+        ) {
+          continue
+        }
+
+        for (const key of keys) {
+          totals[key] += bar[key] || 0
+        }
+      }
+    }
+
+    return totals
+  }
+
   getPriceApi() {
     if (this._priceApi) {
       return this._priceApi

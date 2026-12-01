@@ -146,5 +146,7 @@
   "chartRefreshRate": 1000,
   "showCountdown": true,
   "flipCharts": false,
-  "showPriceWatermark": true
+  "showPriceWatermark": true,
+  "showCandleInfo": true,
+  "showMarketStats": true
 }

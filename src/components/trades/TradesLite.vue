@@ -1314,16 +1314,16 @@ canvas {
     right: 0;
     bottom: 0;
     z-index: 2;
-    height: 2.75rem;
+    height: 3rem;
     pointer-events: none;
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      color-mix(in srgb, var(--theme-background-base) 15%, transparent) 30%,
-      color-mix(in srgb, var(--theme-background-base) 40%, transparent) 50%,
-      color-mix(in srgb, var(--theme-background-base) 75%, transparent) 70%,
-      color-mix(in srgb, var(--theme-background-base) 95%, transparent) 82%,
-      var(--theme-background-base) 88%
+      color-mix(in srgb, var(--theme-background-base) 15%, transparent) 25%,
+      color-mix(in srgb, var(--theme-background-base) 40%, transparent) 42%,
+      color-mix(in srgb, var(--theme-background-base) 75%, transparent) 60%,
+      color-mix(in srgb, var(--theme-background-base) 95%, transparent) 70%,
+      var(--theme-background-base) 76%
     );
   }
 }

@@ -25,6 +25,10 @@
         <span>{{ !isKnownTimeframe ? timeframeForHuman : '' }}</span>
       </Btn>
       <hr />
+      <chart-stats
+        v-if="$store.state.settings.showMarketStats"
+        :pane-id="paneId"
+      />
     </pane-header>
     <chart-layout
       v-if="layouting"
@@ -34,6 +38,42 @@
     ></chart-layout>
 
     <div class="chart__container" ref="chartContainer"></div>
+    <!-- candle info: hovered candle, the live one otherwise -->
+    <div
+      v-if="hasData && candle && $store.state.settings.showCandleInfo"
+      class="pane-chart__legend"
+    >
+      <div class="pane-chart__legend-row">
+        <span><em>O</em>{{ candle.open }}</span>
+        <span><em>H</em>{{ candle.high }}</span>
+        <span><em>L</em>{{ candle.low }}</span>
+        <span><em>C</em>{{ candle.close }}</span>
+        <span :class="candle.change >= 0 ? '-up' : '-down'">
+          {{ candle.change >= 0 ? '+' : '' }}{{ candle.change.toFixed(2) }}%
+        </span>
+      </div>
+      <div class="pane-chart__legend-row">
+        <span
+          ><em>Buy</em><b class="-up">{{ candle.buy }}</b></span
+        >
+        <span
+          ><em>Sell</em><b class="-down">{{ candle.sell }}</b></span
+        >
+        <span>
+          <em>Δ</em>
+          <b :class="candle.delta >= 0 ? '-up' : '-down'">
+            {{ candle.deltaLabel }}
+          </b>
+        </span>
+        <span v-if="candle.liquidations">
+          <em title="Liquidated longs / shorts" v-tippy>Liq</em>
+          <b class="-down">{{ candle.longsLiquidated }}</b>
+          <i>/</i>
+          <b class="-up">{{ candle.shortsLiquidated }}</b>
+        </span>
+        <span><em>Trades</em>{{ candle.count }}</span>
+      </div>
+    </div>
     <!-- corner of the axes: same as double clicking the axes, colored while
     the chart is on the latest candles / auto scaled -->
     <div
@@ -76,6 +116,8 @@ import { Component, Mixins } from 'vue-property-decorator'
 
 import paneActions from '@/utils/paneActions'
 import Chart from './chart'
+import { MismatchDirection } from 'lightweight-charts'
+import { formatAmount } from '@/services/productsService'
 
 import { getTimeframeForHuman, sleep } from '@/utils/helpers'
 import { ChartPaneState } from '@/store/panesSettings/chart'
@@ -87,6 +129,7 @@ import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '@/components/panes/PaneHeader.vue'
 import ChartLayout from '@/components/chart/Layout.vue'
 import Btn from '@/components/framework/Btn.vue'
+import ChartStats from '@/components/chart/ChartStats.vue'
 
 import { Trade } from '@/types/types'
 
@@ -95,12 +138,18 @@ import { Trade } from '@/types/types'
   components: {
     ChartLayout,
     PaneHeader,
-    Btn
+    Btn,
+    ChartStats
   }
 })
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
+  // candle info line (hovered candle, or the live one)
+  candle: any = null
+  private hoveredTime: number = null
+  private crosshairInstance: any = null
+
   // state of the axes (corner buttons)
   atRealtime = true
   autoScaled = true
@@ -175,6 +224,14 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     clearInterval(this.axesInterval)
+
+    if (this.crosshairInstance) {
+      try {
+        this.crosshairInstance.unsubscribeCrosshairMove(this.onCrosshairMove)
+      } catch (error) {
+        // chart already destroyed
+      }
+    }
     paneActions.off('restart', this.onRestartAction)
     paneActions.off('zoom', this.onZoomAction)
     paneActions.off('alerts-context', this.onAlertsContextAction)
@@ -230,11 +287,82 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.refreshAxesState()
   }
 
+  onCrosshairMove(param) {
+    this.hoveredTime = typeof param.time === 'number' ? param.time : null
+    this.refreshCandle(param)
+  }
+
+  refreshCandle(param?) {
+    const api = this.chart && this.chart.getPriceApi()
+
+    if (!api) {
+      this.candle = null
+      return
+    }
+
+    let bar = param && param.seriesData ? param.seriesData.get(api) : null
+    let time = this.hoveredTime
+
+    if (!bar || typeof bar.open !== 'number') {
+      // latest candle
+      bar = api.dataByIndex(
+        Number.MAX_SAFE_INTEGER,
+        MismatchDirection.NearestLeft
+      )
+      time = null
+    }
+
+    if (!bar || typeof bar.open !== 'number') {
+      this.candle = null
+      return
+    }
+
+    const format = (price: number) => api.priceFormatter().format(price)
+    const totals = this.chart.getCandleTotals(time === null ? undefined : time)
+    const delta = totals.vbuy - totals.vsell
+
+    this.candle = {
+      open: format(bar.open),
+      high: format(bar.high),
+      low: format(bar.low),
+      close: format(bar.close),
+      change: bar.open ? ((bar.close - bar.open) / bar.open) * 100 : 0,
+      buy: formatAmount(totals.vbuy),
+      sell: formatAmount(totals.vsell),
+      delta,
+      deltaLabel: (delta >= 0 ? '+' : '-') + formatAmount(Math.abs(delta)),
+      liquidations: totals.lbuy + totals.lsell > 0,
+      // a liquidated long is a forced sell, a liquidated short a forced buy
+      longsLiquidated: formatAmount(totals.lsell),
+      shortsLiquidated: formatAmount(totals.lbuy),
+      count: (totals.cbuy + totals.csell).toLocaleString()
+    }
+  }
+
   refreshAxesState() {
     const chart = this.chart && this.chart.chartInstance
 
     if (!chart || !this.hasData) {
       return
+    }
+
+    // the chart can be rebuilt (restart): follow its crosshair
+    if (this.crosshairInstance !== chart) {
+      if (this.crosshairInstance) {
+        try {
+          this.crosshairInstance.unsubscribeCrosshairMove(this.onCrosshairMove)
+        } catch (error) {
+          // already destroyed
+        }
+      }
+
+      chart.subscribeCrosshairMove(this.onCrosshairMove)
+      this.crosshairInstance = chart
+    }
+
+    // live candle while not hovering
+    if (this.hoveredTime === null) {
+      this.refreshCandle()
     }
 
     try {
@@ -458,5 +586,66 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     background-color: var(--theme-accent-base);
     border-color: var(--theme-accent-base);
   }
+}
+
+// candle info under the header: small frosted card, numbers in the
+// monospaced font, labels muted, values colored
+.pane-chart__legend {
+  position: absolute;
+  top: 2rem;
+  left: 0.5rem;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  max-width: calc(100% - 6rem);
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--radius);
+  border: 1px solid var(--border-soft);
+  background-color: var(--theme-background-o75);
+  backdrop-filter: var(--glass);
+  font-family: var(--font-numbers);
+  font-size: var(--text-xs);
+  line-height: 1.2;
+  color: var(--theme-color-base);
+  pointer-events: none;
+
+  em {
+    font-style: normal;
+    margin-right: 0.25rem;
+    color: var(--theme-color-50);
+    font-family: inherit;
+    pointer-events: all;
+  }
+
+  b {
+    font-weight: 600;
+  }
+
+  i {
+    margin: 0 0.125rem;
+    color: var(--theme-color-50);
+    font-style: normal;
+  }
+
+  .-up {
+    color: var(--theme-buy-base);
+  }
+
+  .-down {
+    color: var(--theme-sell-base);
+  }
+
+  .pane.-small & {
+    display: none;
+  }
+}
+
+.pane-chart__legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  row-gap: 0.125rem;
+  white-space: nowrap;
 }
 </style>

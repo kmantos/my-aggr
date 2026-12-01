@@ -26,6 +26,40 @@
     <div class="settings-section">
       <div class="settings-section__title">Display</div>
       <div class="form-group mb8">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="showCandleInfo"
+            @change="$store.commit('settings/TOGGLE_CANDLE_INFO')"
+          />
+          <div></div>
+          <span
+            class="-inline"
+            title="Open, high, low, close, change, buy / sell volume, liquidations and trades of the hovered (or live) candle"
+            v-tippy
+            >Show candle info</span
+          >
+        </label>
+      </div>
+      <div class="form-group mb8">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="showMarketStats"
+            @change="$store.commit('settings/TOGGLE_MARKET_STATS')"
+          />
+          <div></div>
+          <span
+            class="-inline"
+            title="24h change, funding rate, open interest and Coinbase premium in the chart header"
+            v-tippy
+            >Show market stats</span
+          >
+        </label>
+      </div>
+      <div class="form-group mb8">
         <label class="checkbox-control flex-left">
           <input
             type="checkbox"
@@ -124,6 +158,14 @@ export default class ChartsSettings extends Vue {
 
   get timezoneOffset() {
     return this.$store.state.settings.timezoneOffset
+  }
+
+  get showCandleInfo() {
+    return this.$store.state.settings.showCandleInfo
+  }
+
+  get showMarketStats() {
+    return this.$store.state.settings.showMarketStats
   }
 
   get flipCharts() {

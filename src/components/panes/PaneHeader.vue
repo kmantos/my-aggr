@@ -6,6 +6,9 @@
     <div
       v-if="showName && name"
       class="btn -cases pane-header__highlight pane-header__name"
+      :class="{ '-clickable': settings }"
+      title="Change markets"
+      @click="openSettings('sources')"
     >
       <img v-if="coinIcon" :src="coinIcon" class="pane-header__logo" alt="" />
       <slot name="title">{{ name }}</slot>
@@ -16,7 +19,7 @@
     <btn
       v-if="settings"
       type="button"
-      @click="openSettings"
+      @click="openSettings()"
       class="pane-overlay -text pane-header__settings"
       title="Settings"
       :loading="isLoading"
@@ -82,14 +85,16 @@ export default class PaneHeader extends Vue {
     }
   }
 
-  async openSettings() {
+  // tab: open the settings on that tab (the pane name opens "sources")
+  async openSettings(tab?: string) {
     if (!this.settings) {
       return
     }
 
     this.isLoading = true
     dialogService.open((await this.settings()).default, {
-      paneId: this.paneId
+      paneId: this.paneId,
+      initialTab: tab
     })
     this.isLoading = false
   }

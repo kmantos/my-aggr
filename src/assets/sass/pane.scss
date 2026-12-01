@@ -260,11 +260,13 @@
       border-radius: 50%;
     }
 
-    &__price {
-      margin-left: 0.5em;
-      color: var(--theme-color-50);
-      font-family: var(--font-numbers);
-      text-transform: none;
+    // the name opens the pane's markets (Sources tab)
+    &__name.-clickable {
+      cursor: pointer;
+
+      &:hover {
+        color: var(--theme-accent-base) !important;
+      }
     }
 
     &__highlight.btn {

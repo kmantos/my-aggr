@@ -18,14 +18,26 @@ import PaneSources from '@/components/panes/PaneSources.vue'
     paneId: {
       required: true,
       type: String
+    },
+    // tab shown first (ex: "sources" when the pane name is clicked)
+    initialTab: {
+      type: String,
+      default: null
     }
   }
 })
 export default class PaneDialogMixin extends Vue {
   paneId: string
+  initialTab: string
 
   // pane settings dialogs are split in tabs (general, sources...)
   tab = 'general'
+
+  created() {
+    if (this.initialTab) {
+      this.tab = this.initialTab
+    }
+  }
 
   get pane(): Pane {
     return this.$store.state.panes.panes[this.paneId]

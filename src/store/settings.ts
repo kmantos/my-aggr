@@ -40,6 +40,9 @@ export interface SettingsState {
   pauseTradesOnHover: boolean
   chartRefreshRate: number
   showCountdown: boolean
+  // candle info line on charts, coin stats in the chart headers
+  showCandleInfo: boolean
+  showMarketStats: boolean
   flipCharts: boolean
   showPriceWatermark: boolean
   indicatorDialogNavigation?: string
@@ -427,6 +430,12 @@ const mutations = {
   },
   TOGGLE_COUNTDOWN(state) {
     state.showCountdown = !state.showCountdown
+  },
+  TOGGLE_CANDLE_INFO(state) {
+    state.showCandleInfo = !state.showCandleInfo
+  },
+  TOGGLE_MARKET_STATS(state) {
+    state.showMarketStats = !state.showMarketStats
   },
   TOGGLE_CHART_FLIP(state) {
     state.flipCharts = !state.flipCharts
