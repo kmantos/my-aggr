@@ -17,11 +17,12 @@
       :title="`Funding rate (Binance perp), next in ${nextFunding}`"
       v-tippy
     >
-      <em>Funding</em>
+      <em class="chart-stats__long">Funding</em>
+      <em class="chart-stats__short">Fund</em>
       <b :class="stats.funding >= 0 ? '-up' : '-down'">
         {{ stats.funding.toFixed(4) }}%
       </b>
-      <i v-if="nextFunding">{{ nextFunding }}</i>
+      <i v-if="nextFunding" class="chart-stats__countdown">{{ nextFunding }}</i>
     </span>
     <span
       v-if="typeof stats.openInterest === 'number'"
@@ -155,6 +156,41 @@ export default class ChartStats extends Vue {
   font-size: 0.875em;
   white-space: nowrap;
   text-transform: none;
+  // shrinks (and clips) instead of pushing the coin name out of the header
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+
+  // phones: a thin frosted row under the header (all values fit), short
+  // labels, no funding countdown
+  @media screen and (max-width: 600px) {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    margin: 0;
+    padding: 0.25em 0.5em;
+    gap: 0.75em;
+    font-size: 0.75em;
+    background-color: var(--theme-background-o75);
+    backdrop-filter: var(--glass);
+    box-shadow: inset 0 -1px 0 var(--border-soft);
+  }
+
+  &__short {
+    display: none;
+  }
+
+  @media screen and (max-width: 600px) {
+    &__long,
+    &__countdown {
+      display: none !important;
+    }
+
+    &__short {
+      display: inline;
+    }
+  }
 
   .pane.-small & {
     display: none;
@@ -164,6 +200,11 @@ export default class ChartStats extends Vue {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3em;
+    flex-shrink: 0;
+
+    @media screen and (max-width: 600px) {
+      gap: 0.2em;
+    }
   }
 
   em {

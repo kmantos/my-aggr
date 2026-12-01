@@ -625,6 +625,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   .pane.-small & {
     display: none;
   }
+
+  // phones: below the stats row
+  @media screen and (max-width: 600px) {
+    top: 3.25rem;
+  }
 }
 
 .pane-chart__legend-row {
