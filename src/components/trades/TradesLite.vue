@@ -8,6 +8,8 @@
       <hr />
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
+    <!-- soft fade where the list ends at the bottom of the pane -->
+    <div class="pane-trades__fade"></div>
     <div v-if="!hasTrades && !skeletonExpired" class="pane-trades__skeleton">
       <div v-for="n in 60" :key="n" class="skeleton"></div>
     </div>
@@ -113,6 +115,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
   private glowing: { trade: any; y: number; born: number }[] = []
   private glowFrame: number
   private glowColors: { [key: string]: string } = {}
+  private lastTimeSecond: number
+  private lastTimeLabel: string
 
   // prepared thresholds by type (trade or liquidation)
   private minAmount: number
@@ -270,8 +274,9 @@ export default class TradesLite extends Mixins(PaneMixin) {
   }
 
   onTrades(trades: Trade[]) {
-    let date = null
     let side = null
+    // at least one row to draw
+    let added = false
 
     for (let i = 0; i < trades.length; i++) {
       const marketKey = trades[i].exchange + ':' + trades[i].pair
@@ -323,15 +328,8 @@ export default class TradesLite extends Mixins(PaneMixin) {
         count: trades[i].count,
         price: trades[i].avgPrice,
         side: trades[i].side,
-        time: null
-      }
-
-      if (!date) {
-        date = new Date(+trades[i].timestamp)
-
-        trade.time = [date.getHours(), date.getMinutes(), date.getSeconds()]
-          .map(value => value.toString().padStart(2, '0'))
-          .join(':')
+        // every row shows its time (now when the exchange sent none)
+        time: this.formatTime(+trades[i].timestamp || Date.now())
       }
 
       if (trade.amount > this.minAudio) {
@@ -342,9 +340,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
       }
 
       this.tradesRendering.push(trade)
+      added = true
     }
 
-    if (date && !this.rendering) {
+    if (added && !this.rendering) {
       this.volumeBySide[side] += this.insignificantVolumeBySide[side]
       this.addedVolumeBySide[side] += this.insignificantVolumeBySide[side]
       this.insignificantVolumeBySide[side] = 0
@@ -839,6 +838,26 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.prepareDisplaySettings()
   }
 
+  // hh:mm:ss, cached per second (many trades share the same second)
+  formatTime(timestamp: number) {
+    const second = Math.floor(timestamp / 1000)
+
+    if (second !== this.lastTimeSecond) {
+      const date = new Date(second * 1000)
+
+      this.lastTimeSecond = second
+      this.lastTimeLabel = [
+        date.getHours(),
+        date.getMinutes(),
+        date.getSeconds()
+      ]
+        .map(value => value.toString().padStart(2, '0'))
+        .join(':')
+    }
+
+    return this.lastTimeLabel
+  }
+
   renderTradesBatch() {
     if (this.paused) {
       this.paused = this.tradesRendering.length
@@ -1287,6 +1306,21 @@ canvas {
 
 .pane-trades {
   position: relative;
+}
+
+.pane-trades__fade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 2;
+  height: 2rem;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent,
+    var(--theme-background-base)
+  );
 }
 
 .pane-trades__tooltip {
