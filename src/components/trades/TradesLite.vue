@@ -8,8 +8,6 @@
       <hr />
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
-    <!-- soft fade where the list ends at the bottom of the pane -->
-    <div class="pane-trades__fade"></div>
     <div v-if="!hasTrades && !skeletonExpired" class="pane-trades__skeleton">
       <div v-for="n in 60" :key="n" class="skeleton"></div>
     </div>
@@ -1306,22 +1304,28 @@ canvas {
 
 .pane-trades {
   position: relative;
-}
 
-.pane-trades__fade {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 2;
-  height: 2.75rem;
-  pointer-events: none;
-  // solid only at the very bottom
-  background: linear-gradient(
-    to bottom,
-    transparent,
-    var(--theme-background-base) 90%
-  );
+  // shadow where the list ends, on the pane itself (any height / width):
+  // eased gradient, solid only at the very bottom edge
+  &:before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 2;
+    height: 2.75rem;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      transparent 0%,
+      color-mix(in srgb, var(--theme-background-base) 15%, transparent) 30%,
+      color-mix(in srgb, var(--theme-background-base) 40%, transparent) 50%,
+      color-mix(in srgb, var(--theme-background-base) 75%, transparent) 70%,
+      color-mix(in srgb, var(--theme-background-base) 95%, transparent) 82%,
+      var(--theme-background-base) 88%
+    );
+  }
 }
 
 .pane-trades__tooltip {
