@@ -135,8 +135,19 @@ export default class ChartStats extends Vue {
 </script>
 
 <style lang="scss" scoped>
+// shown with the settings button: while the mouse is over the pane (always
+// on touch screens)
 .chart-stats {
-  display: inline-flex;
+  display: none;
+
+  .pane:hover & {
+    display: inline-flex;
+  }
+
+  @media (hover: none), (pointer: coarse) {
+    display: inline-flex;
+  }
+
   align-items: center;
   gap: 0.75em;
   margin: 0 0.5em;

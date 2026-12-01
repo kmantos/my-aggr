@@ -38,7 +38,7 @@
     ></chart-layout>
 
     <div class="chart__container" ref="chartContainer"></div>
-    <!-- candle info: hovered candle, the live one otherwise -->
+    <!-- candle info: only while hovering a candle -->
     <div
       v-if="hasData && candle && $store.state.settings.showCandleInfo"
       class="pane-chart__legend"
@@ -116,7 +116,6 @@ import { Component, Mixins } from 'vue-property-decorator'
 
 import paneActions from '@/utils/paneActions'
 import Chart from './chart'
-import { MismatchDirection } from 'lightweight-charts'
 import { formatAmount } from '@/services/productsService'
 
 import { getTimeframeForHuman, sleep } from '@/utils/helpers'
@@ -288,37 +287,29 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   }
 
   onCrosshairMove(param) {
-    this.hoveredTime = typeof param.time === 'number' ? param.time : null
+    // chart times include the "Use local time" offset: back to UTC (the time
+    // the candle data is stored with)
+    this.hoveredTime =
+      typeof param.time === 'number'
+        ? param.time - (this.chart.timezoneOffset || 0)
+        : null
     this.refreshCandle(param)
   }
 
   refreshCandle(param?) {
     const api = this.chart && this.chart.getPriceApi()
+    const bar =
+      api && param && param.seriesData ? param.seriesData.get(api) : null
+    const time = this.hoveredTime
 
-    if (!api) {
-      this.candle = null
-      return
-    }
-
-    let bar = param && param.seriesData ? param.seriesData.get(api) : null
-    let time = this.hoveredTime
-
-    if (!bar || typeof bar.open !== 'number') {
-      // latest candle
-      bar = api.dataByIndex(
-        Number.MAX_SAFE_INTEGER,
-        MismatchDirection.NearestLeft
-      )
-      time = null
-    }
-
-    if (!bar || typeof bar.open !== 'number') {
+    // nothing hovered (or no candle there): hidden
+    if (time === null || !bar || typeof bar.open !== 'number') {
       this.candle = null
       return
     }
 
     const format = (price: number) => api.priceFormatter().format(price)
-    const totals = this.chart.getCandleTotals(time === null ? undefined : time)
+    const totals = this.chart.getCandleTotals(time)
     const delta = totals.vbuy - totals.vsell
 
     this.candle = {
@@ -358,11 +349,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
       chart.subscribeCrosshairMove(this.onCrosshairMove)
       this.crosshairInstance = chart
-    }
-
-    // live candle while not hovering
-    if (this.hoveredTime === null) {
-      this.refreshCandle()
     }
 
     try {

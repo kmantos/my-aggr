@@ -1306,7 +1306,7 @@ canvas {
   position: relative;
 
   // shadow where the list ends, on the pane itself (any height / width):
-  // eased gradient, solid only at the very bottom edge
+  // only darkens towards the bottom, never solid
   &:before {
     content: '';
     position: absolute;
@@ -1319,11 +1319,9 @@ canvas {
     background: linear-gradient(
       to bottom,
       transparent 0%,
-      color-mix(in srgb, var(--theme-background-base) 15%, transparent) 25%,
-      color-mix(in srgb, var(--theme-background-base) 40%, transparent) 42%,
-      color-mix(in srgb, var(--theme-background-base) 75%, transparent) 60%,
-      color-mix(in srgb, var(--theme-background-base) 95%, transparent) 70%,
-      var(--theme-background-base) 76%
+      color-mix(in srgb, var(--theme-background-base) 15%, transparent) 35%,
+      color-mix(in srgb, var(--theme-background-base) 35%, transparent) 65%,
+      color-mix(in srgb, var(--theme-background-base) 60%, transparent) 100%
     );
   }
 }
