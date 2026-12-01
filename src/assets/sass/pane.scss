@@ -189,11 +189,14 @@
         display: inline-flex;
       }
 
-      // header buttons sit on the frosted bar, no backdrop of their own
+      // header buttons sit on the frosted bar, no backdrop of their own (nor
+      // the focus glow after a click)
       &,
       &:hover,
-      &:focus {
+      &:focus,
+      &:active {
         background-color: transparent !important;
+        box-shadow: none !important;
       }
 
       &:hover,
