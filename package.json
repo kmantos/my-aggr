@@ -4,19 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "cors": "node scripts/cors-server.mjs",
-    "svg2font": "node scripts/svg2font.js",
     "serve": "vite --host",
-    "build": "vite build",
-    "lint": "eslint",
-    "lint:fix": "eslint --fix",
-    "clean": "rm -rf node_modules && npm cache clean -f",
-    "serve:dist": "node ./dist-server/index.mjs",
-    "deploy": "node scripts/gh-pages-deploy.mjs"
+    "build": "vite build"
   },
   "dependencies": {
-    "@vue/eslint-config-typescript": "^11.0.3",
-    "eslint-plugin-prettier": "^5.0.0",
     "eventemitter3": "^4.0.7",
     "idb": "^6.0.0",
     "lightweight-charts": "git+https://github.com/Tucsky/lightweight-charts.git#3ac7ebd731452fb0d9967905e10128b20409b7d7",
@@ -35,24 +26,12 @@
     "vuex": "^3.6.2"
   },
   "devDependencies": {
-    "@types/lodash.merge": "^4.6.8",
-    "@types/node": "20.2.0",
-    "@types/pako": "^2.0.0",
     "@vitejs/plugin-vue2": "^2.2.0",
     "@web3icons/core": "4.0.61",
-    "cors-anywhere": "^0.4.4",
     "dexie": "^3.2.1",
     "dexie-export-import": "^1.0.3",
-    "eslint": "^8.0.0",
-    "eslint-plugin-vue": "^9.17.0",
-    "prettier": "^3.0.2",
-    "rollup-plugin-visualizer": "^5.9.2",
     "sass": "^1.26.11",
-    "svgtofont": "^3.24.0",
-    "tslib": "^2.4.0",
-    "typescript": "~3.9.3",
     "vite-plugin-monaco-editor": "^1.1.0",
-    "vite-plugin-qrcode": "^0.2.2",
     "vite-svg-loader": "^4.0.0"
   },
   "volta": {

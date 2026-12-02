@@ -1,10 +1,8 @@
 import vue from '@vitejs/plugin-vue2'
 import gitprocess from 'child_process'
 import path from 'path'
-import { visualizer } from 'rollup-plugin-visualizer'
 import { defineConfig, loadEnv } from 'vite'
 import monacoEditorPlugin from 'vite-plugin-monaco-editor'
-import { qrcode } from 'vite-plugin-qrcode'
 import svgLoader from 'vite-svg-loader'
 import coinIcons from './vite.coin-icons'
 
@@ -85,9 +83,7 @@ export default defineConfig(({ mode }) => {
       svgLoader({
         defaultImport: 'url' // 👈
       }),
-      visualizer(),
       monacoEditorPlugin.default({}),
-      qrcode(), // only applies in dev mode
       coinIcons(),
       {
         name: 'version-json',
