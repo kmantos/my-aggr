@@ -2172,7 +2172,16 @@ export default class Chart {
       return
     }
 
-    const precision = marketDecimals[this.mainIndex]
+    let precision = marketDecimals[this.mainIndex]
+    const price = this.getPrice()
+
+    // price axis: whole numbers from 1000 (BTC, ETH...), 2 decimals from 1,
+    // the market's own decimals below 1
+    if (price >= 1000) {
+      precision = 0
+    } else if (price >= 1) {
+      precision = 2
+    }
 
     for (let i = 0; i < this.loadedIndicators.length; i++) {
       if (indicatorId && indicatorId !== this.loadedIndicators[i].id) {
