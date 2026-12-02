@@ -136,31 +136,30 @@
     align-items: stretch;
     z-index: 4;
     height: 1.375em;
-    background: 0;
     flex-shrink: 0;
     width: 100%;
     cursor: move;
     pointer-events: none;
     transition: background-color 0.15s;
 
-    // thin frosted bar while hovering the pane
-    @media (hover: hover) {
-      .pane:hover &,
-      .pane.-pinned & {
-        background-color: var(--theme-background-o75) !important;
-        backdrop-filter: var(--glass);
-        box-shadow: inset 0 -1px 0 var(--border-soft);
-      }
-    }
+    // one header: thin frosted bar whenever the header is visible (always,
+    // or on hover / tap / open menu with "Auto hide names")
+    background-color: var(--theme-background-o75);
+    backdrop-filter: var(--glass);
+    box-shadow: inset 0 -1px 0 var(--border-soft);
 
     #app.-auto-hide-headers & {
-      background-color: var(--theme-background-75);
       position: absolute;
-      background: 0;
 
       hr {
         flex-grow: 0;
       }
+    }
+
+    #app.-auto-hide-headers.-auto-hide-names .pane:not(:hover):not(.-pinned) & {
+      background-color: transparent;
+      backdrop-filter: none;
+      box-shadow: none;
     }
 
     > * {
