@@ -13,7 +13,13 @@
     </pane-header>
     <div v-if="paused" class="pane-trades__paused">Paused</div>
     <div v-if="!hasTrades && !skeletonExpired" class="pane-trades__skeleton">
-      <div v-for="n in 60" :key="n" class="skeleton"></div>
+      <div v-for="n in 60" :key="n" class="skeleton">
+        <!-- placeholder "text": exchange, price, amount, time -->
+        <i class="-icon"></i>
+        <i :style="{ width: 3 + ((n * 7) % 4) * 0.5 + 'em' }"></i>
+        <i :style="{ width: 2 + ((n * 5) % 3) * 0.75 + 'em' }"></i>
+        <i class="-time"></i>
+      </div>
     </div>
     <div
       v-if="exchangeTooltip"
@@ -1429,6 +1435,28 @@ canvas {
   .skeleton {
     height: 1.5rem;
     flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    gap: 0.75em;
+    padding: 0 0.5em;
+
+    // gray "letters" inside the row
+    i {
+      height: 0.5em;
+      border-radius: 1px;
+      background-color: var(--theme-color-o20);
+    }
+
+    .-icon {
+      width: 0.75em;
+      height: 0.75em;
+      border-radius: 50%;
+    }
+
+    .-time {
+      width: 2.5em;
+      margin-left: auto;
+    }
   }
 }
 </style>

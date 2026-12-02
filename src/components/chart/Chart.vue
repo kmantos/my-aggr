@@ -103,7 +103,24 @@
     </div>
     <!-- loading: chart area, price axis (right), time axis (bottom) -->
     <div v-if="!hasData" class="pane-chart__skeleton">
-      <div class="skeleton pane-chart__skeleton-plot"></div>
+      <div class="skeleton pane-chart__skeleton-plot">
+        <div class="pane-chart__skeleton-candles">
+          <div
+            v-for="(candle, index) of skeletonCandles"
+            :key="index"
+            class="pane-chart__skeleton-candle"
+          >
+            <i
+              class="-wick"
+              :style="{ top: candle.wickTop + '%', height: candle.wickHeight + '%' }"
+            ></i>
+            <i
+              class="-body"
+              :style="{ top: candle.bodyTop + '%', height: candle.bodyHeight + '%' }"
+            ></i>
+          </div>
+        </div>
+      </div>
       <div class="pane-chart__skeleton-axis -price">
         <div v-for="n in 6" :key="n" class="skeleton"></div>
       </div>
@@ -136,6 +153,38 @@ import ChartStats from '@/components/chart/ChartStats.vue'
 
 import { Trade } from '@/types/types'
 
+// gray candles of the loading placeholder: a fixed up and down path, in % of
+// the plot height (top / height of the wick and the body)
+function getSkeletonCandles(count = 32) {
+  const candles = []
+  let price = 0
+
+  for (let i = 0; i < count; i++) {
+    const open = price
+    const close = open + Math.sin(i * 0.55) * 5 + Math.cos(i * 1.7) * 3
+    const high = Math.max(open, close) + 1.5 + ((i * 7) % 4)
+    const low = Math.min(open, close) - 1.5 - ((i * 5) % 3)
+
+    candles.push({ open, close, high, low })
+    price = close
+  }
+
+  const max = Math.max(...candles.map(candle => candle.high))
+  const min = Math.min(...candles.map(candle => candle.low))
+  const toPercent = value => ((max - value) / (max - min)) * 100
+
+  return candles.map(candle => ({
+    wickTop: toPercent(candle.high),
+    wickHeight: toPercent(candle.low) - toPercent(candle.high),
+    bodyTop: toPercent(Math.max(candle.open, candle.close)),
+    bodyHeight: Math.max(
+      1,
+      toPercent(Math.min(candle.open, candle.close)) -
+        toPercent(Math.max(candle.open, candle.close))
+    )
+  }))
+}
+
 @Component({
   name: 'Chart',
   components: {
@@ -148,6 +197,9 @@ import { Trade } from '@/types/types'
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
+  // placeholder candles while loading (fixed gentle path, gray)
+  skeletonCandles = getSkeletonCandles()
+
   // candle info line (hovered candle, or the live one)
   candle: any = null
   private hoveredTime: number = null
@@ -589,9 +641,40 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   pointer-events: none;
 
   &-plot {
+    position: relative;
     grid-column: 1;
     grid-row: 1;
     opacity: 0.6;
+  }
+
+  // gray candles (same color as the other placeholders)
+  &-candles {
+    position: absolute;
+    inset: 12% 3% 12% 3%;
+    display: flex;
+    gap: 3px;
+  }
+
+  &-candle {
+    position: relative;
+    flex: 1;
+
+    i {
+      position: absolute;
+      background-color: var(--theme-color-o20);
+    }
+
+    .-wick {
+      left: 50%;
+      width: 1px;
+      transform: translateX(-50%);
+    }
+
+    .-body {
+      left: 15%;
+      right: 15%;
+      border-radius: 1px;
+    }
   }
 
   &-axis {
