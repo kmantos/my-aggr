@@ -267,6 +267,17 @@ export default class Panes extends Vue {
       return
     }
 
+    // maximized: always its full screen size (not the grid's size of the
+    // pane, e.g. when the phone's address bar shows / hides)
+    if (id === this._maximizedPaneId) {
+      const item = document.getElementById(id)
+
+      if (item && item.parentElement) {
+        height = item.parentElement.clientHeight
+        width = item.parentElement.clientWidth
+      }
+    }
+
     if (typeof pane.onResize === 'function') {
       pane.$nextTick(() => {
         pane.onResize(width, height)
@@ -306,6 +317,11 @@ export default class Panes extends Vue {
       this._resizeTimeout = null
 
       this.rowHeight = window.innerHeight / this.cols
+
+      // the visible height changed while a pane is maximized: refit it
+      if (this._maximizedPaneId) {
+        this.$nextTick(() => this.resizePane(this._maximizedPaneId, 0, 0))
+      }
     }
   }
 }

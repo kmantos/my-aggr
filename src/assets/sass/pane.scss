@@ -85,6 +85,11 @@
     &.-maximized {
       width: 100% !important;
       height: 100vh !important;
+      // phones: the visible height (100vh = with the address bar hidden, the
+      // bottom of the chart / time axis would be cut off)
+      height: 100dvh !important;
+      top: 0;
+      left: 0;
       position: fixed !important;
       transform: none !important;
       background: var(--theme-background-base);
