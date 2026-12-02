@@ -19,6 +19,8 @@ class Aggregator {
   } = {}
 
   private _connectionChangeNoticeTimeout: number
+  private disconnectedExchanges = new Set<string>()
+  private disconnectedNoticeTimeout: number
 
   constructor(worker: Worker) {
     this.bindExchanges()
@@ -377,14 +379,27 @@ class Aggregator {
     }
 
     if (message) {
-      this.ctx.postMessage({
-        op: 'notice',
-        data: {
-          id: exchangeId + '-error',
-          type: 'error',
-          title: `${exchangeId} disconnected unexpectedly (${message})`
-        }
-      })
+      // one notice for all the exchanges that dropped (e.g. after sleep)
+      this.disconnectedExchanges.add(exchangeId)
+
+      clearTimeout(this.disconnectedNoticeTimeout)
+      this.disconnectedNoticeTimeout = setTimeout(() => {
+        const list = [...this.disconnectedExchanges]
+        this.disconnectedExchanges.clear()
+
+        this.ctx.postMessage({
+          op: 'notice',
+          data: {
+            id: 'disconnected',
+            type: 'error',
+            timeout: 5000,
+            title:
+              list.length > 1
+                ? `Connection lost: ${list.join(', ')}`
+                : `${list[0]} disconnected unexpectedly (${message})`
+          }
+        })
+      }, 500) as any
     }
 
     const api = event && event.target
@@ -663,15 +678,24 @@ class Aggregator {
   }
 
   clearReconnectionTimeout() {
+    const reconnecting = []
+
     for (const exchange of exchanges) {
       if (exchange.reconnectAllClosedApis()) {
-        this.ctx.postMessage({
-          op: 'notice',
-          data: {
-            title: `Reconnecting ${exchange.id}`
-          }
-        })
+        reconnecting.push(exchange.id)
       }
+    }
+
+    // one notice for all of them (instead of one per exchange)
+    if (reconnecting.length) {
+      this.ctx.postMessage({
+        op: 'notice',
+        data: {
+          id: 'reconnecting',
+          timeout: 3000,
+          title: `Reconnecting ${reconnecting.join(', ')}`
+        }
+      })
     }
   }
 }
