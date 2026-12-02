@@ -237,9 +237,8 @@
         font-size: 1.125em;
       }
 
+      // shown with the rest of the header (pane__highlight rule)
       @media (hover: none), (pointer: coarse) {
-        // no hover on touch screens: always there, no "tap the pane first"
-        display: inline-flex;
         align-self: flex-start;
         min-width: 2.75em;
         height: 2.25em;

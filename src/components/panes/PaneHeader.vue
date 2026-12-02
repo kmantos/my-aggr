@@ -20,7 +20,7 @@
       v-if="settings"
       type="button"
       @click="openSettings()"
-      class="pane-overlay -text pane-header__settings"
+      class="pane-overlay -text pane-header__settings pane-header__highlight"
       title="Settings"
       :loading="isLoading"
     >
