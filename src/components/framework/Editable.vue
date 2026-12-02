@@ -111,6 +111,7 @@ export default class Editable extends Vue {
     }
 
     if (this.changed) {
+      this.changed = false
       event.target.innerHTML = event.target.innerText
       this.$emit('input', event.target.innerText)
     }
@@ -133,8 +134,31 @@ export default class Editable extends Vue {
     }, 50) as unknown as number
   }
 
-  onInput() {
+  onInput(event?: InputEvent) {
     this.changed = true
+
+    // Android keyboards don't send a real Enter keydown (keyCode 229): the
+    // Enter / ✓ key shows up here as a new line -> remove it and submit
+    const el = this.$el as HTMLElement
+    const isEnter =
+      (event &&
+        (event.inputType === 'insertParagraph' ||
+          event.inputType === 'insertLineBreak')) ||
+      /\n/.test(el.innerText.replace(/\n$/, ''))
+
+    if (isEnter) {
+      el.innerText = el.innerText.replace(/\n/g, '').trim()
+      el.blur()
+    }
+  }
+
+  // removed while still being edited (e.g. switching tab): blur never
+  // fires, save the typed value now
+  beforeDestroy() {
+    if (this.changed) {
+      this.changed = false
+      this.$emit('input', (this.$el as HTMLElement).innerText.trim())
+    }
   }
 
   onKeyDown(event) {
