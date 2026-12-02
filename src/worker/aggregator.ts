@@ -19,6 +19,10 @@ class Aggregator {
   } = {}
 
   private _connectionChangeNoticeTimeout: number
+  // markets asked for (connect), to show "Connecting 40/72…"
+  private expectedMarkets = new Set<string>()
+  private connectingTimeout: number
+  private connectingGaveUp = false
   private disconnectedExchanges = new Set<string>()
   private disconnectedNoticeTimeout: number
   // exchanges reconnecting after the page came back (progress notice)
@@ -349,32 +353,119 @@ class Aggregator {
   noticeConnectionChange(change) {
     this.connectionChange += change
 
+    // the reconnecting notice already covers it
+    if (this.reconnecting) {
+      this.connectionChange = 0
+      return
+    }
+
     if (this._connectionChangeNoticeTimeout) {
       clearTimeout(this._connectionChangeNoticeTimeout)
     }
 
     this._connectionChangeNoticeTimeout = setTimeout(() => {
       this._connectionChangeNoticeTimeout = null
+      this.refreshConnectionsNotice()
+    }, 150) as unknown as number
+  }
 
-      if (this.connectionChange) {
-        this.ctx.postMessage({
-          op: 'notice',
-          data: {
-            id: 'connections',
-            type: 'success',
-            title:
-              this.connectionsCount +
-              ' connections (' +
-              (this.connectionChange > 0 ? '+' : '') +
-              this.connectionChange +
-              ')'
-          }
-        })
+  /**
+   * one live notice: "Connecting 40/72…" -> "72 connections ✓", or after
+   * 20s which exchanges failed. Removed markets: "69 connections (-3)"
+   */
+  refreshConnectionsNotice() {
+    const expected = [...this.expectedMarkets]
+    const missing = expected.filter(market => !this.connections[market])
+    const total = expected.length
+    const connected = total - missing.length
+    const change = this.connectionChange
+
+    this.connectionChange = 0
+
+    if (!missing.length) {
+      clearTimeout(this.connectingTimeout)
+      this.connectingTimeout = null
+      this.connectingGaveUp = false
+
+      if (!change) {
+        return
       }
 
-      this.connectionChange = 0
-    }, 3000) as unknown as number
+      this.ctx.postMessage({
+        op: 'notice',
+        data: {
+          id: 'connections',
+          type: 'success',
+          timeout: 3000,
+          title:
+            change < 0
+              ? `${this.connectionsCount} connections (${change})`
+              : `${this.connectionsCount} connections ✓`
+        }
+      })
+
+      return
+    }
+
+    // gave up (failure shown): only the success notice comes back
+    if (this.connectingGaveUp) {
+      return
+    }
+
+    this.ctx.postMessage({
+      op: 'notice',
+      data: {
+        id: 'connections',
+        update: true,
+        timeout: 0,
+        title: `Connecting ${connected}/${total}…`
+      }
+    })
+
+    if (!this.connectingTimeout) {
+      this.connectingTimeout = setTimeout(
+        () => this.endConnecting(),
+        20000
+      ) as unknown as number
+    }
   }
+
+  endConnecting() {
+    this.connectingTimeout = null
+
+    const expected = [...this.expectedMarkets]
+    const missing = expected.filter(market => !this.connections[market])
+
+    if (!missing.length) {
+      return
+    }
+
+    this.connectingGaveUp = true
+
+    // failed markets by exchange: "KRAKEN (2), BITMEX"
+    const byExchange = missing.reduce((output, market) => {
+      const exchangeId = market.split(':')[0]
+      output[exchangeId] = (output[exchangeId] || 0) + 1
+      return output
+    }, {} as { [exchangeId: string]: number })
+
+    const failed = Object.keys(byExchange)
+      .map(id => (byExchange[id] > 1 ? `${id} (${byExchange[id]})` : id))
+      .join(', ')
+
+    this.ctx.postMessage({
+      op: 'notice',
+      data: {
+        id: 'connections',
+        type: 'error',
+        timeout: 8000,
+        title: `Connected ${expected.length - missing.length}/${
+          expected.length
+        } — ${failed} failed`
+      }
+    })
+  }
+
 
   onError(exchangeId, event) {
     let message: string
@@ -431,6 +522,15 @@ class Aggregator {
    */
   async connect(markets: string[], trackingId?: string) {
     console.log(`[aggregator] connect`, markets)
+
+    for (const market of markets) {
+      this.expectedMarkets.add(market)
+    }
+
+    // a new connection round: progress again (and a new 20s limit)
+    this.connectingGaveUp = false
+    clearTimeout(this.connectingTimeout)
+    this.connectingTimeout = null
 
     const marketsByExchange = markets.reduce((output, market) => {
       const [exchangeId, pair] = parseMarket(market)
@@ -518,6 +618,10 @@ class Aggregator {
    */
   async disconnect(markets: string[], trackingId?: string) {
     console.log(`[aggregator] disconnect`, markets)
+
+    for (const market of markets) {
+      this.expectedMarkets.delete(market)
+    }
 
     const marketsByExchange = markets.reduce((output, market) => {
       const [exchangeId, pair] = parseMarket(market)
