@@ -366,7 +366,17 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
     try {
       // scrolled back in time: negative position
-      this.atRealtime = chart.timeScale().scrollPosition() > -1
+      // "»" is on only at its own reset state: latest candles and the
+      // default candle width (zooming in or out turns it off)
+      const timeScale = chart.timeScale()
+      const defaultSpacing = timeScale.options().barSpacing
+      const spacing = this.chart.getBarSpacing(
+        timeScale.getVisibleLogicalRange()
+      )
+
+      this.atRealtime =
+        timeScale.scrollPosition() > -1 &&
+        Math.abs(spacing - defaultSpacing) / defaultSpacing < 0.02
       this.autoScaled = chart.priceScale('right').options().autoScale
     } catch (error) {
       // chart being rebuilt
