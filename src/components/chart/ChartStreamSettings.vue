@@ -12,7 +12,7 @@
         <span>Live stream trades</span>
         <i
           class="icon-info ml8"
-          title="Double tap the chart: trades show up at the bottom left and fade out after the duration below (20 at most). Only listens to trades while enabled and maximized."
+          title="Trades show up at the bottom left of the chart and fade out after the duration below (20 at most). Only listens to trades while checked."
           v-tippy
         ></i>
       </label>

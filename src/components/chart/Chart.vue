@@ -102,7 +102,7 @@
       </button>
     </div>
     <!-- loading: chart area, price axis (right), time axis (bottom) -->
-    <!-- maximized (double tap): live trades like a stream chat -->
+    <!-- live trades like a stream chat (chart settings > Stream) -->
     <chart-trades-stream v-if="isStreaming" :pane-id="paneId" />
     <div v-if="!hasData" class="pane-chart__skeleton">
       <div class="skeleton pane-chart__skeleton-plot">
@@ -160,7 +160,6 @@ import ChartLayout from '@/components/chart/Layout.vue'
 import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
-import tradeStream from '@/services/tradeStream'
 
 import { Trade } from '@/types/types'
 
@@ -216,13 +215,10 @@ function getSkeletonCandles(count = 32) {
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
-  // double tapped (full screen): shows the live trades stream
-  // (and the stream is enabled in the chart settings)
+
+  // live trades stream (chart settings > Stream)
   get isStreaming() {
-    return (
-      tradeStream.state.maximizedPaneId === this.paneId &&
-      this.$store.state[this.paneId].streamEnabled
-    )
+    return this.$store.state[this.paneId].streamEnabled
   }
 
   // placeholder candles while loading (fixed gentle path, gray)

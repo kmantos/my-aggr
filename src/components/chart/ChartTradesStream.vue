@@ -45,7 +45,7 @@ let uid = 0
  * trades over the maximized chart, like a stream chat: new ones come in at
  * the bottom left, push the others up and fade out after a few seconds.
  * Listens to the chart's own markets (sources) with its own thresholds
- * (chart settings > Stream), only while mounted (maximized + enabled)
+ * (chart settings > Stream), only while mounted (enabled)
  */
 @Component({
   name: 'ChartTradesStream'

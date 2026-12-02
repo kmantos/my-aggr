@@ -54,7 +54,6 @@ import PaneMixin from '@/mixins/paneMixin'
 import { GRID_COLS } from '@/utils/constants'
 import { GridItem } from '@/utils/grid'
 import { getSiblings } from '@/utils/helpers'
-import tradeStream from '@/services/tradeStream'
 
 @Component({
   components: {
@@ -219,11 +218,6 @@ export default class Panes extends Vue {
       sibling.classList.remove('-maximized')
       sibling.style.display = isMaximized ? 'none' : 'block'
     }
-
-    // the maximized chart shows the live trades stream
-    tradeStream.setMaximized(
-      isMaximized ? (gridItemElement.children[0] as HTMLElement).id : null
-    )
 
     // untrusted resize event -> resizeMaximizedPane (see updateRowHeight)
     window.dispatchEvent(new Event('resize'))
