@@ -115,54 +115,9 @@
       </div>
     </div>
 
-    <!-- charts (refresh, display) and trades (aggregation) settings -->
+    <!-- display, refresh and trades aggregation -->
     <div v-if="tab === 'data'" class="settings-tab">
       <charts-settings />
-      <div class="settings-section settings-section--after">
-        <div class="settings-section__title">Trades</div>
-        <div class="form-group column">
-          <label
-            class="checkbox-control -aggr -auto flex-grow-1"
-            title="Granularity preference"
-            v-tippy="{ placement: 'left', boundary: 'window' }"
-          >
-            <input
-              type="checkbox"
-              class="form-control"
-              :checked="true"
-              @click.prevent="$store.commit('settings/TOGGLE_AGGREGATION')"
-            />
-            <div :on="aggregationLengthLabel" off="No aggregation"></div>
-            <span v-if="aggregationLength < 0">
-              <strong>RAW</strong> trades
-              <i
-                class="icon-info"
-                v-tippy="{ followCursor: true, distance: 32 }"
-                title="Will pull Binance tick data"
-              ></i>
-            </span>
-            <span v-else-if="aggregationLength">
-              {{ aggregationLengthLabel }} aggregation
-              <i
-                class="icon-info"
-                v-tippy="{ followCursor: true, distance: 32 }"
-                :title="`Will pull aggregated data <br>so that 1 tick = ${aggregationLength}ms`"
-              ></i>
-            </span>
-            <span v-else>
-              No aggregation
-              <i
-                class="icon-info"
-                v-tippy="{ followCursor: true, distance: 32 }"
-                title="Will pull aggregated Binance data but won't aggregate on top of it"
-              ></i>
-            </span>
-          </label>
-        </div>
-        <p v-if="aggregationLength < 0" class="form-feedback mt4">
-          <i class="icon-warning"></i> Processing raw data eats up CPU power
-        </p>
-      </div>
     </div>
 
     <div v-if="tab === 'status'" class="settings-tab">
@@ -265,17 +220,6 @@ export default {
       return this.$store.state.settings.backgroundColor
     },
 
-    aggregationLength() {
-      return this.$store.state.settings.aggregationLength
-    },
-
-    aggregationLengthLabel() {
-      if (this.aggregationLength < 0) {
-        return 'RAW'
-      }
-
-      return this.aggregationLength + 'ms'
-    }
   },
 
   async created() {
@@ -475,11 +419,6 @@ export default {
 
 // phones: the update time goes under the name (the "Current" pill keeps
 // its room)
-// the Trades box after the charts boxes (another wrapper: no sibling gap)
-.settings-section--after {
-  margin-top: var(--space-4);
-}
-
 .workspaces__updated {
   &.-below {
     display: none;

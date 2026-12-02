@@ -147,16 +147,6 @@
   cursor: pointer;
   margin-right: auto;
 
-  &.-aggr input ~ div {
-    &:before {
-      content: $icon-ms;
-    }
-
-    &:after {
-      content: $icon-cross;
-    }
-  }
-
   &.-auto input {
     ~ div {
       width: auto;

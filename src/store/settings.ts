@@ -293,12 +293,8 @@ const actions = {
 } as ActionTree<SettingsState, ModulesState>
 
 const mutations = {
-  TOGGLE_AGGREGATION(state) {
-    const values: AggregationLength[] = [0, 1, 10, 100, 1000, -1]
-
-    const index = Math.max(0, values.indexOf(state.aggregationLength))
-
-    state.aggregationLength = values[(index + 1) % values.length]
+  SET_AGGREGATION_LENGTH(state, value: AggregationLength) {
+    state.aggregationLength = value
 
     aggregatorService.dispatch({
       op: 'configureAggregator',
