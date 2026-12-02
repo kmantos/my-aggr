@@ -71,7 +71,9 @@
     padding: 0.5rem;
     margin: 4px;
     border-radius: var(--radius-lg);
-    background-color: var(--theme-background-200);
+    // neutral messages: teal, like the info ones
+    background-color: $blue;
+    color: white;
 
     display: flex;
 
