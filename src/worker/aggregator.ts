@@ -19,7 +19,7 @@ class Aggregator {
   } = {}
 
   private _connectionChangeNoticeTimeout: number
-  // markets asked for (connect), to show "Connecting 40/72…"
+  // markets asked for (connect), to show "Connecting 40/72"
   private expectedMarkets = new Set<string>()
   private connectingTimeout: number
   private connectingGaveUp = false
@@ -370,7 +370,7 @@ class Aggregator {
   }
 
   /**
-   * one live notice: "Connecting 40/72…" -> "72 connections ✓", or after
+   * one live notice: "Connecting 40/72" -> "Connected 72 markets ✓", or after
    * 20s which exchanges failed. Removed markets: "69 connections (-3)"
    */
   refreshConnectionsNotice() {
@@ -798,7 +798,8 @@ class Aggregator {
       return
     }
 
-    // one live notice: "Reconnecting 3/8…", then all connected (or which
+    // one live notice: "Reconnecting 3/8 exchanges", then "Connected 8
+    // exchanges ✓" (or which
     // ones failed after 20s)
     if (this.reconnecting) {
       clearTimeout(this.reconnecting.timeout)
@@ -845,7 +846,7 @@ class Aggregator {
         // same notice updated in place (no flicker on each count)
         update: true,
         timeout: 0,
-        title: `Reconnecting ${total - pending.size}/${total}`
+        title: `Reconnecting ${total - pending.size}/${total} exchanges`
       }
     })
   }
@@ -875,7 +876,7 @@ class Aggregator {
         : {
             id: 'reconnecting',
             timeout: 3000,
-            title: 'All exchanges connected ✓'
+            title: `Connected ${total} exchanges ✓`
           }
     })
   }
