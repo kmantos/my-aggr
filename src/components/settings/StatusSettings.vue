@@ -200,7 +200,7 @@ export default class StatusSettings extends Vue {
     {
       id: 'binance-spot',
       name: 'Binance spot',
-      role: 'Chart history',
+      role: 'https://data-api.binance.vision/',
       url: 'https://data-api.binance.vision/api/v3/ping',
       state: 'checking',
       label: ''
@@ -208,7 +208,7 @@ export default class StatusSettings extends Vue {
     {
       id: 'binance-futures',
       name: 'Binance futures',
-      role: 'Chart history',
+      role: 'https://fapi.binance.com/',
       url: 'https://fapi.binance.com/fapi/v1/ping',
       state: 'checking',
       label: ''
@@ -216,7 +216,7 @@ export default class StatusSettings extends Vue {
     {
       id: 'coingecko',
       name: 'CoinGecko',
-      role: 'Coins order by market cap',
+      role: 'https://api.coingecko.com/',
       url: 'https://api.coingecko.com/api/v3/ping',
       state: 'checking',
       label: ''
