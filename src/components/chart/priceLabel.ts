@@ -151,7 +151,10 @@ export default class PriceLabel {
       return null
     }
 
-    const priceText = api.priceFormatter().format(price)
+    // the live price: 2 decimals (the axis keeps its own rounding), more for
+    // prices below 1
+    const priceText =
+      price >= 1 ? price.toFixed(2) : api.priceFormatter().format(price)
     // countdown under the price (unless disabled in settings)
     const countdownText =
       store.state.settings.showCountdown === false ? null : this.getText()
