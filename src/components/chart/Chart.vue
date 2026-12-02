@@ -112,7 +112,14 @@
           >
             <i
               class="-wick"
-              :style="{ top: candle.wickTop + '%', height: candle.wickHeight + '%' }"
+              :style="{ top: candle.wickTop + '%', height: candle.upperWick + '%' }"
+            ></i>
+            <i
+              class="-wick"
+              :style="{
+                top: candle.bodyTop + candle.bodyHeight + '%',
+                height: candle.lowerWick + '%'
+              }"
             ></i>
             <i
               class="-body"
@@ -173,16 +180,23 @@ function getSkeletonCandles(count = 32) {
   const min = Math.min(...candles.map(candle => candle.low))
   const toPercent = value => ((max - value) / (max - min)) * 100
 
-  return candles.map(candle => ({
-    wickTop: toPercent(candle.high),
-    wickHeight: toPercent(candle.low) - toPercent(candle.high),
-    bodyTop: toPercent(Math.max(candle.open, candle.close)),
-    bodyHeight: Math.max(
+  // the wick is drawn above and below the body only (not through it)
+  return candles.map(candle => {
+    const wickTop = toPercent(candle.high)
+    const bodyTop = toPercent(Math.max(candle.open, candle.close))
+    const bodyHeight = Math.max(
       1,
-      toPercent(Math.min(candle.open, candle.close)) -
-        toPercent(Math.max(candle.open, candle.close))
+      toPercent(Math.min(candle.open, candle.close)) - bodyTop
     )
-  }))
+
+    return {
+      wickTop,
+      upperWick: bodyTop - wickTop,
+      bodyTop,
+      bodyHeight,
+      lowerWick: Math.max(0, toPercent(candle.low) - bodyTop - bodyHeight)
+    }
+  })
 }
 
 @Component({
