@@ -112,14 +112,40 @@ export default class App extends Vue {
       this.$store.dispatch('app/showNotice', notice)
     })
     document.addEventListener('keydown', this.onDocumentKeyPress)
+    document.addEventListener('click', this.onInfoIconClick, true)
 
     this.bindDropFile()
     this.startUpdatingPrice()
   }
 
   beforeDestroy() {
+    document.removeEventListener('click', this.onInfoIconClick, true)
     this.unbindDropFile()
     this.stopUpdatingPrice()
+  }
+
+  // info icons: a tap shows the tooltip (phones), and inside a checkbox's
+  // label it doesn't (un)check the checkbox
+  onInfoIconClick(event: MouseEvent) {
+    const target = event.target as HTMLElement
+
+    const icon =
+      target && target.closest && (target.closest('.icon-info') as any)
+
+    if (!icon) {
+      return
+    }
+
+    if (icon.closest('label')) {
+      event.preventDefault()
+    }
+
+    // phones (no hover): the tooltip opens on tap and closes on the next
+    // tap elsewhere
+    if (icon._tippy && window.matchMedia('(hover: none)').matches) {
+      icon._tippy.set({ trigger: 'manual', hideOnClick: true })
+      icon._tippy.show()
+    }
   }
 
   updatePrice(tickers) {
