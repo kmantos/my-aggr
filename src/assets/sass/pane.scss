@@ -64,7 +64,8 @@
       content: '';
       position: absolute;
       inset: 0;
-      z-index: 2;
+      // above the pane header (z-index 4) so its bar doesn't cover the line
+      z-index: 5;
       pointer-events: none;
       border: 0 solid rgba(128, 128, 128, 0.7);
     }
