@@ -393,7 +393,7 @@ export default class Chart {
 
     for (let i = 0; i < indicator.apis.length; i++) {
       indicator.apis[i].applyOptions({
-        [key]: value
+        [key]: key === 'scaleMargins' ? this.toChartMargins(value) : value
       })
     }
 
@@ -1538,11 +1538,45 @@ export default class Chart {
     this.bindIndicator(indicator, this.activeRenderer)
   }
 
+  /**
+   * scale margins are saved relative to the area under the pane header, the
+   * same with or without floating headers; when the header floats over the
+   * chart, they are shifted below it here
+   */
+  toChartMargins(margins: { top: number; bottom: number }) {
+    if (!margins || !store.state.settings.autoHideHeaders) {
+      return margins
+    }
+
+    const zoom = store.state.panes.panes[this.paneId].zoom || 1
+    const height = this.chartElement.parentElement.clientHeight
+
+    if (!height) {
+      return margins
+    }
+
+    // same header height as refreshChartDimensions
+    const header = Math.min(0.5, (1.375 * zoom * 16) / height)
+
+    return {
+      top: header + margins.top * (1 - header),
+      bottom: margins.bottom * (1 - header)
+    }
+  }
+
+  refreshAllPriceScales() {
+    for (const priceScaleId of this.priceScales) {
+      if (store.state[this.paneId].priceScales[priceScaleId]) {
+        this.refreshPriceScale(priceScaleId)
+      }
+    }
+  }
+
   refreshPriceScale(priceScaleId: string) {
     const priceScale: PriceScaleSettings =
       store.state[this.paneId].priceScales[priceScaleId]
     this.chartInstance.priceScale(priceScaleId).applyOptions({
-      scaleMargins: priceScale.scaleMargins,
+      scaleMargins: this.toChartMargins(priceScale.scaleMargins),
       mode: priceScale.mode
     })
   }
@@ -2646,6 +2680,9 @@ export default class Chart {
       paneElement.clientWidth,
       paneElement.clientHeight - headerHeight
     )
+
+    // the header's share of the chart changed (floating headers, resize)
+    this.refreshAllPriceScales()
   }
 
   async saveIndicatorPreview(indicatorId) {

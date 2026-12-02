@@ -177,13 +177,9 @@ export default class Layout extends Vue {
 <style lang="scss">
 .chart-layout {
   position: absolute;
-  top: 0;
-
-  // header not floating: the chart starts under it (header height), the
-  // overlay too (0 = top of the chart)
-  #app:not(.-auto-hide-headers) & {
-    top: 1.375em;
-  }
+  // the area under the pane header (floating or not): scale margins are
+  // saved relative to it, 0 = just under the header
+  top: 1.375em;
 
   left: 0;
   right: 0;
