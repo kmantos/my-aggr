@@ -16,6 +16,22 @@
           v-tippy
         ></i>
       </label>
+      <label class="checkbox-control mt8">
+        <input
+          type="checkbox"
+          class="form-control"
+          :disabled="!streamEnabled"
+          :checked="!streamMuted"
+          @change="toggle('streamMuted')"
+        />
+        <div></div>
+        <span>Sound</span>
+        <i
+          class="icon-info ml8"
+          title="The trades panes' sounds for the streamed trades (bigger threshold, stronger sound). Follows the general sound setting and volume."
+          v-tippy
+        ></i>
+      </label>
     </div>
     <ToggableSection
       class="thresholds"
@@ -105,6 +121,10 @@ export default class ChartStreamSettings extends Vue {
 
   get streamEnabled() {
     return this.paneState.streamEnabled
+  }
+
+  get streamMuted() {
+    return this.paneState.streamMuted
   }
 
   get streamShowTrades() {

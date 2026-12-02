@@ -80,6 +80,8 @@ export interface ChartPaneState {
   streamEnabled: boolean
   streamShowTrades: boolean
   streamShowLiquidations: boolean
+  // the stream's own sounds (same as the trades panes), off by default
+  streamMuted: boolean
   streamThresholds: Threshold[]
   streamLiquidations: Threshold[]
 }
@@ -108,6 +110,7 @@ const state = {
   streamEnabled: true,
   streamShowTrades: true,
   streamShowLiquidations: true,
+  streamMuted: true,
   streamThresholds: [],
   streamLiquidations: []
 } as ChartPaneState
@@ -122,6 +125,10 @@ const actions = {
       Vue.set(state, 'streamEnabled', true)
       Vue.set(state, 'streamShowTrades', true)
       Vue.set(state, 'streamShowLiquidations', true)
+    }
+
+    if (typeof state.streamMuted !== 'boolean') {
+      Vue.set(state, 'streamMuted', true)
     }
 
     if (!state.streamThresholds || state.streamThresholds.length < 2) {

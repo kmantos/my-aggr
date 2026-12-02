@@ -24,8 +24,10 @@
 </template>
 
 <script lang="ts">
-import { Component, Prop, Vue } from 'vue-property-decorator'
+import { Component, Prop, Vue, Watch } from 'vue-property-decorator'
 import aggregatorService from '@/services/aggregatorService'
+import audioService, { AudioFunction } from '@/services/audioService'
+import { getThresholdSound } from '@/store/thresholdSounds'
 import { formatAmount, formatMarketPrice } from '@/services/productsService'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 import { Threshold } from '@/store/panesSettings/trades'
@@ -52,6 +54,11 @@ export default class ChartTradesStream extends Vue {
   items = []
 
   private timers: number[] = []
+  // per threshold step, for trades and liquidations (null: no sound)
+  private sounds: {
+    trades: { buy: AudioFunction; sell: AudioFunction }[]
+    liquidations: { buy: AudioFunction; sell: AudioFunction }[]
+  } = null
 
   get paneState(): ChartPaneState {
     return this.$store.state[this.paneId]
@@ -66,8 +73,62 @@ export default class ChartTradesStream extends Vue {
     }, {})
   }
 
+  get soundKey() {
+    const state = this.paneState
+
+    return JSON.stringify([
+      !state.streamMuted && this.$store.state.settings.useAudio,
+      state.streamThresholds.length,
+      state.streamLiquidations.length
+    ])
+  }
+
   mounted() {
     aggregatorService.on('trades', this.onTrades)
+  }
+
+  @Watch('soundKey', { immediate: true })
+  async prepareSounds() {
+    const state = this.paneState
+
+    if (state.streamMuted || !this.$store.state.settings.useAudio) {
+      this.sounds = null
+      return
+    }
+
+    const build = async (liquidation: boolean, count: number) => {
+      const list = []
+
+      for (let i = 0; i < count; i++) {
+        const sound = getThresholdSound(liquidation, i)
+
+        list.push({
+          buy: await audioService.buildAudioFunction(sound.buy, 'buy'),
+          sell: await audioService.buildAudioFunction(sound.sell, 'sell')
+        })
+      }
+
+      return list
+    }
+
+    this.sounds = {
+      trades: await build(false, state.streamThresholds.length),
+      liquidations: await build(true, state.streamLiquidations.length)
+    }
+  }
+
+  // same as the trades panes: the step's sound, louder for bigger amounts
+  playSound(trade: Trade, step: number, thresholds: Threshold[]) {
+    const list =
+      this.sounds &&
+      (trade.liquidation ? this.sounds.liquidations : this.sounds.trades)
+    const sound = list && list[Math.min(step, list.length - 1)]
+
+    if (sound && sound[trade.side]) {
+      const significant = thresholds[Math.min(1, thresholds.length - 1)]
+
+      sound[trade.side](audioService, trade.amount / significant.amount)
+    }
   }
 
   beforeDestroy() {
@@ -97,16 +158,20 @@ export default class ChartTradesStream extends Vue {
         continue
       }
 
-      const level = this.getLevel(trade.amount, thresholds)
+      const step = this.getStep(trade.amount, thresholds)
 
-      if (level !== null) {
-        this.add(trade, level)
+      if (step !== null) {
+        this.add(
+          trade,
+          thresholds.length > 1 ? step / (thresholds.length - 1) : 1
+        )
+        this.playSound(trade, step, thresholds)
       }
     }
   }
 
-  // 0 (first threshold) to 1 (last one), null when not shown
-  getLevel(amount: number, thresholds: Threshold[]) {
+  // index of the threshold reached, null when not shown
+  getStep(amount: number, thresholds: Threshold[]) {
     const last = thresholds[thresholds.length - 1]
 
     if (amount < thresholds[0].amount || (last.max && amount > last.amount)) {
@@ -121,7 +186,7 @@ export default class ChartTradesStream extends Vue {
       }
     }
 
-    return thresholds.length > 1 ? step / (thresholds.length - 1) : 1
+    return step
   }
 
   // market decimals when known, else same rule as the price axis
