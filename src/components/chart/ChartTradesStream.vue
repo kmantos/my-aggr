@@ -291,10 +291,27 @@ export default class ChartTradesStream extends Vue {
   }
 }
 
-// in: flash of the side color (like the trades panes' glow, 400ms);
-// out: fade; the others glide up
+// in: like a live chat message: the pill grows from nothing at the bottom
+// (smoothly pushing the others up), fades in and flashes its side color;
+// out: fade
 .stream-enter-active {
-  animation: stream-flash 0.4s ease-out;
+  overflow: hidden;
+  animation: stream-in 0.35s ease-out, stream-flash 0.6s ease-out;
+}
+
+@keyframes stream-in {
+  from {
+    max-height: 0;
+    margin-top: -0.375em;
+    padding-top: 0;
+    padding-bottom: 0;
+    opacity: 0;
+  }
+
+  to {
+    max-height: 3em;
+    opacity: 1;
+  }
 }
 
 @keyframes stream-flash {
