@@ -136,13 +136,17 @@ export default class ChartStats extends Vue {
 </script>
 
 <style lang="scss" scoped>
-// shown while the mouse is over the pane (on touch screens: after tapping
-// the pane, until tapping elsewhere)
+// part of the header: shown whenever the pane name is (always, or on hover
+// with "Auto hide names")
 .chart-stats {
-  display: none;
+  display: inline-flex;
 
-  .pane:hover &,
-  .pane.-pinned & {
+  #app.-auto-hide-headers.-auto-hide-names & {
+    display: none;
+  }
+
+  #app.-auto-hide-headers.-auto-hide-names .pane:hover &,
+  #app.-auto-hide-headers.-auto-hide-names .pane.-pinned & {
     display: inline-flex;
   }
 

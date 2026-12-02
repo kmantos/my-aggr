@@ -11,7 +11,7 @@
         :key="favorite.value"
         @click="selectTimeframe($event, favorite.value)"
         title="Maintain shift key to change timeframe on all panes"
-        class="btn pane-chart__timeframe -text -cases"
+        class="btn pane-chart__timeframe pane-header__highlight -text -cases"
         :class="{ '-current': favorite.value == timeframe }"
       >
         <span>{{ favorite.label }}</span>
@@ -437,7 +437,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   &__timeframe {
     $timeframe: &;
-    // shown with the rest of the header (hover, or menu open)
+    // shown with the rest of the header (same rule as the pane name)
     opacity: 0.6;
     padding-inline: 0.25em;
 
