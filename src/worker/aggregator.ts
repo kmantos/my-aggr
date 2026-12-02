@@ -394,8 +394,8 @@ class Aggregator {
       this.ctx.postMessage({
         op: 'notice',
         data: {
+          // teal (the app's info color), like the other notices
           id: 'connections',
-          type: 'success',
           timeout: 3000,
           title:
             change < 0
@@ -877,7 +877,6 @@ class Aggregator {
           }
         : {
             id: 'reconnecting',
-            type: 'success',
             timeout: 3000,
             title: 'All exchanges connected ✓'
           }
