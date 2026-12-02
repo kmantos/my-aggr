@@ -238,14 +238,17 @@
       }
 
       // shown with the rest of the header (pane__highlight rule)
+      // touch: wider tap area, but inside the header (no overflow on the
+      // stats row / chart below)
       @media (hover: none), (pointer: coarse) {
-        align-self: flex-start;
+        align-self: stretch;
         min-width: 2.75em;
-        height: 2.25em;
-        border-bottom-left-radius: 0.5em;
+        height: auto;
+        padding-top: 0;
+        padding-bottom: 0;
 
         i {
-          font-size: 1.375em;
+          font-size: 1.125em;
         }
       }
     }
