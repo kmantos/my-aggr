@@ -102,6 +102,8 @@ export interface ChartPaneState {
   streamShowLiquidations: boolean
   // the stream's own sounds (same as the trades panes), off by default
   streamMuted: boolean
+  // seconds a streamed trade stays before fading out
+  streamDuration: number
   streamThresholds: Threshold[]
   streamLiquidations: Threshold[]
 }
@@ -131,6 +133,7 @@ const state = {
   streamShowTrades: true,
   streamShowLiquidations: true,
   streamMuted: true,
+  streamDuration: 4,
   streamThresholds: [],
   streamLiquidations: []
 } as ChartPaneState
@@ -149,6 +152,10 @@ const actions = {
 
     if (typeof state.streamMuted !== 'boolean') {
       Vue.set(state, 'streamMuted', true)
+    }
+
+    if (typeof state.streamDuration !== 'number') {
+      Vue.set(state, 'streamDuration', 4)
     }
 
     if (isMissingOrOld(state.streamThresholds, OLD_STREAM_THRESHOLDS)) {
@@ -426,6 +433,9 @@ const mutations = {
   // component commits these)
   TOGGLE_STREAM_PREFERENCE(state, key: string) {
     state[key] = !state[key]
+  },
+  SET_STREAM_DURATION(state, seconds: number) {
+    state.streamDuration = Math.min(10, Math.max(1, Math.round(+seconds || 4)))
   },
   SET_THRESHOLD_AMOUNT(state, { id, value }) {
     const threshold = this.getters[state._id + '/getThreshold'](id)

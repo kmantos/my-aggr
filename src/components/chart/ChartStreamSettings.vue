@@ -12,7 +12,7 @@
         <span>Live trades stream when the chart is maximized</span>
         <i
           class="icon-info ml8"
-          title="Double tap the chart: trades show up at the bottom left and fade out after 4 seconds (20 at most). Only listens to trades while enabled and maximized."
+          title="Double tap the chart: trades show up at the bottom left and fade out after the duration below (20 at most). Only listens to trades while enabled and maximized."
           v-tippy
         ></i>
       </label>
@@ -32,6 +32,23 @@
           v-tippy
         ></i>
       </label>
+      <div class="form-group mt16">
+        <label>
+          Duration
+          <code class="text-color-base">{{ streamDuration }}s</code>
+        </label>
+        <slider
+          class="mt8"
+          :min="1"
+          :max="10"
+          :step="1"
+          :show-completion="true"
+          :disabled="!streamEnabled"
+          :value="streamDuration"
+          @input="setDuration"
+          @reset="setDuration(4)"
+        ></slider>
+      </div>
     </div>
     <ToggableSection
       class="thresholds"
@@ -102,6 +119,7 @@
 import { Component, Prop, Vue } from 'vue-property-decorator'
 import Thresholds from '@/components/settings/Thresholds.vue'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
+import Slider from '@/components/framework/picker/Slider.vue'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 
 /**
@@ -110,7 +128,7 @@ import { ChartPaneState } from '@/store/panesSettings/chart'
  */
 @Component({
   name: 'ChartStreamSettings',
-  components: { Thresholds, ToggableSection }
+  components: { Thresholds, ToggableSection, Slider }
 })
 export default class ChartStreamSettings extends Vue {
   @Prop({ required: true }) readonly paneId: string
@@ -121,6 +139,14 @@ export default class ChartStreamSettings extends Vue {
 
   get streamEnabled() {
     return this.paneState.streamEnabled
+  }
+
+  get streamDuration() {
+    return this.paneState.streamDuration || 4
+  }
+
+  setDuration(seconds: number) {
+    this.$store.commit(this.paneId + '/SET_STREAM_DURATION', seconds)
   }
 
   get streamMuted() {

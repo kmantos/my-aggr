@@ -37,7 +37,6 @@ import { Threshold } from '@/store/panesSettings/trades'
 import { Trade } from '@/types/types'
 import logos from '@/assets/exchanges'
 
-const LIFETIME = 4000
 const MAX_ITEMS = 20
 
 let uid = 0
@@ -230,7 +229,7 @@ export default class ChartTradesStream extends Vue {
     const timer = window.setTimeout(() => {
       this.timers = this.timers.filter(t => t !== timer)
       this.items = this.items.filter(item => item.id !== id)
-    }, LIFETIME)
+    }, (this.paneState.streamDuration || 4) * 1000)
 
     this.timers.push(timer)
   }
