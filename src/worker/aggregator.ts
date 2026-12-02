@@ -397,10 +397,7 @@ class Aggregator {
           // teal (the app's info color), like the other notices
           id: 'connections',
           timeout: 3000,
-          title:
-            change < 0
-              ? `${this.connectionsCount} connections (${change})`
-              : `${this.connectionsCount} connections ✓`
+          title: `Connected ${this.connectionsCount} markets ✓`
         }
       })
 
@@ -418,7 +415,7 @@ class Aggregator {
         id: 'connections',
         update: true,
         timeout: 0,
-        title: `Connecting ${connected}/${total}…`
+        title: `Connecting ${connected}/${total}`
       }
     })
 
@@ -848,7 +845,7 @@ class Aggregator {
         // same notice updated in place (no flicker on each count)
         update: true,
         timeout: 0,
-        title: `Reconnecting ${total - pending.size}/${total}…`
+        title: `Reconnecting ${total - pending.size}/${total}`
       }
     })
   }
