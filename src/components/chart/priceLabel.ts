@@ -160,9 +160,16 @@ export default class PriceLabel {
       store.state.settings.showCountdown === false ? null : this.getText()
 
     const layout = chartInstance.options().layout
-    const fontSize = layout.fontSize
-    const labelHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
     const scaleWidth = chartInstance.priceScale(side).width()
+    // the axis is sized for its own (rounded) prices: smaller text when the
+    // live price (2 decimals) wouldn't fit in it
+    const fontSize = this.getFittingFontSize(
+      [priceText, countdownText],
+      layout.fontSize,
+      layout.fontFamily,
+      scaleWidth + 1
+    )
+    const labelHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
     const paneHeight =
       this.chart.chartElement.clientHeight - chartInstance.timeScale().height()
     // price row centered on the price line
@@ -198,6 +205,30 @@ export default class PriceLabel {
       background,
       color: this.getContrastColor(background)
     }
+  }
+
+  private getFittingFontSize(
+    texts: string[],
+    fontSize: number,
+    fontFamily: string,
+    maxWidth: number
+  ) {
+    const widest = (size: number) =>
+      Math.max(
+        ...texts
+          .filter(Boolean)
+          .map(text =>
+            this.getLabelWidth(text, `${size}px ${fontFamily}`, size)
+          )
+      ) + 2
+
+    let size = fontSize
+
+    while (size > 8 && widest(size) > maxWidth) {
+      size -= 0.5
+    }
+
+    return size
   }
 
   private getLabelWidth(text: string, font: string, fontSize: number) {
