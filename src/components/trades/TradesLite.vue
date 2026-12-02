@@ -65,7 +65,6 @@ import { getThresholdSound } from '@/store/thresholdSounds'
 import audioService, { AudioFunction } from '../../services/audioService'
 import logos from '@/assets/exchanges'
 import { Trade } from '../../types/types'
-import tradeStream from '@/services/tradeStream'
 import { NUMBERS_FONT_FAMILY } from '../../utils/helpers'
 
 const DEBUG = false
@@ -282,8 +281,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
   }
 
   beforeDestroy() {
-    tradeStream.release(this.paneId)
-
     aggregatorService.off('trades', this.onTrades)
     clearTimeout(this.skeletonTimeout)
     cancelAnimationFrame(this.glowFrame)
@@ -364,20 +361,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
       this.tradesRendering.push(trade)
       added = true
-
-      // a chart is maximized: its live stream overlay gets the row too
-      if (tradeStream.active) {
-        tradeStream.push(this.paneId, {
-          exchange: trade.exchange,
-          pair: trade.pair,
-          price: trade.price,
-          amount: trade.amount,
-          side: trade.side,
-          liquidation: type === TradeType.liquidation,
-          background,
-          color
-        })
-      }
     }
 
     if (added && !this.rendering) {

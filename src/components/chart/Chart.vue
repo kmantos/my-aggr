@@ -103,7 +103,7 @@
     </div>
     <!-- loading: chart area, price axis (right), time axis (bottom) -->
     <!-- maximized (double tap): live trades like a stream chat -->
-    <chart-trades-stream v-if="isMaximized" />
+    <chart-trades-stream v-if="isStreaming" :pane-id="paneId" />
     <div v-if="!hasData" class="pane-chart__skeleton">
       <div class="skeleton pane-chart__skeleton-plot">
         <div class="pane-chart__skeleton-candles">
@@ -217,8 +217,12 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
   // double tapped (full screen): shows the live trades stream
-  get isMaximized() {
-    return tradeStream.state.maximizedPaneId === this.paneId
+  // (and the stream is enabled in the chart settings)
+  get isStreaming() {
+    return (
+      tradeStream.state.maximizedPaneId === this.paneId &&
+      this.$store.state[this.paneId].streamEnabled
+    )
   }
 
   // placeholder candles while loading (fixed gentle path, gray)

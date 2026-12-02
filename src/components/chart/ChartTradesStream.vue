@@ -4,8 +4,11 @@
       v-for="item of items"
       :key="item.id"
       class="trades-stream__item"
-      :class="[item.side === 'buy' ? '-buy' : '-sell', item.liquidation && '-liquidation']"
-      :style="{ '--stream-bg': item.background, '--stream-color': item.color }"
+      :class="[
+        item.side === 'buy' ? '-buy' : '-sell',
+        item.strong && '-strong'
+      ]"
+      :style="{ '--stream-mix': item.mix + '%' }"
     >
       <img
         v-if="item.logo"
@@ -21,9 +24,12 @@
 </template>
 
 <script lang="ts">
-import { Component, Vue } from 'vue-property-decorator'
-import tradeStream, { StreamTrade } from '@/services/tradeStream'
+import { Component, Prop, Vue } from 'vue-property-decorator'
+import aggregatorService from '@/services/aggregatorService'
 import { formatAmount, formatMarketPrice } from '@/services/productsService'
+import { ChartPaneState } from '@/store/panesSettings/chart'
+import { Threshold } from '@/store/panesSettings/trades'
+import { Trade } from '@/types/types'
 import logos from '@/assets/exchanges'
 
 const LIFETIME = 4000
@@ -32,54 +38,117 @@ const MAX_ITEMS = 20
 let uid = 0
 
 /**
- * trades over a maximized chart, like a stream chat: new ones come in at the
- * bottom left, push the others up and fade out after a few seconds
+ * trades over the maximized chart, like a stream chat: new ones come in at
+ * the bottom left, push the others up and fade out after a few seconds.
+ * Listens to the chart's own markets (sources) with its own thresholds
+ * (chart settings > Stream), only while mounted (maximized + enabled)
  */
 @Component({
   name: 'ChartTradesStream'
 })
 export default class ChartTradesStream extends Vue {
+  @Prop({ required: true }) readonly paneId: string
+
   items = []
 
   private timers: number[] = []
 
+  get paneState(): ChartPaneState {
+    return this.$store.state[this.paneId]
+  }
+
+  get markets(): { [market: string]: boolean } {
+    const pane = this.$store.state.panes.panes[this.paneId]
+
+    return (pane ? pane.markets : []).reduce((output, market) => {
+      output[market] = true
+      return output
+    }, {})
+  }
+
   mounted() {
-    tradeStream.on(this.onTrade)
+    aggregatorService.on('trades', this.onTrades)
   }
 
   beforeDestroy() {
-    tradeStream.off(this.onTrade)
+    aggregatorService.off('trades', this.onTrades)
 
     for (const timer of this.timers) {
       clearTimeout(timer)
     }
   }
 
+  onTrades(trades: Trade[]) {
+    const markets = this.markets
+    const state = this.paneState
+
+    for (let i = 0; i < trades.length; i++) {
+      const trade = trades[i]
+
+      if (!markets[trade.exchange + ':' + trade.pair]) {
+        continue
+      }
+
+      const thresholds = trade.liquidation
+        ? state.streamShowLiquidations && state.streamLiquidations
+        : state.streamShowTrades && state.streamThresholds
+
+      if (!thresholds || !thresholds.length) {
+        continue
+      }
+
+      const level = this.getLevel(trade.amount, thresholds)
+
+      if (level !== null) {
+        this.add(trade, level)
+      }
+    }
+  }
+
+  // 0 (first threshold) to 1 (last one), null when not shown
+  getLevel(amount: number, thresholds: Threshold[]) {
+    const last = thresholds[thresholds.length - 1]
+
+    if (amount < thresholds[0].amount || (last.max && amount > last.amount)) {
+      return null
+    }
+
+    let step = 0
+
+    for (let i = 1; i < thresholds.length; i++) {
+      if (amount >= thresholds[i].amount) {
+        step = i
+      }
+    }
+
+    return thresholds.length > 1 ? step / (thresholds.length - 1) : 1
+  }
+
   // market decimals when known, else same rule as the price axis
-  formatPrice(trade: StreamTrade) {
-    const label = formatMarketPrice(
-      trade.price,
-      trade.exchange + ':' + trade.pair
-    )
+  formatPrice(trade: Trade) {
+    const price = trade.avgPrice || trade.price
+    const label = formatMarketPrice(price, trade.exchange + ':' + trade.pair)
 
     if (typeof label === 'string') {
       return label
     }
 
-    return (+trade.price).toFixed(trade.price >= 1000 ? 0 : 2)
+    return (+price).toFixed(price >= 1000 ? 0 : 2)
   }
 
-  onTrade(trade: StreamTrade) {
+  add(trade: Trade, level: number) {
     const id = ++uid
 
     this.items.push({
       id,
       side: trade.side,
-      liquidation: trade.liquidation,
-      background: trade.background,
-      color: trade.color,
+      liquidation: !!trade.liquidation,
+      // bigger thresholds: stronger background
+      mix: Math.round(18 + level * 50),
+      strong: level >= 0.66,
       logo: logos[trade.exchange],
-      amountLabel: '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
+      amountLabel:
+        '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
       priceLabel: this.formatPrice(trade)
     })
 
@@ -123,8 +192,25 @@ export default class ChartTradesStream extends Vue {
     font-family: var(--font-numbers);
     font-size: 0.875em;
     white-space: nowrap;
-    color: var(--stream-color);
-    background-color: var(--stream-bg);
+    color: var(--stream-side);
+    background-color: color-mix(
+      in srgb,
+      var(--stream-side) var(--stream-mix),
+      var(--theme-background-o75)
+    );
+
+    &.-buy {
+      --stream-side: var(--theme-buy-base);
+    }
+
+    &.-sell {
+      --stream-side: var(--theme-sell-base);
+    }
+
+    // the biggest ones: white text on a strong background
+    &.-strong {
+      color: #fff;
+    }
     backdrop-filter: var(--glass);
     box-shadow: 0 0 0 1px var(--border-soft);
   }

@@ -10,6 +10,7 @@
         <tab name="sources">Sources</tab>
         <tab name="indicators">Indicators</tab>
         <tab name="alerts">Alerts</tab>
+        <tab name="stream">Stream</tab>
       </tabs>
     </template>
     <pane-general-settings
@@ -57,6 +58,10 @@
       v-else-if="tab === 'indicators'"
       :pane-id="paneId"
     />
+    <chart-stream-settings
+      v-else-if="tab === 'stream'"
+      :pane-id="paneId"
+    />
     <chart-alerts v-else :pane-id="paneId" />
   </Dialog>
 </template>
@@ -66,6 +71,7 @@ import DialogMixin from '../../mixins/dialogMixin'
 import PaneDialogMixin from '../../mixins/paneDialogMixin'
 import ChartAlerts from './ChartAlerts.vue'
 import ChartIndicatorsSettings from './ChartIndicatorsSettings.vue'
+import ChartStreamSettings from './ChartStreamSettings.vue'
 import Slider from '@/components/framework/picker/Slider.vue'
 import paneActions from '@/utils/paneActions'
 import {
@@ -76,7 +82,12 @@ import {
 } from './options'
 
 export default {
-  components: { ChartAlerts, ChartIndicatorsSettings, Slider },
+  components: {
+    ChartAlerts,
+    ChartIndicatorsSettings,
+    ChartStreamSettings,
+    Slider
+  },
   mixins: [DialogMixin, PaneDialogMixin],
   data: () => ({
     defaultZoom: DEFAULT_ZOOM,

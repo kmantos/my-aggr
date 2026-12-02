@@ -18,6 +18,19 @@ import Vue from 'vue'
 import { MutationTree, ActionTree, GetterTree, Module } from 'vuex'
 import { ModulesState } from '..'
 import merge from 'lodash.merge'
+import { parseAmount } from '@/utils/helpers'
+import { Threshold } from './trades'
+
+// live trades stream over the maximized chart: default thresholds
+const DEFAULT_STREAM_THRESHOLDS = [100000, 250000, 500000, 1000000]
+const DEFAULT_STREAM_LIQUIDATIONS = [10000, 25000, 50000, 100000]
+
+function getDefaultStreamThresholds(amounts: number[]): Threshold[] {
+  return amounts.map(amount => ({ id: randomString(8), amount }))
+}
+
+// the stream's 2 lists (the thresholds component edits them by "type")
+export type StreamThresholdsType = 'streamThresholds' | 'streamLiquidations'
 
 export interface PriceScaleSettings {
   scaleMargins?: PriceScaleMargins
@@ -63,9 +76,19 @@ export interface ChartPaneState {
   timeframe: number
   indicatorsErrors: { [indicatorId: string]: string }
   barSpacing: number
+  // live trades stream when the chart is maximized (double tap)
+  streamEnabled: boolean
+  streamShowTrades: boolean
+  streamShowLiquidations: boolean
+  streamThresholds: Threshold[]
+  streamLiquidations: Threshold[]
 }
 
-const getters = {} as GetterTree<ChartPaneState, ModulesState>
+const getters = {
+  getThreshold: state => (id: string) =>
+    (state.streamThresholds || []).find(t => t.id === id) ||
+    (state.streamLiquidations || []).find(t => t.id === id)
+} as GetterTree<ChartPaneState, ModulesState>
 
 const state = {
   indicatorsErrors: {},
@@ -81,13 +104,41 @@ const state = {
   },
   layouting: false,
   timeframe: 60,
-  barSpacing: null
+  barSpacing: null,
+  streamEnabled: true,
+  streamShowTrades: true,
+  streamShowLiquidations: true,
+  streamThresholds: [],
+  streamLiquidations: []
 } as ChartPaneState
 
 const actions = {
   async boot({ state }) {
     state.indicatorsErrors = {} // let chart recalculate potential errors
     state.layouting = false // start without layouting overlay
+
+    // charts saved before the stream existed: default stream settings
+    if (typeof state.streamEnabled !== 'boolean') {
+      Vue.set(state, 'streamEnabled', true)
+      Vue.set(state, 'streamShowTrades', true)
+      Vue.set(state, 'streamShowLiquidations', true)
+    }
+
+    if (!state.streamThresholds || state.streamThresholds.length < 2) {
+      Vue.set(
+        state,
+        'streamThresholds',
+        getDefaultStreamThresholds(DEFAULT_STREAM_THRESHOLDS)
+      )
+    }
+
+    if (!state.streamLiquidations || state.streamLiquidations.length < 2) {
+      Vue.set(
+        state,
+        'streamLiquidations',
+        getDefaultStreamThresholds(DEFAULT_STREAM_LIQUIDATIONS)
+      )
+    }
 
     const indicatorsIds = Object.keys(state.indicators)
 
@@ -344,6 +395,43 @@ const actions = {
 } as ActionTree<ChartPaneState, ModulesState>
 
 const mutations = {
+  // stream settings (names shared with the trades panes: the thresholds
+  // component commits these)
+  TOGGLE_STREAM_PREFERENCE(state, key: string) {
+    state[key] = !state[key]
+  },
+  SET_THRESHOLD_AMOUNT(state, { id, value }) {
+    const threshold = this.getters[state._id + '/getThreshold'](id)
+
+    if (threshold) {
+      threshold.amount = parseAmount(value)
+    }
+  },
+  TOGGLE_THRESHOLD_MAX(state, id) {
+    const threshold = this.getters[state._id + '/getThreshold'](id)
+
+    if (threshold) {
+      Vue.set(threshold, 'max', !threshold.max)
+    }
+  },
+  ADD_THRESHOLD(state, type: StreamThresholdsType) {
+    const list = state[type]
+
+    list.push({
+      id: randomString(8),
+      amount: list[list.length - 1].amount * 2
+    })
+  },
+  DELETE_THRESHOLD(state, id: string) {
+    for (const type of ['streamThresholds', 'streamLiquidations']) {
+      const index = state[type].findIndex(t => t.id === id)
+
+      if (index !== -1) {
+        state[type].splice(index, 1)
+        return
+      }
+    }
+  },
   SET_INDICATOR_SERIES(state, { id, series }) {
     state.indicators[id].series = series
   },
