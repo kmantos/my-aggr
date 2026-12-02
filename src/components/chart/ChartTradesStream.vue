@@ -8,7 +8,10 @@
         item.side === 'buy' ? '-buy' : '-sell',
         item.strong && '-strong'
       ]"
-      :style="{ '--stream-mix': item.mix + '%' }"
+      :style="{
+        '--stream-mix': item.mix + '%',
+        '--stream-flash': item.flash + '%'
+      }"
     >
       <img
         v-if="item.logo"
@@ -210,6 +213,8 @@ export default class ChartTradesStream extends Vue {
       liquidation: !!trade.liquidation,
       // bigger thresholds: stronger background
       mix: Math.round(18 + level * 50),
+      // flash on arrival (like the trades panes' glow), stronger when bigger
+      flash: Math.min(100, Math.round(18 + level * 50 + 20 + level * 25)),
       strong: level >= 0.66,
       logo: logos[trade.exchange],
       amountLabel:
@@ -301,14 +306,22 @@ export default class ChartTradesStream extends Vue {
   }
 }
 
-// in: slide from the left; out: fade; the others glide up
+// in: flash of the side color (like the trades panes' glow, 400ms);
+// out: fade; the others glide up
 .stream-enter-active {
-  transition: transform 0.25s ease-out, opacity 0.25s ease-out;
+  animation: stream-flash 0.4s ease-out;
 }
 
-.stream-enter {
-  opacity: 0;
-  transform: translateX(-1.5em);
+@keyframes stream-flash {
+  from {
+    background-color: color-mix(
+      in srgb,
+      var(--stream-side) var(--stream-flash),
+      var(--theme-background-o75)
+    );
+    box-shadow: 0 0 0.75em
+      color-mix(in srgb, var(--stream-side) 60%, transparent);
+  }
 }
 
 .stream-leave-active {
