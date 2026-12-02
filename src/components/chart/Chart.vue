@@ -101,10 +101,14 @@
         A
       </button>
     </div>
+    <!-- loading: chart area, price axis (right), time axis (bottom) -->
     <div v-if="!hasData" class="pane-chart__skeleton">
       <div class="skeleton pane-chart__skeleton-plot"></div>
-      <div class="pane-chart__skeleton-axis">
+      <div class="pane-chart__skeleton-axis -price">
         <div v-for="n in 6" :key="n" class="skeleton"></div>
+      </div>
+      <div class="pane-chart__skeleton-axis -time">
+        <div v-for="n in 5" :key="n" class="skeleton"></div>
       </div>
     </div>
   </div>
@@ -572,27 +576,47 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   font-variant-numeric: tabular-nums;
 }
 
+// grid like the chart: plot | price axis, time axis under the plot (the
+// bottom right corner stays empty)
 .pane-chart__skeleton {
   position: absolute;
   inset: 2.5em 0.75em 0.75em 0.75em;
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 3.5em;
+  grid-template-rows: 1fr 0.75em;
   gap: 0.75em;
   z-index: 2;
   pointer-events: none;
 
   &-plot {
-    flex-grow: 1;
+    grid-column: 1;
+    grid-row: 1;
     opacity: 0.6;
   }
 
   &-axis {
-    width: 3.5em;
     display: flex;
-    flex-direction: column;
     justify-content: space-around;
 
-    .skeleton {
-      height: 0.75em;
+    &.-price {
+      grid-column: 2;
+      grid-row: 1;
+      flex-direction: column;
+
+      .skeleton {
+        height: 0.75em;
+      }
+    }
+
+    &.-time {
+      grid-column: 1;
+      grid-row: 2;
+      align-items: center;
+
+      .skeleton {
+        width: 2.75em;
+        height: 0.75em;
+      }
     }
   }
 }
