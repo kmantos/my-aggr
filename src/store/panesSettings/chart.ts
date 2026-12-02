@@ -21,12 +21,32 @@ import merge from 'lodash.merge'
 import { parseAmount } from '@/utils/helpers'
 import { Threshold } from './trades'
 
-// live trades stream over the maximized chart: default thresholds
-const DEFAULT_STREAM_THRESHOLDS = [100000, 250000, 500000, 1000000]
-const DEFAULT_STREAM_LIQUIDATIONS = [10000, 25000, 50000, 100000]
+import defaultThresholds from '@/store/defaultThresholds.json'
+
+// live trades stream over the maximized chart: same default thresholds as
+// the trades panes
+const DEFAULT_STREAM_THRESHOLDS = defaultThresholds.thresholds.map(
+  t => t.amount
+)
+const DEFAULT_STREAM_LIQUIDATIONS = defaultThresholds.liquidations.map(
+  t => t.amount
+)
+
+// the first stream defaults: charts still on them get the new ones
+const OLD_STREAM_THRESHOLDS = [100000, 250000, 500000, 1000000]
+const OLD_STREAM_LIQUIDATIONS = [10000, 25000, 50000, 100000]
 
 function getDefaultStreamThresholds(amounts: number[]): Threshold[] {
   return amounts.map(amount => ({ id: randomString(8), amount }))
+}
+
+function isMissingOrOld(list: Threshold[], old: number[]) {
+  return (
+    !list ||
+    list.length < 2 ||
+    (list.length === old.length &&
+      list.every((t, i) => t.amount === old[i] && !t.max))
+  )
 }
 
 // the stream's 2 lists (the thresholds component edits them by "type")
@@ -131,7 +151,7 @@ const actions = {
       Vue.set(state, 'streamMuted', true)
     }
 
-    if (!state.streamThresholds || state.streamThresholds.length < 2) {
+    if (isMissingOrOld(state.streamThresholds, OLD_STREAM_THRESHOLDS)) {
       Vue.set(
         state,
         'streamThresholds',
@@ -139,7 +159,7 @@ const actions = {
       )
     }
 
-    if (!state.streamLiquidations || state.streamLiquidations.length < 2) {
+    if (isMissingOrOld(state.streamLiquidations, OLD_STREAM_LIQUIDATIONS)) {
       Vue.set(
         state,
         'streamLiquidations',
