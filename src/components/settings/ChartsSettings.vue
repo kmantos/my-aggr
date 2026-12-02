@@ -127,7 +127,7 @@
           Trades aggregation
           <code class="text-color-base" v-text="aggregationLengthLabel"></code>
           <i
-            class="icon-info"
+            class="icon-info ml8"
             v-tippy="{ followCursor: true, distance: 32 }"
             :title="aggregationHelp"
           ></i>
