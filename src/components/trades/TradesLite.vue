@@ -1,5 +1,9 @@
 <template>
-  <div class="pane-trades" @mouseenter="bindScroll">
+  <div
+    class="pane-trades"
+    @mouseenter="onMouseEnter"
+    @mouseleave="onMouseLeave"
+  >
     <pane-header
       :paneId="paneId"
       ref="paneHeader"
@@ -185,8 +189,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
     canvas: HTMLCanvasElement
   }
 
-  private scrollHandler: (event) => void
-  private blurHandler: (event) => void
+  // hovering the pane pauses new trades (setting); scrolling back in the
+  // history (offset > 0) also keeps new trades waiting, until back on top
+  private hoverPaused = false
+  private touchStart: { y: number; offset: number } = null
 
   created() {
     this._onStoreMutation = this.$store.subscribe(mutation => {
@@ -245,6 +251,16 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.$nextTick(this.prepareEverything)
 
     aggregatorService.on('trades', this.onTrades)
+
+    // scrolling works whatever the pause setting (wheel and touch)
+    this.$el.addEventListener('wheel', this.onWheel, { passive: false })
+    this.$el.addEventListener('touchstart', this.onTouchStart, {
+      passive: true
+    })
+    this.$el.addEventListener('touchmove', this.onTouchMove, {
+      passive: false
+    })
+    this.$el.addEventListener('touchend', this.onTouchEnd)
   }
 
   async prepareEverything() {
@@ -265,9 +281,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
     this._onStoreMutation()
 
-    if (this.blurHandler) {
-      this.onBlur()
-    }
+    this.$el.removeEventListener('wheel', this.onWheel)
+    this.$el.removeEventListener('touchstart', this.onTouchStart)
+    this.$el.removeEventListener('touchmove', this.onTouchMove)
+    this.$el.removeEventListener('touchend', this.onTouchEnd)
   }
 
   onTrades(trades: Trade[]) {
@@ -853,8 +870,9 @@ export default class TradesLite extends Mixins(PaneMixin) {
   }
 
   renderTradesBatch() {
-    if (this.paused) {
-      this.paused = this.tradesRendering.length
+    if (this.hoverPaused || this.offset >= 1) {
+      // new trades wait (shown once live again)
+      this.paused = 1
       this.rendering = false
       return
     }
@@ -1145,60 +1163,109 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.ctx.resetTransform()
   }
 
-  onBlur() {
-    this.$el.removeEventListener('mouseleave', this.blurHandler)
-    this.$el.removeEventListener('wheel', this.scrollHandler)
-    delete this.scrollHandler
-    delete this.blurHandler
-    this.paused = 0
-    this.offset = 0
-    this.limit = this.maxLines
-    this.renderHistory()
-    this.renderTradesBatch()
-  }
-
-  onScroll(event) {
-    event.preventDefault()
-
-    const direction = Math.sign(event.deltaY) * (event.shiftKey ? 2 : 1)
-
-    const offset = Math.max(
-      0,
-      Math.min(this.tradesHistory.length, this.offset + direction)
-    )
-    const limit = Math.min(
-      this.tradesHistory.length,
-      Math.max(offset + this.maxLines, this.limit + direction)
-    )
-
-    const redraw = Math.round(offset) !== Math.round(this.offset)
-
-    this.paused = offset
-    this.offset = offset
-    this.limit = limit
-
-    if (redraw) {
-      this.renderHistory()
-    }
-  }
-
-  bindScroll() {
-    if (this.scrollHandler) {
-      this.onBlur()
-      return
-    }
-
+  onMouseEnter() {
     // setting (default: on for PC, off for phones / car screens)
     if (!this.$store.state.settings.pauseTradesOnHover) {
       return
     }
 
+    this.hoverPaused = true
     this.paused = 1
+  }
 
-    this.blurHandler = this.onBlur.bind(this)
-    this.scrollHandler = this.onScroll.bind(this)
-    this.$el.addEventListener('wheel', this.scrollHandler)
-    this.$el.addEventListener('mouseleave', this.blurHandler)
+  // leaving the pane: back to live (top of the list)
+  onMouseLeave() {
+    this.hoverPaused = false
+
+    if (this.offset) {
+      this.offset = 0
+      this.limit = this.maxLines
+      this.renderHistory()
+    }
+
+    this.resume()
+  }
+
+  resume() {
+    if (this.hoverPaused || this.offset >= 1) {
+      return
+    }
+
+    this.paused = 0
+    this.renderTradesBatch()
+  }
+
+  // height of a row on screen (css px)
+  getRowHeight() {
+    return (
+      (this.lineHeight + this.paddingTop * 2 + 3 * this.pxRatio) /
+        this.pxRatio || 20
+    )
+  }
+
+  // rows > 0: older trades, rows < 0: back towards the newest
+  scrollBy(rows: number) {
+    const offset = Math.max(
+      0,
+      Math.min(this.tradesHistory.length - 1, this.offset + rows)
+    )
+
+    if (offset === this.offset) {
+      return
+    }
+
+    this.offset = offset
+    this.limit = Math.min(
+      this.tradesHistory.length,
+      Math.max(offset + this.maxLines, this.limit)
+    )
+
+    if (offset >= 1 || this.hoverPaused) {
+      this.paused = 1
+    }
+
+    this.renderHistory()
+
+    if (!offset) {
+      this.resume()
+    }
+  }
+
+  onWheel(event: WheelEvent) {
+    event.preventDefault()
+
+    // lines (some browsers) or pixels: a mouse notch is a few rows
+    const rows =
+      event.deltaMode === 1
+        ? Math.round(event.deltaY)
+        : Math.sign(event.deltaY) *
+          Math.max(1, Math.round(Math.abs(event.deltaY) / this.getRowHeight()))
+
+    this.scrollBy(rows * (event.shiftKey ? 2 : 1))
+  }
+
+  onTouchStart(event: TouchEvent) {
+    this.touchStart = { y: event.touches[0].clientY, offset: this.offset }
+  }
+
+  // drag the list up: older trades
+  onTouchMove(event: TouchEvent) {
+    if (!this.touchStart || event.touches.length !== 1) {
+      return
+    }
+
+    const rows = Math.round(
+      (this.touchStart.y - event.touches[0].clientY) / this.getRowHeight()
+    )
+
+    if (rows || this.offset !== this.touchStart.offset) {
+      event.preventDefault()
+      this.scrollBy(this.touchStart.offset + rows - this.offset)
+    }
+  }
+
+  onTouchEnd() {
+    this.touchStart = null
   }
 
   // logo rendered once into a small canvas (loads asynchronously)
