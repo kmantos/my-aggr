@@ -268,9 +268,6 @@ export default class ChartControl {
         return
       }
 
-      // remember zoom (shown in the chart settings)
-      this.chart.savePosition()
-
       if (
         this.chart.type !== 'time' ||
         this.chart.chartCache.cacheRange.from === null

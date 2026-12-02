@@ -115,6 +115,7 @@ import { Component, Mixins } from 'vue-property-decorator'
 
 import paneActions from '@/utils/paneActions'
 import Chart from './chart'
+import { DEFAULT_BAR_SPACING, DEFAULT_ZOOM } from './options'
 import { formatAmount } from '@/services/productsService'
 
 import { getTimeframeForHuman, sleep } from '@/utils/helpers'
@@ -366,10 +367,12 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
     try {
       // scrolled back in time: negative position
-      // "»" is on only at its own reset state: latest candles and the
-      // default candle width (zooming in or out turns it off)
+      // "»" is on only at its own reset state: latest candles and the zoom
+      // set in the chart settings (wheel zooming in or out turns it off)
       const timeScale = chart.timeScale()
-      const defaultSpacing = timeScale.options().barSpacing
+      const defaultSpacing =
+        this.$store.state[this.paneId].barSpacing ||
+        DEFAULT_ZOOM * DEFAULT_BAR_SPACING
       const spacing = this.chart.getBarSpacing(
         timeScale.getVisibleLogicalRange()
       )

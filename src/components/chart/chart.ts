@@ -2528,20 +2528,6 @@ export default class Chart {
     await this.fetch(rangeToFetch)
   }
 
-  savePosition() {
-    // current candle width (zoom), options().barSpacing ignores user zoom
-    const barSpacing =
-      Math.round(
-        this.getBarSpacing(
-          this.chartInstance.timeScale().getVisibleLogicalRange()
-        ) * 1000
-      ) / 1000
-
-    if (barSpacing && barSpacing !== store.state[this.paneId].barSpacing) {
-      store.commit(this.paneId + '/SET_BAR_SPACING', barSpacing)
-    }
-  }
-
   /**
    * zoom = candle width relative to DEFAULT_BAR_SPACING (1x)
    * @param zoom ex: 2 for candles twice as wide as default
