@@ -55,7 +55,7 @@ process.env.VITE_APP_EXCHANGES = [
   'HYPERLIQUID'
 ]
 
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = {
     ...process.env,
     ...loadEnv(mode, process.cwd(), '')
@@ -83,7 +83,11 @@ export default defineConfig(({ mode }) => {
       svgLoader({
         defaultImport: 'url' // 👈
       }),
-      monacoEditorPlugin.default({}),
+      // script editor: base worker + typescript (javascript checks and
+      // suggestions); no html / css / json workers
+      monacoEditorPlugin.default({
+        languageWorkers: ['editorWorkerService', 'typescript']
+      }),
       coinIcons(),
       {
         name: 'version-json',
@@ -96,10 +100,11 @@ export default defineConfig(({ mode }) => {
           })
         }
       }
-      // Add the terser plugin for production builds to remove console.log
     ],
+    // esbuild minifies (much faster than terser), console.* removed in builds
+    esbuild: command === 'build' ? { drop: ['console', 'debugger'] } : {},
     build: {
-      minify: 'terser',
+      minify: 'esbuild',
       rollupOptions: {
         output: {
           // content hashes: every changed file gets a new name on each
@@ -107,11 +112,6 @@ export default defineConfig(({ mode }) => {
           entryFileNames: `[name].[hash].js`,
           chunkFileNames: `[name].[hash].js`,
           assetFileNames: `[name].[hash].[ext]`
-        }
-      },
-      terserOptions: {
-        compress: {
-          drop_console: true
         }
       }
     },

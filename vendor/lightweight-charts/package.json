@@ -1,0 +1,25 @@
+{
+  "name": "lightweight-charts",
+  "version": "4.1.0",
+  "private": true,
+  "description": "Modified lightweight-charts build used by the charts (kept in the repository)",
+  "module": "dist/lightweight-charts.production.mjs",
+  "main": "dist/lightweight-charts.production.mjs",
+  "types": "dist/typings.d.ts",
+  "exports": {
+    "./package.json": "./package.json",
+    ".": {
+      "development": {
+        "types": "./dist/typings.d.ts",
+        "import": "./dist/lightweight-charts.development.mjs"
+      },
+      "default": {
+        "types": "./dist/typings.d.ts",
+        "import": "./dist/lightweight-charts.production.mjs"
+      }
+    }
+  },
+  "dependencies": {
+    "fancy-canvas": "2.1.0"
+  }
+}
