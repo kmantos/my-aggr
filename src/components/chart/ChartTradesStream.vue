@@ -4,14 +4,7 @@
       v-for="item of items"
       :key="item.id"
       class="trades-stream__item"
-      :class="[
-        item.side === 'buy' ? '-buy' : '-sell',
-        item.strong && '-strong'
-      ]"
-      :style="{
-        '--stream-mix': item.mix + '%',
-        '--stream-flash': item.flash + '%'
-      }"
+      :class="item.side === 'buy' ? '-buy' : '-sell'"
     >
       <img
         v-if="item.logo"
@@ -163,10 +156,7 @@ export default class ChartTradesStream extends Vue {
       const step = this.getStep(trade.amount, thresholds)
 
       if (step !== null) {
-        this.add(
-          trade,
-          thresholds.length > 1 ? step / (thresholds.length - 1) : 1
-        )
+        this.add(trade)
         this.playSound(trade, step, thresholds)
       }
     }
@@ -203,18 +193,13 @@ export default class ChartTradesStream extends Vue {
     return (+price).toFixed(price >= 1000 ? 0 : 2)
   }
 
-  add(trade: Trade, level: number) {
+  add(trade: Trade) {
     const id = ++uid
 
     this.items.push({
       id,
       side: trade.side,
       liquidation: !!trade.liquidation,
-      // bigger thresholds: stronger background
-      mix: Math.round(18 + level * 50),
-      // flash on arrival (like the trades panes' glow), stronger when bigger
-      flash: Math.min(100, Math.round(18 + level * 50 + 20 + level * 25)),
-      strong: level >= 0.66,
       logo: logos[trade.exchange],
       amountLabel:
         '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
@@ -269,7 +254,7 @@ export default class ChartTradesStream extends Vue {
     color: var(--stream-side);
     background-color: color-mix(
       in srgb,
-      var(--stream-side) var(--stream-mix),
+      var(--stream-side) 18%,
       var(--theme-background-o75)
     );
 
@@ -281,10 +266,6 @@ export default class ChartTradesStream extends Vue {
       --stream-side: var(--theme-sell-base);
     }
 
-    // the biggest ones: white text on a strong background
-    &.-strong {
-      color: #fff;
-    }
     backdrop-filter: var(--glass);
     box-shadow: 0 0 0 1px var(--border-soft);
   }
@@ -320,7 +301,7 @@ export default class ChartTradesStream extends Vue {
   from {
     background-color: color-mix(
       in srgb,
-      var(--stream-side) var(--stream-flash),
+      var(--stream-side) 55%,
       var(--theme-background-o75)
     );
     box-shadow: 0 0 0.75em
