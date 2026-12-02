@@ -9,7 +9,7 @@
           @change="toggle('streamEnabled')"
         />
         <div></div>
-        <span>Live trades stream when the chart is maximized</span>
+        <span>Live stream trades</span>
         <i
           class="icon-info ml8"
           title="Double tap the chart: trades show up at the bottom left and fade out after the duration below (20 at most). Only listens to trades while enabled and maximized."
