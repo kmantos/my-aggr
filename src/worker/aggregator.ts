@@ -21,6 +21,12 @@ class Aggregator {
   private _connectionChangeNoticeTimeout: number
   private disconnectedExchanges = new Set<string>()
   private disconnectedNoticeTimeout: number
+  // exchanges reconnecting after the page came back (progress notice)
+  private reconnecting: {
+    pending: Set<string>
+    total: number
+    timeout: number
+  } = null
 
   constructor(worker: Worker) {
     this.bindExchanges()
@@ -36,6 +42,7 @@ class Aggregator {
       exchange.on('subscribed', this.onSubscribed.bind(this, exchange.id))
       exchange.on('unsubscribed', this.onUnsubscribed.bind(this, exchange.id))
       exchange.on('error', this.onError.bind(this, exchange.id))
+      exchange.on('open', this.onExchangeOpen.bind(this, exchange))
     }
   }
 
@@ -686,17 +693,91 @@ class Aggregator {
       }
     }
 
-    // one notice for all of them (instead of one per exchange)
-    if (reconnecting.length) {
-      this.ctx.postMessage({
-        op: 'notice',
-        data: {
-          id: 'reconnecting',
-          timeout: 3000,
-          title: `Reconnecting ${reconnecting.join(', ')}`
-        }
-      })
+    if (!reconnecting.length) {
+      return
     }
+
+    // one live notice: "Reconnecting 3/8…", then all connected (or which
+    // ones failed after 20s)
+    if (this.reconnecting) {
+      clearTimeout(this.reconnecting.timeout)
+    }
+
+    this.reconnecting = {
+      pending: new Set(reconnecting),
+      total: reconnecting.length,
+      timeout: setTimeout(
+        () => this.endReconnecting(),
+        20000
+      ) as unknown as number
+    }
+
+    this.noticeReconnecting()
+  }
+
+  onExchangeOpen(exchange) {
+    if (!this.reconnecting || !this.reconnecting.pending.has(exchange.id)) {
+      return
+    }
+
+    // every connection of that exchange is back
+    if (exchange.apis.some(api => api.readyState !== WebSocket.OPEN)) {
+      return
+    }
+
+    this.reconnecting.pending.delete(exchange.id)
+
+    if (this.reconnecting.pending.size) {
+      this.noticeReconnecting()
+    } else {
+      this.endReconnecting()
+    }
+  }
+
+  noticeReconnecting() {
+    const { pending, total } = this.reconnecting
+
+    this.ctx.postMessage({
+      op: 'notice',
+      data: {
+        id: 'reconnecting',
+        // same notice updated in place (no flicker on each count)
+        update: true,
+        timeout: 0,
+        title: `Reconnecting ${total - pending.size}/${total}…`
+      }
+    })
+  }
+
+  endReconnecting() {
+    if (!this.reconnecting) {
+      return
+    }
+
+    const { pending, total, timeout } = this.reconnecting
+    const failed = [...pending]
+
+    clearTimeout(timeout)
+    this.reconnecting = null
+
+    this.ctx.postMessage({
+      op: 'notice',
+      data: failed.length
+        ? {
+            id: 'reconnecting',
+            type: 'error',
+            timeout: 8000,
+            title: `Connected ${total - failed.length}/${total} — ${failed.join(
+              ', '
+            )} failed`
+          }
+        : {
+            id: 'reconnecting',
+            type: 'success',
+            timeout: 3000,
+            title: 'All exchanges connected ✓'
+          }
+    })
   }
 }
 

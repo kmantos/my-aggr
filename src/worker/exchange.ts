@@ -841,11 +841,10 @@ class Exchange extends EventEmitter {
     this.scheduledOperationsDelays = {}
     let isReconecting = false
 
-    for (const api of this.apis) {
-      if (api.readyState == WebSocket.CLOSED) {
-        if (!isReconecting && this.reconnectApi(api)) {
-          isReconecting = true
-        }
+    // every closed connection (copy: reconnecting removes it from the list)
+    for (const api of [...this.apis]) {
+      if (api.readyState == WebSocket.CLOSED && this.reconnectApi(api)) {
+        isReconecting = true
       }
     }
 
