@@ -175,7 +175,6 @@ class HistoricalService {
     }
 
     const isOdd = isOddTimeframe(timeframe)
-    const preferQuoteCurrencySize = store.state.settings.preferQuoteCurrencySize
     const bars: { [time: number]: Bar & { market: string } } = {}
 
     let start = from
@@ -208,8 +207,9 @@ class HistoricalService {
           timeframe,
           isOdd
         )
-        const volume = preferQuoteCurrencySize ? +candle[7] : +candle[5]
-        const buyVolume = preferQuoteCurrencySize ? +candle[10] : +candle[9]
+        // volumes in $ (quote asset)
+        const volume = +candle[7]
+        const buyVolume = +candle[10]
         const buyRatio = volume ? buyVolume / volume : 0.5
         const trades = +candle[8]
 

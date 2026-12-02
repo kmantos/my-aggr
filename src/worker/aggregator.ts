@@ -186,8 +186,7 @@ class Aggregator {
       ? trade.value / trade.size
       : trade.price
 
-    trade.amount =
-      (settings.preferQuoteCurrencySize ? trade.avgPrice : 1) * trade.size
+    trade.amount = trade.avgPrice * trade.size
 
     this.tickers[marketKey].updated = true
     this.tickers[marketKey].volume += trade.amount
@@ -203,8 +202,7 @@ class Aggregator {
   }
 
   processLiquidation(trade: Trade): Trade {
-    trade.amount =
-      (settings.preferQuoteCurrencySize ? trade.price : 1) * trade.size
+    trade.amount = trade.price * trade.size
 
     trade.avgPrice = this.isAggregatedTrade(trade)
       ? trade.value / trade.size

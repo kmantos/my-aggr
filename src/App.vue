@@ -2,7 +2,6 @@
   <div
     v-if="isBooted"
     id="app"
-    :data-prefered-sizing-currency="preferedSizingCurrency"
     :class="{
       '-auto-hide-headers': autoHideHeaders,
       '-auto-hide-names': autoHideNames,
@@ -106,10 +105,6 @@ export default class App extends Vue {
 
   get autoHideNames() {
     return this.$store.state.settings.autoHideNames
-  }
-
-  get preferedSizingCurrency() {
-    return this.$store.state.settings.preferQuoteCurrencySize ? 'quote' : 'base'
   }
 
   async mounted() {

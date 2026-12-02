@@ -1100,6 +1100,12 @@ export const workspaceUpgrades = {
     if (workspace.states.settings) {
       delete workspace.states.settings.calculateSlippage
     }
+  },
+  45: (workspace: Workspace) => {
+    // sizes are always in $ (the base currency option mixed units)
+    if (workspace.states.settings) {
+      delete workspace.states.settings.preferQuoteCurrencySize
+    }
   }
 }
 

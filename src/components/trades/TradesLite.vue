@@ -146,7 +146,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
     [type: string]: { buy: AudioFunction; sell: AudioFunction }[]
   }
 
-  private baseSizingCurrency: boolean
   private filters: {
     [key in TradeType]: boolean
   }
@@ -380,9 +379,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
       [TradeType.trade]: this.$store.state[this.paneId].showTrades,
       [TradeType.liquidation]: this.$store.state[this.paneId].showLiquidations
     }
-
-    this.baseSizingCurrency =
-      !this.$store.state.settings.preferQuoteCurrencySize
 
     if (checkRequirements) {
       // check for unused or missing colors / audio
@@ -1061,9 +1057,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
   drawAmount(trade: Trade, height) {
     this.ctx.textAlign = 'left'
-    const amount = this.baseSizingCurrency
-      ? Math.round(trade.amount * 1e6) / 1e6
-      : formatAmount(trade.amount)
+    const amount = formatAmount(trade.amount)
 
     this.ctx.fillText(
       amount,

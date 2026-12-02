@@ -1,11 +1,11 @@
 $iconpath: '../fonts/';
 @font-face {font-family: "icon";
-  src: url('#{$iconpath}icon.eot?t=1796155375262'); /* IE9*/
-  src: url('#{$iconpath}icon.eot?t=1796155375262#iefix') format('embedded-opentype'), /* IE6-IE8 */
-  url("#{$iconpath}icon.woff2?t=1796155375262") format("woff2"),
-  url("#{$iconpath}icon.woff?t=1796155375262") format("woff"),
-  url('#{$iconpath}icon.ttf?t=1796155375262') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
-  url('#{$iconpath}icon.svg?t=1796155375262#icon') format('svg'); /* iOS 4.1- */
+  src: url('#{$iconpath}icon.eot?t=1796201709056'); /* IE9*/
+  src: url('#{$iconpath}icon.eot?t=1796201709056#iefix') format('embedded-opentype'), /* IE6-IE8 */
+  url("#{$iconpath}icon.woff2?t=1796201709056") format("woff2"),
+  url("#{$iconpath}icon.woff?t=1796201709056") format("woff"),
+  url('#{$iconpath}icon.ttf?t=1796201709056') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
+  url('#{$iconpath}icon.svg?t=1796201709056#icon') format('svg'); /* iOS 4.1- */
 }
 
 [class^="icon-"], [class*=" icon-"] {
@@ -42,7 +42,6 @@ $iconpath: '../fonts/';
 .icon-check:before { content: "\ea04"; }
 .icon-click:before { content: "\ea05"; }
 .icon-cog:before { content: "\ea06"; }
-.icon-coin:before { content: "\ea07"; }
 .icon-copy-paste:before { content: "\ea08"; }
 .icon-cross:before { content: "\ea09"; }
 .icon-dashboard:before { content: "\ea0a"; }

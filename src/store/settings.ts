@@ -19,7 +19,6 @@ import { getTimeframeForHuman } from '@/utils/helpers'
 import { ACCENT_COLOR, isDesktopDevice } from '@/utils/constants'
 
 export interface SettingsState {
-  preferQuoteCurrencySize?: boolean
   aggregationLength?: AggregationLength
   wsProxyUrl: string
   theme?: string
@@ -66,14 +65,6 @@ const actions = {
     aggregatorService.dispatch({
       op: 'configureAggregator',
       data: { key: 'aggregationLength', value: state.aggregationLength }
-    })
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: {
-        key: 'preferQuoteCurrencySize',
-        value: state.preferQuoteCurrencySize
-      }
     })
 
     if (state.wsProxyUrl) {
@@ -302,27 +293,6 @@ const actions = {
 } as ActionTree<SettingsState, ModulesState>
 
 const mutations = {
-  SET_QUOTE_AS_PREFERED_CURRENCY(state, value) {
-    state.preferQuoteCurrencySize = value ? true : false
-
-    aggregatorService.dispatch({
-      op: 'configureAggregator',
-      data: {
-        key: 'preferQuoteCurrencySize',
-        value: state.preferQuoteCurrencySize
-      }
-    })
-
-    this.dispatch('app/showNotice', {
-      type: 'error',
-      icon: 'icon-warning -large pt0',
-      html: true,
-      title: `<div class="ml8"><strong>Reload required</strong><br>A reload is required to change the preferred currency.</div>`,
-      action() {
-        window.location.reload()
-      }
-    })
-  },
   TOGGLE_AGGREGATION(state) {
     const values: AggregationLength[] = [0, 1, 10, 100, 1000, -1]
 

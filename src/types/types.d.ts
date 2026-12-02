@@ -10,7 +10,6 @@ export interface AggregatorPayload {
 
 export interface AggregatorSettings {
   aggregationLength: AggregationLength
-  preferQuoteCurrencySize?: boolean
   wsProxyUrl?: string
 }
 

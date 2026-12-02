@@ -161,33 +161,6 @@
         <p v-if="aggregationLength < 0" class="form-feedback mt4">
           <i class="icon-warning"></i> Processing raw data eats up CPU power
         </p>
-
-        <div class="form-group mt8">
-          <label
-            class="checkbox-control checkbox-control-input -auto"
-            v-tippy="{ placement: 'left', boundary: 'window' }"
-            title="Size display preference"
-          >
-            <input
-              type="checkbox"
-              class="form-control"
-              :checked="preferQuoteCurrencySize"
-              @change="
-                $store.commit(
-                  'settings/SET_QUOTE_AS_PREFERED_CURRENCY',
-                  $event.target.checked
-                )
-              "
-            />
-            <span>Size in</span>
-            <div on="quote currency" off="base currency"></div>
-            <span>
-              <span class="text-success">
-                (<i class="icon-currency"></i>)
-              </span>
-            </span>
-          </label>
-        </div>
       </div>
     </div>
 
@@ -305,10 +278,6 @@ export default {
       }
 
       return this.aggregationLength + 'ms'
-    },
-
-    preferQuoteCurrencySize() {
-      return this.$store.state.settings.preferQuoteCurrencySize
     }
   },
 

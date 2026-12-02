@@ -1,16 +1,9 @@
+// sizes are always in $ (quote currency)
 .icon-currency {
   top: 1px;
   position: relative;
-}
 
-#app {
-  .icon-currency:before {
+  &:before {
     content: $icon-dollar;
-  }
-
-  &[data-prefered-sizing-currency='base'] {
-    .icon-currency:before {
-      content: $icon-coin;
-    }
   }
 }
