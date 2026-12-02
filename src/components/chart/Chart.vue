@@ -153,6 +153,15 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   atRealtime = true
   autoScaled = true
   private axesInterval: number
+  private axesFrame: number
+  private axesEvents = [
+    'wheel',
+    'pointerdown',
+    'pointermove',
+    'pointerup',
+    'dblclick',
+    'touchend'
+  ]
 
   axis = {
     top: 0,
@@ -215,14 +224,21 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
       if (hasData) {
         this.refreshAxisSize()
+        this.scheduleAxesState()
       }
     }
     this.hasData = this.chart.hasData
 
     this.bindAggregator()
 
-    // no event when the user scales the price: checked twice a second
-    this.axesInterval = window.setInterval(() => this.refreshAxesState(), 500)
+    // axis buttons: updated on the next frame after any user action on the
+    // chart (no event when the price scale is dragged), periodic fallback
+    for (const event of this.axesEvents) {
+      this.$refs.chartContainer.addEventListener(event, this.scheduleAxesState, {
+        passive: true
+      })
+    }
+    this.axesInterval = window.setInterval(() => this.refreshAxesState(), 2000)
 
     paneActions.on('restart', this.onRestartAction)
     paneActions.on('zoom', this.onZoomAction)
@@ -237,6 +253,14 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     clearInterval(this.axesInterval)
+    cancelAnimationFrame(this.axesFrame)
+
+    for (const event of this.axesEvents) {
+      this.$refs.chartContainer.removeEventListener(
+        event,
+        this.scheduleAxesState
+      )
+    }
 
     if (this.crosshairInstance) {
       try {
@@ -344,6 +368,21 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     }
   }
 
+  // once per frame at most (mouse moves only count while dragging)
+  scheduleAxesState(event?) {
+    if (
+      this.axesFrame ||
+      (event && event.type === 'pointermove' && !event.buttons)
+    ) {
+      return
+    }
+
+    this.axesFrame = requestAnimationFrame(() => {
+      this.axesFrame = null
+      this.refreshAxesState()
+    })
+  }
+
   refreshAxesState() {
     const chart = this.chart && this.chart.chartInstance
 
@@ -362,6 +401,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       }
 
       chart.subscribeCrosshairMove(this.onCrosshairMove)
+      // zoom / scroll of the time axis: "»" follows on the same frame
+      chart
+        .timeScale()
+        .subscribeVisibleLogicalRangeChange(this.scheduleAxesState)
       this.crosshairInstance = chart
     }
 
