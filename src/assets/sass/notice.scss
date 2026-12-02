@@ -95,9 +95,10 @@
     color: white;
   }
 
+  // success messages (Sound enabled, alert created…): teal too
   &.-success .notice__wrapper {
-    background-color: var(--theme-buy-base);
-    color: var(--theme-buy-color);
+    background-color: $blue;
+    color: white;
   }
 
   p {
