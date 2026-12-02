@@ -12,7 +12,6 @@
     <template v-slot:subheader>
       <tabs :value="tab" @input="tab = $event">
         <tab name="general">General</tab>
-        <tab name="charts">Charts</tab>
         <tab name="data">Data</tab>
         <tab name="workspaces">Workspaces</tab>
         <tab name="status">Status</tab>
@@ -116,8 +115,10 @@
       </div>
     </div>
 
+    <!-- charts (refresh, display) and trades (aggregation) settings -->
     <div v-if="tab === 'data'" class="settings-tab">
-      <div class="settings-section">
+      <charts-settings />
+      <div class="settings-section settings-section--after">
         <div class="settings-section__title">Trades</div>
         <div class="form-group column">
           <label
@@ -162,10 +163,6 @@
           <i class="icon-warning"></i> Processing raw data eats up CPU power
         </p>
       </div>
-    </div>
-
-    <div v-if="tab === 'charts'" class="settings-tab">
-      <charts-settings />
     </div>
 
     <div v-if="tab === 'status'" class="settings-tab">
@@ -478,6 +475,11 @@ export default {
 
 // phones: the update time goes under the name (the "Current" pill keeps
 // its room)
+// the Trades box after the charts boxes (another wrapper: no sibling gap)
+.settings-section--after {
+  margin-top: var(--space-4);
+}
+
 .workspaces__updated {
   &.-below {
     display: none;
