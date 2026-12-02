@@ -248,19 +248,24 @@ export default class ChartTradesStream extends Vue {
   flex-direction: column;
   justify-content: flex-end;
   align-items: flex-start;
-  gap: 0.25em;
+  gap: 0.375em;
   overflow: hidden;
   pointer-events: none;
 
   &__item {
     display: inline-flex;
     align-items: center;
-    gap: 0.5em;
+    gap: 0.625em;
     flex-shrink: 0;
-    padding: 0.25em 0.625em 0.25em 0.5em;
-    border-radius: var(--radius-sm, 4px);
+    padding: 0.375em 0.875em 0.375em 0.625em;
+    border-radius: var(--radius-md, 6px);
     font-family: var(--font-numbers);
-    font-size: 0.875em;
+    font-size: 1.25em;
+
+    // phones: a bit smaller
+    @media screen and (max-width: 600px) {
+      font-size: 1em;
+    }
     white-space: nowrap;
     color: var(--stream-side);
     background-color: color-mix(
@@ -286,8 +291,8 @@ export default class ChartTradesStream extends Vue {
   }
 
   &__logo {
-    width: 1.1em;
-    height: 1.1em;
+    width: 1.2em;
+    height: 1.2em;
   }
 
   &__tag {
