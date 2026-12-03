@@ -1,7 +1,7 @@
 import Exchange from '../exchange'
 
-export default class GATEIO extends Exchange {
-  id = 'GATEIO'
+export default class GATE extends Exchange {
+  id = 'GATE'
   protected endpoints: { [id: string]: any } = {
     PRODUCTS: [
       'https://api.gateio.ws/api/v4/spot/currency_pairs',

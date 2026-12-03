@@ -11,13 +11,13 @@ import BYBIT from './BYBIT.svg'
 import COINBASE from './COINBASE.svg'
 import CRYPTOCOM from './CRYPTOCOM.svg'
 import DERIBIT from './DERIBIT.svg'
-import GATEIO from './GATEIO.svg'
-import HUOBI from './HUOBI.svg'
+import GATE from './GATE.svg'
+import HTX from './HTX.svg'
 import HYPERLIQUID from './HYPERLIQUID.svg'
 import KRAKEN from './KRAKEN.svg'
 import KUCOIN from './KUCOIN.svg'
 import MEXC from './MEXC.svg'
-import OKEX from './OKEX.svg'
+import OKX from './OKX.svg'
 import PHEMEX from './PHEMEX.svg'
 import POLONIEX from './POLONIEX.svg'
 
@@ -27,9 +27,9 @@ export default {
   BINANCE_US,
   BYBIT,
   COINBASE,
-  HUOBI,
+  HTX,
   DERIBIT,
-  OKEX,
+  OKX,
   POLONIEX,
   BITSTAMP,
   PHEMEX,
@@ -39,7 +39,7 @@ export default {
   KUCOIN,
   BITGET,
   BITUNIX,
-  GATEIO,
+  GATE,
   CRYPTOCOM,
   BITMART,
   HYPERLIQUID,

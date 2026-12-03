@@ -18,8 +18,8 @@
         "BINANCE_FUTURES:btcusd_perp",
         "BYBIT:BTCUSDT",
         "BYBIT:BTCUSD",
-        "OKEX:BTC-USDT-SWAP",
-        "OKEX:BTC-USD-SWAP",
+        "OKX:BTC-USDT-SWAP",
+        "OKX:BTC-USD-SWAP",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],
@@ -46,8 +46,8 @@
         "BINANCE_FUTURES:ethusd_perp",
         "BYBIT:ETHUSDT",
         "BYBIT:ETHUSD",
-        "OKEX:ETH-USDT-SWAP",
-        "OKEX:ETH-USD-SWAP",
+        "OKX:ETH-USDT-SWAP",
+        "OKX:ETH-USD-SWAP",
         "DERIBIT:ETH-PERPETUAL"
       ],
       "autoMarkets": {
@@ -112,8 +112,8 @@
         "BINANCE_FUTURES:btcusd_perp",
         "BYBIT:BTCUSDT",
         "BYBIT:BTCUSD",
-        "OKEX:BTC-USDT-SWAP",
-        "OKEX:BTC-USD-SWAP",
+        "OKX:BTC-USDT-SWAP",
+        "OKX:BTC-USD-SWAP",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],
@@ -157,8 +157,8 @@
         "BINANCE_FUTURES:btcusd_perp",
         "BYBIT:BTCUSDT",
         "BYBIT:BTCUSD",
-        "OKEX:BTC-USDT-SWAP",
-        "OKEX:BTC-USD-SWAP",
+        "OKX:BTC-USDT-SWAP",
+        "OKX:BTC-USD-SWAP",
         "DERIBIT:BTC-PERPETUAL",
         "BITFINEX:BTCF0:USTF0"
       ],

@@ -13,13 +13,13 @@ import Bybit from './bybit'
 import Coinbase from './coinbase'
 import CryptoCom from './cryptocom'
 import Deribit from './deribit'
-import Gateio from './gateio'
-import Huobi from './huobi'
+import Gate from './gate'
+import Htx from './htx'
 import Hyperliquid from './hyperliquid'
 import Kraken from './kraken'
 import Kucoin from './kucoin'
 import Mexc from './mexc/mexc'
-import Okex from './okex'
+import Okx from './okx'
 import Phemex from './phemex'
 import Poloniex from './poloniex'
 
@@ -28,12 +28,12 @@ export const exchanges = [
   new BinanceFutures(),
   new BinanceUs(),
   new Kraken(),
-  new Huobi(),
+  new Htx(),
   new Binance(),
   new Bitfinex(),
   new Bitstamp(),
   new Coinbase(),
-  new Okex(),
+  new Okx(),
   new Poloniex(),
   new Deribit(),
   new Bybit(),
@@ -42,7 +42,7 @@ export const exchanges = [
   new Kucoin(),
   new Bitget(),
   new Bitunix(),
-  new Gateio(),
+  new Gate(),
   new CryptoCom(),
   new Bitmart(),
   new Hyperliquid(),

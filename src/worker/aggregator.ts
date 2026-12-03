@@ -1,6 +1,7 @@
 import { AggregatedTrade, Connection, Ticker, Trade } from '@/types/types'
 import { exchanges, getExchangeById } from './exchanges'
 import { getHms, parseMarket } from './helpers/utils'
+import { getExchangeName } from '@/utils/exchangeNames'
 import settings from './settings'
 
 class Aggregator {
@@ -447,7 +448,11 @@ class Aggregator {
     }, {} as { [exchangeId: string]: number })
 
     const failed = Object.keys(byExchange)
-      .map(id => (byExchange[id] > 1 ? `${id} (${byExchange[id]})` : id))
+      .map(id =>
+        byExchange[id] > 1
+          ? `${getExchangeName(id)} (${byExchange[id]})`
+          : getExchangeName(id)
+      )
       .join(', ')
 
     this.ctx.postMessage({
@@ -479,7 +484,7 @@ class Aggregator {
 
       clearTimeout(this.disconnectedNoticeTimeout)
       this.disconnectedNoticeTimeout = setTimeout(() => {
-        const list = [...this.disconnectedExchanges]
+        const list = [...this.disconnectedExchanges].map(getExchangeName)
         this.disconnectedExchanges.clear()
 
         this.ctx.postMessage({
@@ -857,7 +862,7 @@ class Aggregator {
     }
 
     const { pending, total, timeout } = this.reconnecting
-    const failed = [...pending]
+    const failed = [...pending].map(getExchangeName)
 
     clearTimeout(timeout)
     this.reconnecting = null

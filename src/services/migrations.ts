@@ -157,6 +157,25 @@ export const databaseUpgrades = {
       recolorLiquidations(liquidations.options)
       await indicators.put(liquidations)
     }
+  },
+  13: async (db: IDBPDatabase<AggrDB>, tx: IDBPTransaction<AggrDB>) => {
+    // exchanges renamed (OKEX -> OKX, HUOBI -> HTX, GATEIO -> GATE): indicators library
+    // scripts / options, and products lists saved under the old ids
+    const indicators = tx.objectStore('indicators') as any
+
+    for (const indicator of await indicators.getAll()) {
+      const renamed = renameExchangeIds(indicator)
+
+      if (JSON.stringify(renamed) !== JSON.stringify(indicator)) {
+        await indicators.put(renamed)
+      }
+    }
+
+    const products = tx.objectStore('products') as any
+
+    for (const exchangeId of ['OKEX', 'HUOBI', 'GATEIO']) {
+      await products.delete(exchangeId)
+    }
   }
 }
 
@@ -1106,7 +1125,49 @@ export const workspaceUpgrades = {
     if (workspace.states.settings) {
       delete workspace.states.settings.preferQuoteCurrencySize
     }
+  },
+  46: (workspace: Workspace) => {
+    // exchanges renamed: OKEX -> OKX, HUOBI -> HTX, GATEIO -> GATE (markets of every pane,
+    // markets listeners, exchanges settings, indicators scripts...)
+    workspace.states = renameExchangeIds(workspace.states)
   }
+}
+
+const RENAMED_EXCHANGES = { OKEX: 'OKX', HUOBI: 'HTX', GATEIO: 'GATE' }
+const RENAMED_EXCHANGE_REGEX = /\b(OKEX|HUOBI|GATEIO)(?=:|$)/g
+
+function renameExchangeId(text: string) {
+  return text.replace(
+    RENAMED_EXCHANGE_REGEX,
+    (match: string) => RENAMED_EXCHANGES[match]
+  )
+}
+
+/**
+ * OKEX -> OKX, HUOBI -> HTX and GATEIO -> GATE in every key and string of a saved state:
+ * exchange ids ("OKEX"), markets ("OKEX:BTC-USDT-SWAP") and scripts
+ * mentioning markets
+ */
+function renameExchangeIds(value: any) {
+  if (typeof value === 'string') {
+    return renameExchangeId(value)
+  }
+
+  if (Array.isArray(value)) {
+    return value.map(renameExchangeIds)
+  }
+
+  if (value && typeof value === 'object') {
+    const output = {}
+
+    for (const key in value) {
+      output[renameExchangeId(key)] = renameExchangeIds(value[key])
+    }
+
+    return output
+  }
+
+  return value
 }
 
 // liquidations: shorts liquidated (forced buys, up) green, longs liquidated

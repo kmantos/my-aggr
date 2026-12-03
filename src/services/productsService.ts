@@ -1,3 +1,4 @@
+import { getExchangeName } from '@/utils/exchangeNames'
 import store from '@/store'
 import { ProductsData, ProductsStorage } from '@/types/types'
 import { PRODUCTS_EXPIRES_AFTER } from '@/utils/constants'
@@ -8,14 +9,14 @@ const COINBASE_INTX_REGEX = /-INTX$/
 const BITFINEX_PERP_REGEX = /F0$/
 const BITFINEX_FUTURES_REGEX = /(.*)F0:(\w+)F0/
 const BITFINEX_UST_REGEX = /UST($|F0)/
-const HUOBI_FUTURES_REGEX = /_(CW|CQ|NW|NQ)$/
+const HTX_FUTURES_REGEX = /_(CW|CQ|NW|NQ)$/
 const UNDERSCORE_REGEX = /_/
 const DASH_REGEX = /-/
 const DASH_SPOT_REGEX = /-SPOT$/
 const SWAP_OR_PERP_REGEX = /(-|_)swap$|(-|_|:)perp/i
 const TWO_DIGITS_REGEX = /\d{2}/
 const KRAKEN_FUTURES_REGEX = /(PI|FI|PF)_/
-const HUOBI_SUFFIXES_REGEX = /_CW|_CQ|_NW|_NQ/i
+const HTX_SUFFIXES_REGEX = /_CW|_CQ|_NW|_NQ/i
 const DERIBIT_PERP_REGEX = /_(\w+)-PERPETUAL/i
 const KUCOIN_SUFFIX_REGEX = /M$/
 const PERP_QUOTE_REGEX = /-PERP(ETUAL)?/i
@@ -58,12 +59,6 @@ const reverseStablecoins = stablecoins.filter(
  */
 export const QUOTE_CURRENCIES = ['USD', 'USDT', 'USDC']
 
-// names shown to the user when they differ from the exchange id (the id
-// stays the same: saved markets and the history server use it)
-const EXCHANGE_NAMES = {
-  OKEX: 'OKX'
-}
-
 // markets with wrong prices: never listed, added or kept in panes
 // (Coinbase International perpetuals, ex: COINBASE:BTC-PERP-INTX)
 const EXCLUDED_MARKET_REGEX = /^COINBASE:.*-INTX$/
@@ -72,11 +67,8 @@ export function isExcludedMarket(market: string) {
   return EXCLUDED_MARKET_REGEX.test(market)
 }
 
-export function getExchangeName(exchangeId: string) {
-  return EXCHANGE_NAMES[exchangeId] || exchangeId.replace(/_/g, ' ')
-}
+export { getExchangeName }
 
-// ex: OKEX:BTC-USDT-SWAP -> OKX:BTC-USDT-SWAP
 export function getMarketLabel(market: string) {
   const [exchangeId, pair] = parseMarket(market)
 
@@ -362,17 +354,17 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     type = 'perp'
   } else if (exchangeId === 'BITFINEX' && BITFINEX_PERP_REGEX.test(symbol)) {
     type = 'perp'
-  } else if (exchangeId === 'HUOBI' && HUOBI_FUTURES_REGEX.test(symbol)) {
+  } else if (exchangeId === 'HTX' && HTX_FUTURES_REGEX.test(symbol)) {
     type = 'future'
   } else if (exchangeId === 'BITMART' && !UNDERSCORE_REGEX.test(symbol)) {
     type = 'perp'
   } else if (exchangeId === 'MEXC' && UNDERSCORE_REGEX.test(symbol)) {
     type = 'perp'
-  } else if (exchangeId === 'HUOBI' && DASH_REGEX.test(symbol)) {
+  } else if (exchangeId === 'HTX' && DASH_REGEX.test(symbol)) {
     type = 'perp'
   } else if (
     (exchangeId === 'BYBIT' ||
-      exchangeId === 'GATEIO' ||
+      exchangeId === 'GATE' ||
       exchangeId === 'BITGET') &&
     !DASH_SPOT_REGEX.test(symbol)
   ) {
@@ -403,7 +395,7 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
 
   let localSymbol = symbol
 
-  if (exchangeId === 'BYBIT' || exchangeId === 'GATEIO') {
+  if (exchangeId === 'BYBIT' || exchangeId === 'GATE') {
     localSymbol = localSymbol.replace(DASH_SPOT_REGEX, '')
   } else if (exchangeId === 'KRAKEN') {
     localSymbol = localSymbol.replace(KRAKEN_FUTURES_REGEX, '')
@@ -411,8 +403,8 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     localSymbol = localSymbol
       .replace(BITFINEX_FUTURES_REGEX, '$1-$2')
       .replace(BITFINEX_UST_REGEX, 'USDT$1')
-  } else if (exchangeId === 'HUOBI') {
-    localSymbol = localSymbol.replace(HUOBI_SUFFIXES_REGEX, 'USD')
+  } else if (exchangeId === 'HTX') {
+    localSymbol = localSymbol.replace(HTX_SUFFIXES_REGEX, 'USD')
   } else if (exchangeId === 'DERIBIT') {
     localSymbol = localSymbol.replace(DERIBIT_PERP_REGEX, '$1')
   } else if (exchangeId === 'KUCOIN') {
@@ -456,7 +448,7 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
       match = localSymbolAlpha.match(simplePairLookup)
     }
 
-    if (!match && (exchangeId === 'DERIBIT' || exchangeId === 'HUOBI')) {
+    if (!match && (exchangeId === 'DERIBIT' || exchangeId === 'HTX')) {
       match = localSymbolAlpha.match(REVERSE_MATCH_REGEX)
 
       if (match) {
