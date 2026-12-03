@@ -271,16 +271,16 @@ export default class ChartTradesStream extends Vue {
   &__item {
     display: inline-flex;
     align-items: center;
-    gap: 0.625em;
+    gap: 0.5em;
     flex-shrink: 0;
-    padding: 0.375em 0.875em 0.375em 0.625em;
+    padding: 0.3em 0.75em 0.3em 0.5em;
     border-radius: var(--radius-md, 6px);
     font-family: var(--font-numbers);
-    font-size: 1.25em;
+    font-size: 1em;
 
     // phones: a bit smaller
     @media screen and (max-width: 600px) {
-      font-size: 1em;
+      font-size: 0.875em;
     }
     white-space: nowrap;
     color: var(--stream-side);
