@@ -1,5 +1,5 @@
 <template>
-  <div class="pane-chart">
+  <div class="pane-chart" :style="{ '--chart-time-axis': axis.time + 'px' }">
     <pane-header
       ref="paneHeader"
       :paneId="paneId"
@@ -799,6 +799,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   line-height: 1.2;
   color: var(--theme-color-base);
   pointer-events: none;
+
+  // no header above it ("Chart header at the bottom")
+  #app.-chart-footer & {
+    top: 0.5rem;
+  }
 
   em {
     font-style: normal;

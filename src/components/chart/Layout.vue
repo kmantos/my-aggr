@@ -4,7 +4,7 @@
     :style="{
       left: axis.left + 'px',
       right: axis.right + 'px',
-      bottom: axis.time + 'px'
+      bottom: bottom
     }"
     @dblclick="close"
   >
@@ -59,6 +59,20 @@ export default class Layout extends Vue {
   activePriceScales: { [id: string]: PriceScaleSettings }
 
   private _handleEscKey: (event: KeyboardEvent) => void
+
+  // the area above the time axis, and above the footer with "Chart header
+  // at the bottom" (same area as chart.ts toChartMargins)
+  get bottom() {
+    const settings = this.$store.state.settings
+
+    if (!settings.chartHeaderAtBottom) {
+      return this.axis.time + 'px'
+    }
+
+    const header = 1.375 * (settings.largeHeaders ? 1.5 : 1)
+
+    return `calc(${this.axis.time}px + ${header}em)`
+  }
 
   created() {
     this.getActivePriceScales()
@@ -183,6 +197,12 @@ export default class Layout extends Vue {
 
   #app.-large-headers & {
     top: 2.0625em;
+  }
+
+  // "Chart header at the bottom": the area between the top and the footer
+  #app.-chart-footer &,
+  #app.-chart-footer.-large-headers & {
+    top: 0;
   }
 
   left: 0;

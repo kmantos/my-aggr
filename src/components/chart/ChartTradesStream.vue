@@ -258,6 +258,16 @@ export default class ChartTradesStream extends Vue {
   overflow: hidden;
   pointer-events: none;
 
+  // "Chart header at the bottom": above the footer, nothing on top
+  #app.-chart-footer & {
+    top: 0.75em;
+    bottom: calc(var(--chart-time-axis, 0px) + 1.375em + 0.5em);
+  }
+
+  #app.-chart-footer.-large-headers & {
+    bottom: calc(var(--chart-time-axis, 0px) + 2.0625em + 0.5em);
+  }
+
   &__item {
     display: inline-flex;
     align-items: center;

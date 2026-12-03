@@ -320,9 +320,15 @@ export default class PriceScale extends Vue {
       return 0
     }
 
-    const overlap =
-      header.getBoundingClientRect().bottom -
-      container.getBoundingClientRect().top
+    const headerRect = header.getBoundingClientRect()
+    const containerRect = container.getBoundingClientRect()
+
+    // footer ("Chart header at the bottom"): under the area, no overlap
+    if (headerRect.top >= containerRect.bottom - 1) {
+      return 0
+    }
+
+    const overlap = headerRect.bottom - containerRect.top
 
     return Math.max(0, Math.ceil((overlap / this.currentContainerHeight) * 100))
   }

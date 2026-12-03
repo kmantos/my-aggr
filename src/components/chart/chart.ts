@@ -123,6 +123,12 @@ function getHeaderEm() {
   return 1.375 * (store.state.settings.largeHeaders ? 1.5 : 1)
 }
 
+// "Chart header at the bottom": the header is a footer right above the time
+// axis, the candles stay above it (bottom scale margin)
+function isHeaderAtBottom() {
+  return !!store.state.settings.chartHeaderAtBottom
+}
+
 export default class Chart {
   paneId: string
 
@@ -674,10 +680,14 @@ export default class Chart {
     const scaleWidth = this.chartInstance.priceScale('right').width() || 0
     const margin = 8
     let top = margin
+    let bottom = areaHeight - margin
+    const zoom = store.state.panes.panes[this.paneId].zoom || 1
+    const header = getHeaderEm() * zoom * 16
 
-    if (store.state.settings.autoHideHeaders) {
-      const zoom = store.state.panes.panes[this.paneId].zoom || 1
-      top += getHeaderEm() * zoom * 16
+    if (isHeaderAtBottom()) {
+      bottom -= header
+    } else if (store.state.settings.autoHideHeaders) {
+      top += header
     }
 
     const [vertical, horizontal] =
@@ -693,8 +703,8 @@ export default class Chart {
       vertical === 'top'
         ? top
         : vertical === 'bottom'
-          ? areaHeight - height - margin
-          : (areaHeight - height) / 2
+          ? bottom - height
+          : (top + bottom - height) / 2
 
     return { x, y, width, height }
   }
@@ -1769,19 +1779,35 @@ export default class Chart {
    * chart, they are shifted below it here
    */
   toChartMargins(margins: { top: number; bottom: number }) {
-    if (!margins || !store.state.settings.autoHideHeaders) {
+    const atBottom = isHeaderAtBottom()
+
+    if (!margins || (!atBottom && !store.state.settings.autoHideHeaders)) {
       return margins
     }
 
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
-    const height = this.chartElement.parentElement.clientHeight
+    let height = this.chartElement.parentElement.clientHeight
 
-    if (!height) {
+    if (atBottom) {
+      // footer: over the bottom of the candles area (above the time axis)
+      height -= this.chartInstance
+        ? this.chartInstance.timeScale().height() || 0
+        : 0
+    }
+
+    if (height <= 0) {
       return margins
     }
 
     // same header height as refreshChartDimensions
     const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
+
+    if (atBottom) {
+      return {
+        top: margins.top * (1 - header),
+        bottom: header + margins.bottom * (1 - header)
+      }
+    }
 
     return {
       top: header + margins.top * (1 - header),
@@ -2880,7 +2906,8 @@ export default class Chart {
 
     let headerHeight = 0
 
-    if (!store.state.settings.autoHideHeaders) {
+    // the footer ("Chart header at the bottom") lays over the chart
+    if (!store.state.settings.autoHideHeaders && !isHeaderAtBottom()) {
       const zoom = store.state.panes.panes[this.paneId].zoom || 1
       headerHeight = getHeaderEm() * zoom * 16
     }

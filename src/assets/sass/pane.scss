@@ -168,6 +168,14 @@
       }
     }
 
+    // "Chart header at the bottom": charts get a footer right above the time
+    // axis (the candles stay above it, see chart.ts toChartMargins)
+    #app.-chart-footer .pane-chart > & {
+      position: absolute;
+      bottom: var(--chart-time-axis, 0px);
+      box-shadow: inset 0 1px 0 var(--border-soft);
+    }
+
     #app.-auto-hide-headers.-auto-hide-names .pane:not(:hover):not(.-pinned) & {
       background-color: transparent;
       backdrop-filter: none;

@@ -53,6 +53,25 @@
       </label>
     </div>
     <div class="form-group mb8">
+      <label class="checkbox-control">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="chartHeaderAtBottom"
+          @change="$store.commit('settings/TOGGLE_CHART_HEADER_AT_BOTTOM')"
+        />
+        <div></div>
+        <span>
+          Chart header at the bottom
+          <i
+            class="icon-info ml8"
+            title="Chart pane headers become a footer, right above the time axis (car screens)"
+            v-tippy
+          ></i>
+        </span>
+      </label>
+    </div>
+    <div class="form-group mb8">
       <label class="checkbox-control -animations">
         <input
           type="checkbox"
@@ -114,6 +133,10 @@ export default class OtherSettings extends Vue {
 
   get largeHeaders() {
     return this.$store.state.settings.largeHeaders
+  }
+
+  get chartHeaderAtBottom() {
+    return this.$store.state.settings.chartHeaderAtBottom
   }
 
   get locked() {

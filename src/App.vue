@@ -6,6 +6,7 @@
       '-auto-hide-headers': autoHideHeaders,
       '-auto-hide-names': autoHideNames,
       '-large-headers': largeHeaders,
+      '-chart-footer': chartHeaderAtBottom,
       '-light': theme === 'light'
     }"
   >
@@ -110,6 +111,10 @@ export default class App extends Vue {
 
   get largeHeaders() {
     return this.$store.state.settings.largeHeaders
+  }
+
+  get chartHeaderAtBottom() {
+    return this.$store.state.settings.chartHeaderAtBottom
   }
 
   async mounted() {

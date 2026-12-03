@@ -4,6 +4,7 @@
   "autoHideHeaders": true,
   "autoHideNames": true,
   "largeHeaders": false,
+  "chartHeaderAtBottom": false,
   "theme": "dark",
   "backgroundColor": "rgb(15,19,31)",
   "buyColor": "rgb(100, 157, 102)",
