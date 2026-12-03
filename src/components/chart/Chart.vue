@@ -627,13 +627,17 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   right: 0;
   z-index: -1;
   display: none;
-  align-items: center;
-  justify-content: center;
   overflow: hidden;
   white-space: nowrap;
   pointer-events: none;
   font-weight: 600;
   line-height: 1;
+
+  // placed by chart.ts placePriceWatermark (center or smart position)
+  > span {
+    position: absolute;
+    transition: opacity 0.15s;
+  }
 }
 
 // last price box: price + candle countdown (see priceLabel.ts), created

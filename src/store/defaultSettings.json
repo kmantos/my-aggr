@@ -146,6 +146,7 @@
   "showCountdown": true,
   "flipCharts": false,
   "showPriceWatermark": true,
+  "smartPriceWatermark": true,
   "showCandleInfo": true,
   "showMarketStats": true
 }

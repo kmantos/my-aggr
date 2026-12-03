@@ -84,6 +84,25 @@
           <span class="-inline">Show price in the background</span>
         </label>
       </div>
+      <div v-if="showPriceWatermark" class="form-group mb8">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="smartPriceWatermark"
+            @change="$store.commit('settings/TOGGLE_SMART_PRICE_WATERMARK')"
+          />
+          <div></div>
+          <span class="-inline">
+            Smart position
+            <i
+              class="icon-info ml4"
+              title="When the candles touch the background price, it moves to a clear spot (top, middle or bottom, left or right) and stays there until the candles reach it again"
+              v-tippy
+            ></i>
+          </span>
+        </label>
+      </div>
       <div class="form-group mb8">
         <label class="checkbox-control">
           <input
@@ -218,6 +237,10 @@ export default class ChartsSettings extends Vue {
 
   get showPriceWatermark() {
     return this.$store.state.settings.showPriceWatermark
+  }
+
+  get smartPriceWatermark() {
+    return this.$store.state.settings.smartPriceWatermark !== false
   }
 
   get timezoneOffset() {

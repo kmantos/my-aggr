@@ -44,6 +44,7 @@ export interface SettingsState {
   showMarketStats: boolean
   flipCharts: boolean
   showPriceWatermark: boolean
+  smartPriceWatermark?: boolean
   indicatorDialogNavigation?: string
 }
 
@@ -376,6 +377,9 @@ const mutations = {
   },
   TOGGLE_CHART_FLIP(state) {
     state.flipCharts = !state.flipCharts
+  },
+  TOGGLE_SMART_PRICE_WATERMARK(state) {
+    state.smartPriceWatermark = state.smartPriceWatermark === false
   },
   TOGGLE_PRICE_WATERMARK(state) {
     state.showPriceWatermark = !state.showPriceWatermark

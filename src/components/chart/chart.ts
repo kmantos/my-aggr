@@ -99,6 +99,25 @@ import {
 // + ticker/engine (known as renderer, all about the developping data)
 // + renderer (all about actual rendering)
 // + helpers (utilities, exposed getters)
+// spots of the background price ("Smart position"), in order of preference
+type WatermarkPosition =
+  | 'center'
+  | 'top-left'
+  | 'top-right'
+  | 'center-left'
+  | 'center-right'
+  | 'bottom-left'
+  | 'bottom-right'
+const WATERMARK_POSITIONS: WatermarkPosition[] = [
+  'center',
+  'top-left',
+  'top-right',
+  'bottom-left',
+  'bottom-right',
+  'center-left',
+  'center-right'
+]
+
 // pane header height in em (1.5x with "Bigger pane headers")
 function getHeaderEm() {
   return 1.375 * (store.state.settings.largeHeaders ? 1.5 : 1)
@@ -158,6 +177,11 @@ export default class Chart {
   private _priceApi: IndicatorApi
   private _priceWatermark: string = null
   private _priceWatermarkElement: HTMLElement = null
+  private _priceWatermarkText: HTMLElement = null
+  // smart position: where the background price sits, last collision check
+  private _priceWatermarkPosition: WatermarkPosition = 'center'
+  private _priceWatermarkChecked = 0
+  private _priceWatermarkFade: number = null
   private _alertsRendered: boolean
   private _timeToRecycle: number
   private _recycleTimeout: number
@@ -309,7 +333,15 @@ export default class Chart {
     // chart width (candles + price scale), see updatePriceWatermark
     this._priceWatermarkElement = document.createElement('div')
     this._priceWatermarkElement.className = 'chart-price-watermark'
+    this._priceWatermarkText = document.createElement('span')
+    this._priceWatermarkElement.appendChild(this._priceWatermarkText)
     this.chartElement.appendChild(this._priceWatermarkElement)
+    this._priceWatermarkPosition = 'center'
+
+    // panning / zooming moves the candles under the background price
+    this.chartInstance
+      .timeScale()
+      .subscribeVisibleLogicalRangeChange(() => this.placePriceWatermark())
 
     this.addPaneIndicators()
     this.updateFontSize()
@@ -351,7 +383,9 @@ export default class Chart {
 
     this.chartInstance = null
     this.chartElement.innerHTML = ''
+    clearTimeout(this._priceWatermarkFade)
     this._priceWatermarkElement = null
+    this._priceWatermarkText = null
     this._priceWatermark = null
   }
 
@@ -588,6 +622,8 @@ export default class Chart {
     }
 
     if (!force && text === this._priceWatermark) {
+      // same text, but the candles may have grown into it
+      this.placePriceWatermark()
       return
     }
 
@@ -611,7 +647,7 @@ export default class Chart {
       return
     }
 
-    element.textContent = text
+    this._priceWatermarkText.textContent = text
     element.style.display =
       text && store.state.settings.showPriceWatermark !== false
         ? 'flex'
@@ -620,6 +656,190 @@ export default class Chart {
     element.style.fontFamily = getDefaultFontFamily()
     // vertically centered on the candles area (above the time scale)
     element.style.bottom = this.chartInstance.timeScale().height() + 'px'
+
+    this.placePriceWatermark(true)
+  }
+
+  /**
+   * background price box (relative to the candles area) at a position
+   */
+  getPriceWatermarkBox(position: WatermarkPosition) {
+    const text = this._priceWatermarkText
+    const width = text.offsetWidth
+    const height = text.offsetHeight
+    const areaHeight = this._priceWatermarkElement.clientHeight
+    const fullWidth = this._priceWatermarkElement.clientWidth
+    // off center: inside the candles (not over the price scale), below the
+    // floating header
+    const scaleWidth = this.chartInstance.priceScale('right').width() || 0
+    const margin = 8
+    let top = margin
+
+    if (store.state.settings.autoHideHeaders) {
+      const zoom = store.state.panes.panes[this.paneId].zoom || 1
+      top += getHeaderEm() * zoom * 16
+    }
+
+    const [vertical, horizontal] =
+      position === 'center' ? ['center', 'center'] : position.split('-')
+
+    const x =
+      horizontal === 'left'
+        ? margin
+        : horizontal === 'right'
+          ? fullWidth - scaleWidth - width - margin
+          : (fullWidth - width) / 2
+    const y =
+      vertical === 'top'
+        ? top
+        : vertical === 'bottom'
+          ? areaHeight - height - margin
+          : (areaHeight - height) / 2
+
+    return { x, y, width, height }
+  }
+
+  /**
+   * number of visible candles (bodies and wicks) touching a box
+   */
+  countPriceWatermarkOverlap(box: {
+    x: number
+    y: number
+    width: number
+    height: number
+  }) {
+    const api = this.getPriceApi()
+    const timeScale = this.chartInstance.timeScale()
+    const range = timeScale.getVisibleLogicalRange()
+
+    if (!api || !range) {
+      return 0
+    }
+
+    const halfBar = (timeScale.options().barSpacing || 6) / 2
+    let count = 0
+
+    for (
+      let index = Math.max(0, Math.floor(range.from));
+      index <= Math.ceil(range.to);
+      index++
+    ) {
+      const bar = api.dataByIndex(index) as any
+
+      if (!bar) {
+        continue
+      }
+
+      const x = timeScale.logicalToCoordinate(index as any)
+
+      if (x === null || x + halfBar < box.x || x - halfBar > box.x + box.width) {
+        continue
+      }
+
+      const high = typeof bar.high === 'number' ? bar.high : bar.value
+      const low = typeof bar.low === 'number' ? bar.low : bar.value
+
+      if (typeof high !== 'number') {
+        continue
+      }
+
+      const yHigh = api.priceToCoordinate(high)
+      const yLow = api.priceToCoordinate(low)
+
+      if (yHigh === null || yLow === null) {
+        continue
+      }
+
+      const top = Math.min(yHigh, yLow)
+      const bottom = Math.max(yHigh, yLow)
+
+      if (bottom >= box.y && top <= box.y + box.height) {
+        count++
+      }
+    }
+
+    return count
+  }
+
+  /**
+   * "Smart position" of the background price: stays where it is until the
+   * candles touch it, then moves (fade) to the spot with the fewest candles
+   * @param force check now (not throttled)
+   */
+  placePriceWatermark(force?: boolean) {
+    const element = this._priceWatermarkElement
+    const text = this._priceWatermarkText
+
+    if (!element || !text || element.style.display === 'none') {
+      return
+    }
+
+    const smart = store.state.settings.smartPriceWatermark !== false
+    let position = smart ? this._priceWatermarkPosition : 'center'
+    const now = Date.now()
+
+    if (smart && (force || now - this._priceWatermarkChecked > 500)) {
+      this._priceWatermarkChecked = now
+
+      const current = this.countPriceWatermarkOverlap(
+        this.getPriceWatermarkBox(position)
+      )
+
+      if (current > 0) {
+        let best = position
+        let bestCount = current
+
+        for (const candidate of WATERMARK_POSITIONS) {
+          if (candidate === position) {
+            continue
+          }
+
+          const count = this.countPriceWatermarkOverlap(
+            this.getPriceWatermarkBox(candidate)
+          )
+
+          if (count < bestCount) {
+            best = candidate
+            bestCount = count
+
+            if (!count) {
+              break
+            }
+          }
+        }
+
+        position = best
+      }
+    }
+
+    const box = this.getPriceWatermarkBox(position)
+
+    if (position === this._priceWatermarkPosition) {
+      if (this._priceWatermarkFade === null) {
+        text.style.left = box.x + 'px'
+        text.style.top = box.y + 'px'
+      }
+
+      return
+    }
+
+    // fade out, move, fade in
+    this._priceWatermarkPosition = position
+    clearTimeout(this._priceWatermarkFade)
+    text.style.opacity = '0'
+
+    this._priceWatermarkFade = window.setTimeout(() => {
+      this._priceWatermarkFade = null
+
+      if (!this._priceWatermarkText) {
+        return
+      }
+
+      const target = this.getPriceWatermarkBox(this._priceWatermarkPosition)
+      text.style.left = target.x + 'px'
+      text.style.top = target.y + 'px'
+      text.style.opacity = '1'
+    }, 150)
   }
 
   /**
@@ -2674,6 +2894,7 @@ export default class Chart {
 
     // the header's share of the chart changed (floating headers, resize)
     this.refreshAllPriceScales()
+    this.placePriceWatermark(true)
   }
 
   async saveIndicatorPreview(indicatorId) {
