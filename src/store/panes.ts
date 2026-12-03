@@ -8,7 +8,11 @@ import { ModulesState } from '.'
 import panesSettings from './panesSettings'
 import defaultPanes from './defaultPanes.json'
 import { ListenedProduct } from './app'
-import { getMarketProduct, parseMarket } from '../services/productsService'
+import {
+  getMarketProduct,
+  isExcludedMarket,
+  parseMarket
+} from '../services/productsService'
 import { GridItem, GridSpace, findOrCreateSpace } from '@/utils/grid'
 import dialogService from '@/services/dialogService'
 import { IS_CAR_BROWSER } from '@/utils/constants'
@@ -94,7 +98,23 @@ const actions = {
       dispatch('setupLayout')
     }
 
+    // markets with wrong prices (ex: Coinbase -INTX perps) leave every pane
+    for (const id in state.panes) {
+      const markets = state.panes[id].markets || []
+
+      if (markets.some(isExcludedMarket)) {
+        state.panes[id].markets = markets.filter(
+          market => !isExcludedMarket(market)
+        )
+      }
+    }
+
     for (const market in state.marketsListeners) {
+      if (isExcludedMarket(market)) {
+        delete state.marketsListeners[market]
+        continue
+      }
+
       if (typeof state.marketsListeners[market] === 'number') {
         delete state.marketsListeners[market]
       } else {
@@ -276,6 +296,8 @@ const actions = {
     { dispatch },
     { id, markets }: { id: string; markets: string[] }
   ) {
+    markets = markets.filter(market => !isExcludedMarket(market))
+
     return dispatch('refreshMarketsListeners', { id, markets })
   },
   setZoom({ commit, dispatch }, { id, zoom }: { id: string; zoom: number }) {

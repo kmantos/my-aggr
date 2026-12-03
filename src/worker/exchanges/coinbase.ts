@@ -5,9 +5,10 @@ export default class COINBASE extends Exchange {
   id = 'COINBASE'
 
   protected endpoints = {
+    // spot only: the Coinbase International perpetuals (-PERP-INTX) report
+    // prices far from every other market (ex: BTC +54%)
     PRODUCTS: [
-      'https://api.coinbase.com/api/v3/brokerage/market/products?product_type=SPOT',
-      'https://api.coinbase.com/api/v3/brokerage/market/products?product_type=FUTURE&contract_expiry_type=PERPETUAL'
+      'https://api.coinbase.com/api/v3/brokerage/market/products?product_type=SPOT'
     ]
   }
 
@@ -18,7 +19,7 @@ export default class COINBASE extends Exchange {
   formatProducts(response) {
     const products = []
 
-    const [spotResponse, perpResponse] = response
+    const spotResponse = Array.isArray(response) ? response[0] : response
 
     if (spotResponse && spotResponse.products && spotResponse.products.length) {
       for (const product of spotResponse.products) {
@@ -31,12 +32,6 @@ export default class COINBASE extends Exchange {
           continue
         }
 
-        products.push(product.product_id)
-      }
-    }
-
-    if (perpResponse && perpResponse.products && perpResponse.products.length) {
-      for (const product of perpResponse.products) {
         products.push(product.product_id)
       }
     }

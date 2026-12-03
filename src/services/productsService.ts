@@ -64,6 +64,14 @@ const EXCHANGE_NAMES = {
   OKEX: 'OKX'
 }
 
+// markets with wrong prices: never listed, added or kept in panes
+// (Coinbase International perpetuals, ex: COINBASE:BTC-PERP-INTX)
+const EXCLUDED_MARKET_REGEX = /^COINBASE:.*-INTX$/
+
+export function isExcludedMarket(market: string) {
+  return EXCLUDED_MARKET_REGEX.test(market)
+}
+
 export function getExchangeName(exchangeId: string) {
   return EXCHANGE_NAMES[exchangeId] || exchangeId.replace(/_/g, ' ')
 }
@@ -329,7 +337,8 @@ export async function getExchangeSymbols(
     symbols = []
   }
 
-  return symbols
+  // products lists saved before the exclusion may still have them
+  return symbols.filter(symbol => !isExcludedMarket(exchangeId + ':' + symbol))
 }
 
 export function parseMarket(market: string) {
