@@ -1,9 +1,11 @@
 <template>
   <div>
-    <tabs class="stream-subtabs mb16" :value="subTab" @input="subTab = $event">
-      <tab name="trades">Trades</tab>
-      <tab name="audio">Audio</tab>
-    </tabs>
+    <div class="stream-settings__subtabs">
+      <tabs :value="subTab" @input="subTab = $event">
+        <tab name="trades">Trades</tab>
+        <tab name="audio">Audio</tab>
+      </tabs>
+    </div>
 
     <template v-if="subTab === 'trades'">
     <div class="settings-section">
@@ -286,6 +288,10 @@ export default class ChartStreamSettings extends Vue {
 </script>
 
 <style scoped lang="scss">
+.stream-settings__subtabs {
+  margin-bottom: 1rem;
+}
+
 .stream-settings__colors {
   display: flex;
   align-items: center;
