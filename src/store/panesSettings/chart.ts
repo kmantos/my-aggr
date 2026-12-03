@@ -109,6 +109,7 @@ export interface ChartPaneState {
   audioMinLiquidation: number
   // seconds a streamed trade stays before fading out
   streamDuration: number
+  streamVersion: number
   streamThresholds: Threshold[]
   streamLiquidations: Threshold[]
 }
@@ -142,7 +143,8 @@ const state = {
   audioMuted: false,
   audioMinTrade: 1000000,
   audioMinLiquidation: 0,
-  streamDuration: 4,
+  streamDuration: 10,
+  streamVersion: 2,
   streamThresholds: [],
   streamLiquidations: []
 } as ChartPaneState
@@ -172,8 +174,21 @@ const actions = {
       Vue.set(state, 'streamSellColor', null)
     }
 
+    if (typeof state.streamEnabled !== 'boolean') {
+      Vue.set(state, 'streamEnabled', true)
+    }
+
     if (typeof state.streamDuration !== 'number') {
-      Vue.set(state, 'streamDuration', 4)
+      Vue.set(state, 'streamDuration', 10)
+    }
+
+    // the default duration went from 4s to 10s: once, for charts still on 4s
+    if (state.streamVersion !== 2) {
+      if (state.streamDuration === 4) {
+        state.streamDuration = 10
+      }
+
+      Vue.set(state, 'streamVersion', 2)
     }
 
     if (isMissingOrOld(state.streamThresholds, OLD_STREAM_THRESHOLDS)) {
@@ -467,7 +482,7 @@ const mutations = {
     }
   },
   SET_STREAM_DURATION(state, seconds: number) {
-    state.streamDuration = Math.min(10, Math.max(1, Math.round(+seconds || 4)))
+    state.streamDuration = Math.min(10, Math.max(1, Math.round(+seconds || 10)))
   },
   SET_THRESHOLD_AMOUNT(state, { id, value }) {
     const threshold = this.getters[state._id + '/getThreshold'](id)

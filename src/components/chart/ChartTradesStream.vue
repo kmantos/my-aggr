@@ -236,7 +236,7 @@ export default class ChartTradesStream extends Vue {
     const timer = window.setTimeout(() => {
       this.timers = this.timers.filter(t => t !== timer)
       this.items = this.items.filter(item => item.id !== id)
-    }, (this.paneState.streamDuration || 4) * 1000)
+    }, (this.paneState.streamDuration || 10) * 1000)
 
     this.timers.push(timer)
   }

@@ -39,7 +39,7 @@
           :disabled="!streamEnabled"
           :value="streamDuration"
           @input="setDuration"
-          @reset="setDuration(4)"
+          @reset="setDuration(10)"
         ></slider>
       </div>
       <div class="stream-settings__colors mt16">
@@ -217,7 +217,7 @@ export default class ChartStreamSettings extends Vue {
   }
 
   get streamDuration() {
-    return this.paneState.streamDuration || 4
+    return this.paneState.streamDuration || 10
   }
 
   setDuration(seconds: number) {
