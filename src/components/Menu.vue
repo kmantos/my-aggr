@@ -1,11 +1,11 @@
 <template>
   <div id="menu" class="menu" :class="{ '-idle': idle && !menuOpened }">
-    <div class="action-bar">
+    <div class="action-bar" @click.capture="releaseTooltips">
       <button
         type="button"
         class="action-bar__item -label"
         title="Add a pane"
-        v-tippy="{ placement: 'top' }"
+        v-tippy="{ placement: 'top', touch: false }"
         @click="$refs.panesDropdown.toggle($event.currentTarget)"
       >
         <i class="icon-plus"></i>
@@ -35,7 +35,7 @@
         type="button"
         class="action-bar__item"
         :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
-        v-tippy="{ placement: 'top' }"
+        v-tippy="{ placement: 'top', touch: false }"
         @click="toggleFullscreen"
       >
         <i class="icon-enlarge"></i>
@@ -44,7 +44,7 @@
         type="button"
         class="action-bar__item"
         title="Settings"
-        v-tippy="{ placement: 'top' }"
+        v-tippy="{ placement: 'top', touch: false }"
         @click="showSettings"
       >
         <i class="icon-cog"></i>
@@ -99,7 +99,26 @@ export default class Menu extends Vue {
 
     this.idleTimeout = window.setTimeout(() => {
       this.idle = true
+      this.releaseTooltips()
     }, 5000)
+  }
+
+  // a tapped button keeps the focus (and its tooltip, ex: "Exit fullscreen")
+  // on phones / car screens: drop both after each tap and when the bar hides
+  releaseTooltips() {
+    setTimeout(() => {
+      for (const button of this.$el.querySelectorAll('.action-bar__item')) {
+        const tip = (button as any)._tippy
+
+        if (tip) {
+          tip.hide()
+        }
+
+        if (button === document.activeElement) {
+          ;(button as HTMLElement).blur()
+        }
+      }
+    })
   }
 
   showSettings() {
