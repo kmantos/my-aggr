@@ -609,23 +609,14 @@ export default class Chart {
     }
 
     let text = ''
-    const api = this.getPriceApi()
+    const price = this.getLastPrice()
 
-    if (api) {
-      const bar = api.dataByIndex(
-        Number.MAX_SAFE_INTEGER,
-        MismatchDirection.NearestLeft
-      ) as any
-      const price =
-        bar && (typeof bar.close === 'number' ? bar.close : bar.value)
-
-      if (typeof price === 'number') {
-        // whole number (59500), but keep decimals for low priced markets
-        text =
-          Math.abs(price) >= 100
-            ? Math.round(price).toString()
-            : api.priceFormatter().format(price)
-      }
+    if (price !== null) {
+      // whole number (59500), but keep decimals for low priced markets
+      text =
+        Math.abs(price) >= 100
+          ? Math.round(price).toString()
+          : this.getPriceApi().priceFormatter().format(price)
     }
 
     if (!force && text === this._priceWatermark) {
@@ -665,6 +656,26 @@ export default class Chart {
     element.style.bottom = this.chartInstance.timeScale().height() + 'px'
 
     this.placePriceWatermark(true)
+  }
+
+  /**
+   * price of the last candle (the big price in the background), markets far
+   * from the others left out
+   */
+  getLastPrice(): number {
+    const api = this.getPriceApi()
+
+    if (!api) {
+      return null
+    }
+
+    const bar = api.dataByIndex(
+      Number.MAX_SAFE_INTEGER,
+      MismatchDirection.NearestLeft
+    ) as any
+    const price = bar && (typeof bar.close === 'number' ? bar.close : bar.value)
+
+    return typeof price === 'number' ? price : null
   }
 
   /**

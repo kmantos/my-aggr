@@ -332,6 +332,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     paneActions.on('restart', this.onRestartAction)
     paneActions.on('zoom', this.onZoomAction)
     paneActions.on('alerts-context', this.onAlertsContextAction)
+    paneActions.on('price', this.onPriceAction)
   }
 
   destroyChart() {
@@ -366,6 +367,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     paneActions.off('restart', this.onRestartAction)
     paneActions.off('zoom', this.onZoomAction)
     paneActions.off('alerts-context', this.onAlertsContextAction)
+    paneActions.off('price', this.onPriceAction)
 
     this.destroyChart()
   }
@@ -388,6 +390,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
         price: this.chart.getPrice(),
         format: api ? price => api.priceFormatter().format(price) : null
       })
+    }
+  }
+
+  // price shown by this chart (tab title)
+  onPriceAction(paneId: string, callback: (price: number) => void) {
+    if (paneId === this.paneId) {
+      callback(this.chart.getLastPrice())
     }
   }
 

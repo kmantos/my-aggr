@@ -37,6 +37,7 @@
 import { Component, Vue } from 'vue-property-decorator'
 
 import aggregatorService from './services/aggregatorService'
+import paneActions from './utils/paneActions'
 
 import Loader from '@/components/framework/Loader.vue'
 import Notices from '@/components/framework/Notices.vue'
@@ -159,25 +160,22 @@ export default class App extends Vue {
   }
 
   updatePrice(tickers) {
-    let price = 0
-    let count = 0
+    const prices = []
 
     for (const marketKey of this.mainMarkets) {
       if (tickers[marketKey]) {
         this.mainPrices[marketKey] = tickers[marketKey].price
       }
 
-      if (!this.mainPrices[marketKey]) {
-        continue
+      if (this.mainPrices[marketKey]) {
+        prices.push(this.mainPrices[marketKey])
       }
-
-      price += this.mainPrices[marketKey]
-      count++
     }
 
-    if (count) {
-      price = price / count
+    // same price as the main chart, else as the chart computes it
+    const price = this.getMainChartPrice() || this.getAveragePrice(prices)
 
+    if (price) {
       this.price = formatMarketPrice(price, this.mainPair)
 
       window.document.title = this.mainCoin + ' ' + this.formatTitlePrice(price)
@@ -186,6 +184,52 @@ export default class App extends Vue {
 
       window.document.title = this.mainCoin || 'Crypto'
     }
+  }
+
+  /**
+   * price of the first chart showing the main pair (its big price)
+   */
+  getMainChartPrice() {
+    const { layout, panes } = this.$store.state.panes
+
+    for (const item of layout) {
+      const pane = panes[item.i]
+
+      if (
+        pane &&
+        pane.type === 'chart' &&
+        pane.markets.some(market => this.mainMarkets.indexOf(market) !== -1)
+      ) {
+        let price: number = null
+
+        paneActions.emit('price', pane.id, (chartPrice: number) => {
+          price = chartPrice
+        })
+
+        return price
+      }
+    }
+
+    return null
+  }
+
+  /**
+   * average price without the markets more than 1% away from the median (a
+   * wrong or stale price pulled the whole average), as the chart does
+   */
+  getAveragePrice(prices: number[]) {
+    if (!prices.length) {
+      return null
+    }
+
+    const sorted = prices.slice().sort((a, b) => a - b)
+    const median = sorted[Math.floor(sorted.length / 2)]
+    const kept =
+      prices.length < 3
+        ? prices
+        : prices.filter(price => Math.abs(price - median) / median <= 0.01)
+
+    return kept.reduce((sum, price) => sum + price, 0) / kept.length
   }
 
   /**
