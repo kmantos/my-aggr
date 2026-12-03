@@ -88,6 +88,7 @@ import {
 } from './prepend'
 import {
   cloneSourceBar,
+  hasBarData,
   mergeBarsWithActiveBars,
   registerInitialBar,
   resetRendererBar
@@ -1433,7 +1434,7 @@ export default class Chart {
 
           // feed activeChunk with active bar exchange snapshot
           for (const source in this.activeRenderer.sources) {
-            if (this.activeRenderer.sources[source].empty === false) {
+            if (hasBarData(this.activeRenderer.sources[source])) {
               this.activeChunk.bars.push(
                 cloneSourceBar(
                   this.activeRenderer.sources[source],
@@ -1675,7 +1676,7 @@ export default class Chart {
 
       const isActive = this.marketsFilters[marketKey]
 
-      if (isActive && !bar.empty) {
+      if (isActive && (!bar.empty || bar.lbuy || bar.lsell)) {
         temporaryRenderer.bar.empty = false
         temporaryRenderer.bar.vbuy += bar.vbuy
         temporaryRenderer.bar.vsell += bar.vsell
@@ -1686,7 +1687,8 @@ export default class Chart {
       }
 
       temporaryRenderer.sources[marketKey] = cloneSourceBar(bar)
-      temporaryRenderer.sources[marketKey].empty = false
+      // only liquidations so far: its first trade still sets the open price
+      temporaryRenderer.sources[marketKey].empty = bar.empty === true
       temporaryRenderer.sources[marketKey].active = isActive
     }
 
@@ -2680,7 +2682,7 @@ export default class Chart {
         timeframe,
         this.historicalMarkets
       )
-      .then(results => this.onHistorical(results))
+      .then(results => this.onHistorical(results, !range && !alreadyHasData))
       .catch(err => {
         console.error(err)
 
@@ -2707,11 +2709,16 @@ export default class Chart {
    * Split bars into chunks and add to chartCache
    * Render chart once everything is done
    */
-  onHistorical(response: HistoricalResponse) {
+  onHistorical(response: HistoricalResponse, latest?: boolean) {
+    const bars = latest ? this.takeOpenCandle(response.data) : response.data
+    const to = bars.length
+      ? bars[bars.length - 1].time
+      : response.from - this.timeframe
+
     const chunk: Chunk = {
-      from: response.from,
-      to: response.to,
-      bars: response.data
+      from: Math.min(response.from, to),
+      to,
+      bars
     }
 
     this.chartCache.saveChunk(chunk)
@@ -2721,6 +2728,67 @@ export default class Chart {
     }
 
     this.renderAll(true)
+  }
+
+  /**
+   * the candle still open (end of the latest history) goes to the live candle
+   * instead of the cache: a full redraw (a market's first trade, scrolling
+   * back, settings) rebuilt it from the history alone, erasing everything
+   * received live since, liquidations included (not in the history)
+   * @returns the closed candles
+   */
+  takeOpenCandle(bars: Bar[]) {
+    if (!bars.length) {
+      return bars
+    }
+
+    const openTime = this.activeRenderer
+      ? this.activeRenderer.timestamp
+      : bars[bars.length - 1].time
+    const index = bars.findIndex(bar => bar.time >= openTime)
+
+    if (index === -1) {
+      return bars
+    }
+
+    if (!this.activeRenderer) {
+      this.activeRenderer = this.createRenderer(openTime)
+    }
+
+    for (let i = index; i < bars.length; i++) {
+      const bar = bars[i]
+
+      // newer than the live candle: comes live
+      if (bar.time !== openTime) {
+        continue
+      }
+
+      const market = bar.exchange + ':' + bar.pair
+      const source = this.activeRenderer.sources[market]
+
+      if (!source || source.empty) {
+        this.activeRenderer.sources[market] = {
+          ...cloneSourceBar(bar),
+          lbuy: source ? source.lbuy : 0,
+          lsell: source ? source.lsell : 0,
+          active: this.marketsFilters[market],
+          empty: false
+        }
+      } else {
+        // trades received live since the page opened, mostly in the history
+        source.open = bar.open
+        source.high = Math.max(source.high, bar.high)
+        source.low = Math.min(source.low, bar.low)
+        source.vbuy = Math.max(source.vbuy, bar.vbuy)
+        source.vsell = Math.max(source.vsell, bar.vsell)
+        source.cbuy = Math.max(source.cbuy, bar.cbuy)
+        source.csell = Math.max(source.csell, bar.csell)
+      }
+
+      this.activeRenderer.bar.empty = false
+    }
+
+    return bars.slice(0, index)
   }
 
   async fetchMore(visibleLogicalRange) {

@@ -22,6 +22,10 @@ class Aggregator {
   // liquidations already received (key -> time received), to skip the ones
   // an exchange sends again
   private seenLiquidations = new Map<string, number>()
+  // latest trade time of each exchange (its own clock): the age of its
+  // liquidations is checked against it, not the device clock (a device clock
+  // ahead of time would drop them all)
+  private exchangeTimes: { [exchange: string]: number } = {}
   private tickers: {
     [marketId: string]: Ticker
   } = {}
@@ -95,6 +99,10 @@ class Aggregator {
         continue
       }
 
+      if (!(this.exchangeTimes[trade.exchange] >= trade.timestamp)) {
+        this.exchangeTimes[trade.exchange] = trade.timestamp
+      }
+
       trade.count = trade.count || 1
 
       this.processTrade(trade)
@@ -115,6 +123,10 @@ class Aggregator {
 
       if (!this.connections[marketKey] || !trade.size || !trade.price) {
         continue
+      }
+
+      if (!(this.exchangeTimes[trade.exchange] >= trade.timestamp)) {
+        this.exchangeTimes[trade.exchange] = trade.timestamp
       }
 
       if (this.onGoingAggregations[marketKey]) {
@@ -174,10 +186,12 @@ class Aggregator {
    * them landed on the last candle: a huge liquidation bar out of nowhere)
    */
   isReplayedLiquidation(trade: Trade, now: number) {
+    const exchangeTime = this.exchangeTimes[trade.exchange] || now
+
     if (
       !trade.size ||
       !trade.price ||
-      !(trade.timestamp > now - LIQUIDATION_MAX_AGE)
+      !(trade.timestamp > exchangeTime - LIQUIDATION_MAX_AGE)
     ) {
       return true
     }

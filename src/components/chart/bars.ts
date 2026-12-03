@@ -71,6 +71,14 @@ export function cloneSourceBar(sourceBar: Bar, timestamp?: number): Bar {
 }
 
 /**
+ * source bar with something to keep: trades, or only liquidations (a market
+ * can have a liquidation before its first trade of the candle)
+ */
+export function hasBarData(bar: Bar) {
+  return bar.empty === false || bar.lbuy > 0 || bar.lsell > 0
+}
+
+/**
  * Prepare the bars for render
  * Takes a bars array (from cache)
  * Merge with bar from activeRenderer
@@ -84,13 +92,11 @@ export function mergeBarsWithActiveBars(bars: Bar[], renderer: Renderer) {
     if (renderer && renderer.bar && !renderer.bar.empty) {
       Array.prototype.push.apply(
         bars,
-        Object.values(renderer.sources).filter(bar => bar.empty === false)
+        Object.values(renderer.sources).filter(hasBarData)
       )
     }
   } else if (renderer && renderer.timestamp > bars[bars.length - 1].time) {
-    const activeBars = Object.values(renderer.sources).filter(
-      bar => bar.empty === false
-    )
+    const activeBars = Object.values(renderer.sources).filter(hasBarData)
 
     for (let i = 0; i < activeBars.length; i++) {
       const activeBar = activeBars[i]

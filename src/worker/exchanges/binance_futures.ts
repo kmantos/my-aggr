@@ -194,12 +194,14 @@ export default class BINANCE_FUTURES extends Exchange {
     }
 
     if (json.e === 'forceOrder') {
+      // average fill price (p is the order's limit price, away from the market)
+      const price = +json.o.ap || +json.o.p
       let size = +json.o.q
 
       const symbol = json.o.s.toLowerCase()
 
       if (typeof this.specs[symbol] === 'number') {
-        size = (size * this.specs[symbol]) / json.o.p
+        size = (size * this.specs[symbol]) / price
       }
 
       return this.emitLiquidations(api._id, [
@@ -207,7 +209,7 @@ export default class BINANCE_FUTURES extends Exchange {
           exchange: this.id,
           pair: symbol,
           timestamp: json.o.T,
-          price: +json.o.p,
+          price,
           size: size,
           side: json.o.S === 'BUY' ? 'buy' : 'sell',
           liquidation: true
