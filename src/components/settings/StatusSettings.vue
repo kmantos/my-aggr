@@ -2,6 +2,20 @@
   <div class="status-settings">
     <section class="settings-section">
       <div class="settings-section__title">Exchanges</div>
+      <div v-if="btcAverage" class="status-settings__average">
+        <small>
+          Bitcoin average
+          <i
+            class="icon-info ml4"
+            title="Average of the last price of every BTC market on screen (markets more than 1% away from the others are left out, as in the chart price). Diff: each market vs this average, orange from 0.5%, red from 1%."
+            v-tippy
+          ></i>
+        </small>
+        <b class="status-settings__number">{{ formatUsd(btcAverage.price) }}</b>
+        <small class="status-settings__number">
+          {{ btcAverage.count }} markets
+        </small>
+      </div>
       <table class="table status-settings__table -exchanges">
         <thead>
           <tr>
@@ -16,10 +30,12 @@
               <span class="status-settings__short">T/s</span>
             </th>
             <th class="text-right">Last</th>
+            <th class="text-right">Diff</th>
           </tr>
         </thead>
         <tbody>
-          <tr v-for="row of exchangeRows" :key="row.id">
+          <template v-for="row of exchangeRows">
+          <tr :key="row.id">
             <td>
               <span class="status-settings__exchange">
                 <img v-if="logos[row.id]" :src="logos[row.id]" alt="" />
@@ -38,9 +54,29 @@
             <td class="text-right">{{ row.connected }}/{{ row.expected }}</td>
             <td class="text-right">{{ row.rate }}</td>
             <td class="text-right">{{ row.lastTrade }}</td>
+            <td></td>
           </tr>
+          <tr
+            v-for="market of btcRows[row.id] || []"
+            :key="market.id"
+            class="status-settings__market"
+          >
+            <td :title="market.id">{{ market.label }}</td>
+            <td colspan="4" class="text-right">
+              {{ formatUsd(market.price) }}
+            </td>
+            <td
+              class="text-right"
+              :class="
+                market.level && 'status-settings__diff -' + market.level
+              "
+            >
+              {{ formatDiff(market.diff) }}
+            </td>
+          </tr>
+          </template>
           <tr v-if="!exchangeRows.length">
-            <td colspan="5" class="text-color-50">No market on screen</td>
+            <td colspan="6" class="text-color-50">No market on screen</td>
           </tr>
         </tbody>
       </table>
@@ -170,6 +206,8 @@ const RATE_WINDOW = 10000
 export default class StatusSettings extends Vue {
   logos = logos
   connectedMarkets: string[] = []
+  // last price of every market (tickers)
+  prices: { [market: string]: number } = {}
   // trades timestamps per exchange (last 10s) and last trade time
   tradesTimes: { [exchange: string]: number[] } = {}
   lastTrades: { [exchange: string]: number } = {}
@@ -266,6 +304,89 @@ export default class StatusSettings extends Vue {
           lastTrade: last ? this.ago(last) : '–'
         }
       })
+  }
+
+  // BTC markets on screen with a price
+  get btcMarkets() {
+    const listeners = this.$store.state.panes.marketsListeners
+
+    return Object.keys(listeners).filter(
+      market => listeners[market].base === 'BTC' && this.prices[market] > 0
+    )
+  }
+
+  // same rule as the chart price: average, without the markets more than
+  // 1% away from the median
+  get btcAverage() {
+    const prices = this.btcMarkets.map(market => this.prices[market])
+
+    if (!prices.length) {
+      return null
+    }
+
+    const sorted = prices.slice().sort((a, b) => a - b)
+    const median = sorted[Math.floor(sorted.length / 2)]
+    const kept =
+      prices.length < 3
+        ? prices
+        : prices.filter(price => Math.abs(price - median) / median <= 0.01)
+    const list = kept.length ? kept : prices
+
+    return {
+      price: list.reduce((sum, price) => sum + price, 0) / list.length,
+      count: list.length
+    }
+  }
+
+  // per exchange: its BTC markets, price and difference to the average
+  get btcRows() {
+    const average = this.btcAverage
+    const listeners = this.$store.state.panes.marketsListeners
+    const rows: { [exchange: string]: any[] } = {}
+
+    if (!average) {
+      return rows
+    }
+
+    for (const market of this.btcMarkets.slice().sort()) {
+      const [exchange, pair] = parseMarket(market)
+      const price = this.prices[market]
+      const diff = ((price - average.price) / average.price) * 100
+      const type = listeners[market].type
+
+      if (!rows[exchange]) {
+        rows[exchange] = []
+      }
+
+      rows[exchange].push({
+        id: market,
+        label: pair + (type && type !== 'spot' ? ' · ' + type : ''),
+        price,
+        diff,
+        level:
+          Math.abs(diff) >= 1 ? 'high' : Math.abs(diff) >= 0.5 ? 'medium' : null
+      })
+    }
+
+    return rows
+  }
+
+  // +0.12% / -0.12% / 0.00%
+  formatDiff(diff: number) {
+    const text = Math.abs(diff).toFixed(2)
+
+    if (+text === 0) {
+      return '0.00%'
+    }
+
+    return (diff > 0 ? '+' : '-') + text + '%'
+  }
+
+  formatUsd(price: number) {
+    return price.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    })
   }
 
   get notificationState() {
@@ -370,6 +491,16 @@ export default class StatusSettings extends Vue {
     const tickers = await aggregatorService.getAllTickers()
 
     this.connectedMarkets = Object.keys(tickers || {})
+
+    const prices = {}
+
+    for (const market in tickers || {}) {
+      if (tickers[market] && tickers[market].price) {
+        prices[market] = tickers[market].price
+      }
+    }
+
+    this.prices = prices
   }
 
   ago(time: number) {
@@ -477,6 +608,42 @@ export default class StatusSettings extends Vue {
 
   &__number {
     font-family: var(--font-numbers);
+  }
+
+  &__average {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    margin-bottom: var(--space-3);
+
+    small {
+      color: var(--theme-color-50);
+      font-size: var(--text-xs);
+    }
+
+    b {
+      font-size: 1.25em;
+    }
+  }
+
+  // BTC markets under their exchange
+  &__market td {
+    color: var(--theme-color-75, var(--theme-color-50));
+    font-size: 0.9em;
+  }
+
+  &__market td:first-child {
+    padding-left: 1.5rem;
+  }
+
+  &__diff {
+    &.-medium {
+      color: #fbc02d !important;
+    }
+
+    &.-high {
+      color: rgb(255, 123, 120) !important;
+    }
   }
 
   &__device {
