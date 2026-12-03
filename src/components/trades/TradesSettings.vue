@@ -90,55 +90,6 @@
       </div>
     </ToggableSection>
 
-    <ToggableSection
-      v-if="!tab || tab === 'audio'"
-      title="Audio"
-      id="trades-audio"
-      card
-    >
-      <div class="column mb16">
-        <div class="form-group text-nowrap">
-          <label class="checkbox-control">
-            <input
-              type="checkbox"
-              class="form-control"
-              :disabled="!useAudio"
-              :checked="muted"
-              @change="$store.commit(paneId + '/TOGGLE_MUTED')"
-            />
-            <div></div>
-            <span>Mute pane</span>
-          </label>
-        </div>
-      </div>
-      <div class="form-group" v-if="useAudio && !muted">
-        <label>
-          Minimum for a trade to trigger a sound
-          <i
-            class="icon-info mr8"
-            v-tippy
-            title="Enter the absolute amount<br>or % of significant amount"
-          ></i>
-        </label>
-        <editable
-          class="form-control"
-          :value="audioThreshold"
-          placeholder="10%"
-          @input="$store.commit(paneId + '/SET_AUDIO_THRESHOLD', $event)"
-        />
-      </div>
-
-      <button
-        v-if="!useAudio"
-        type="button"
-        class="btn -text -small -cases"
-        @click="$store.commit('settings/TOGGLE_AUDIO', true)"
-        title="Click to enable audio"
-        v-tippy
-      >
-        <i class="icon-info mr8 -lower"></i>Audio is currently disabled
-      </button>
-    </ToggableSection>
 
     <template v-if="!tab || tab === 'general'">
       <div class="form-group d-flex mb8">
@@ -225,7 +176,7 @@ import ColorPickerControl from '@/components/framework/picker/ColorPickerControl
       type: String,
       required: true
     },
-    // only show one tab of the pane dialog (general / thresholds / audio)
+    // only show one tab of the pane dialog (general / thresholds)
     tab: {
       type: String,
       default: null
@@ -237,10 +188,6 @@ export default class TradesSettings extends Vue {
   tab: string
   // local copy so typing isn't reset by re-renders, saved on change / enter
   rowsInput: number | string = null
-
-  get useAudio() {
-    return this.$store.state.settings.useAudio
-  }
 
   get markets() {
     return this.$store.state.panes.panes[this.paneId].markets
@@ -274,20 +221,12 @@ export default class TradesSettings extends Vue {
     return (this.$store.state[this.paneId] as TradesPaneState).showPairs
   }
 
-  get audioThreshold() {
-    return (this.$store.state[this.paneId] as TradesPaneState).audioThreshold
-  }
-
   get buyColor() {
     return (this.$store.state[this.paneId] as TradesPaneState).buyColor
   }
 
   get sellColor() {
     return (this.$store.state[this.paneId] as TradesPaneState).sellColor
-  }
-
-  get muted() {
-    return (this.$store.state[this.paneId] as TradesPaneState).muted
   }
 
   created() {

@@ -9,7 +9,6 @@
         <tab name="general">General</tab>
         <tab name="sources">Sources</tab>
         <tab name="thresholds">Thresholds</tab>
-        <tab name="audio">Audio</tab>
       </tabs>
     </template>
     <pane-general-settings

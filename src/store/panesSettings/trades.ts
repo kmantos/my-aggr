@@ -16,8 +16,6 @@ export interface TradesPaneState {
   _id?: string
   liquidations: Threshold[]
   thresholds: Threshold[]
-  audioThreshold: number
-  muted: boolean
   maxRows: number
   showPairs: boolean
   showPrices: boolean
@@ -47,9 +45,7 @@ const getters = {
 const state = {
   liquidations: [],
   thresholds: [],
-  audioThreshold: null,
   maxRows: 10,
-  muted: false,
   showPairs: false,
   showTrades: true,
   // new trades panes: trades only (liquidations have their own pane)
@@ -91,9 +87,6 @@ const mutations = {
     if (!isNaN(rows) && rows >= 1) {
       state.maxRows = Math.min(1000, rows)
     }
-  },
-  TOGGLE_MUTED(state) {
-    state.muted = !state.muted
   },
   TOGGLE_PREFERENCE(state, key) {
     state[key] = !state[key]
@@ -142,9 +135,6 @@ const mutations = {
       return
     }
   },
-  SET_AUDIO_THRESHOLD(state, amount: number) {
-    state.audioThreshold = amount
-  }
 } as MutationTree<TradesPaneState>
 
 export default {

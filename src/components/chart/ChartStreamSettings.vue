@@ -1,6 +1,13 @@
 <template>
   <div>
+    <tabs class="stream-subtabs mb16" :value="subTab" @input="subTab = $event">
+      <tab name="trades">Trades</tab>
+      <tab name="audio">Audio</tab>
+    </tabs>
+
+    <template v-if="subTab === 'trades'">
     <div class="settings-section">
+      <div class="settings-section__title mb8">General</div>
       <label class="checkbox-control">
         <input
           type="checkbox"
@@ -13,22 +20,6 @@
         <i
           class="icon-info ml8"
           title="Trades show up at the bottom left of the chart and fade out after the duration below (20 at most). Only listens to trades while checked."
-          v-tippy
-        ></i>
-      </label>
-      <label class="checkbox-control mt8">
-        <input
-          type="checkbox"
-          class="form-control"
-          :disabled="!streamEnabled"
-          :checked="!streamMuted"
-          @change="toggle('streamMuted')"
-        />
-        <div></div>
-        <span>Sound</span>
-        <i
-          class="icon-info ml8"
-          title="The trades panes' sounds for the streamed trades (bigger threshold, stronger sound). Follows the general sound setting and volume."
           v-tippy
         ></i>
       </label>
@@ -49,7 +40,26 @@
           @reset="setDuration(4)"
         ></slider>
       </div>
+      <div class="stream-settings__colors mt16">
+        <label class="mb0 mr8">Colors</label>
+        <color-picker-control
+          :value="buyColor"
+          label="Buy color"
+          title="Buys (trades and liquidations)"
+          v-tippy
+          @input="setColor('buy', $event)"
+        />
+        <color-picker-control
+          class="ml8"
+          :value="sellColor"
+          label="Sell color"
+          title="Sells (trades and liquidations)"
+          v-tippy
+          @input="setColor('sell', $event)"
+        />
+      </div>
     </div>
+    <div class="settings-section__title mt16 mb8">Thresholds</div>
     <ToggableSection
       class="thresholds"
       id="chart-stream-trades"
@@ -112,6 +122,58 @@
         />
       </div>
     </ToggableSection>
+    </template>
+
+    <template v-else>
+    <div class="settings-section">
+      <label class="checkbox-control">
+        <input
+          type="checkbox"
+          class="form-control"
+          :disabled="!useAudio"
+          :checked="audioMuted"
+          @change="toggle('audioMuted')"
+        />
+        <div></div>
+        <span>Mute chart</span>
+        <i
+          class="icon-info ml8"
+          title="The chart plays a sound for the streamed trades that reach the minimums below (bigger threshold, stronger sound). Trades panes don't play sounds."
+          v-tippy
+        ></i>
+      </label>
+      <template v-if="useAudio && !audioMuted">
+        <div class="form-group mt16">
+          <label>Minimum for a trade to trigger a sound</label>
+          <editable
+            class="form-control"
+            :value="formatAmount(audioMinTrade)"
+            placeholder="1M"
+            @input="setAudioMin('trade', $event)"
+          />
+        </div>
+        <div class="form-group mt16">
+          <label>Minimum for a liquidation to trigger a sound</label>
+          <editable
+            class="form-control"
+            :value="formatAmount(audioMinLiquidation)"
+            placeholder="0"
+            @input="setAudioMin('liquidation', $event)"
+          />
+        </div>
+      </template>
+      <button
+        v-if="!useAudio"
+        type="button"
+        class="btn -text -small -cases mt8"
+        @click="$store.commit('settings/TOGGLE_AUDIO', true)"
+        title="Click to enable audio"
+        v-tippy
+      >
+        <i class="icon-info mr8 -lower"></i>Audio is currently disabled
+      </button>
+    </div>
+    </template>
   </div>
 </template>
 
@@ -120,15 +182,26 @@ import { Component, Prop, Vue } from 'vue-property-decorator'
 import Thresholds from '@/components/settings/Thresholds.vue'
 import ToggableSection from '@/components/framework/ToggableSection.vue'
 import Slider from '@/components/framework/picker/Slider.vue'
+import Tabs from '@/components/framework/Tabs.vue'
+import Tab from '@/components/framework/Tab.vue'
+import ColorPickerControl from '@/components/framework/picker/ColorPickerControl.vue'
+import { formatAmount } from '@/services/productsService'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 
 /**
- * chart settings > Stream: the live trades shown over the maximized chart
- * (on / off, trades and liquidations thresholds)
+ * chart settings > Stream: the live trades shown over the chart (Trades sub tab)
+ * and the sounds they play (Audio sub tab)
  */
 @Component({
   name: 'ChartStreamSettings',
-  components: { Thresholds, ToggableSection, Slider }
+  components: {
+    Thresholds,
+    ToggableSection,
+    Slider,
+    ColorPickerControl,
+    Tabs,
+    Tab
+  }
 })
 export default class ChartStreamSettings extends Vue {
   @Prop({ required: true }) readonly paneId: string
@@ -149,8 +222,45 @@ export default class ChartStreamSettings extends Vue {
     this.$store.commit(this.paneId + '/SET_STREAM_DURATION', seconds)
   }
 
-  get streamMuted() {
-    return this.paneState.streamMuted
+  subTab = 'trades'
+
+  get useAudio() {
+    return this.$store.state.settings.useAudio
+  }
+
+  get audioMuted() {
+    return this.paneState.audioMuted
+  }
+
+  get audioMinTrade() {
+    return this.paneState.audioMinTrade
+  }
+
+  get audioMinLiquidation() {
+    return this.paneState.audioMinLiquidation
+  }
+
+  // default: the app's buy / sell colors (the stream's current colors)
+  get buyColor() {
+    return this.paneState.streamBuyColor || this.$store.state.settings.buyColor
+  }
+
+  get sellColor() {
+    return (
+      this.paneState.streamSellColor || this.$store.state.settings.sellColor
+    )
+  }
+
+  setColor(side: 'buy' | 'sell', value: string) {
+    this.$store.commit(this.paneId + '/SET_STREAM_COLOR', { side, value })
+  }
+
+  setAudioMin(type: 'trade' | 'liquidation', value: string) {
+    this.$store.commit(this.paneId + '/SET_AUDIO_MIN', { type, value })
+  }
+
+  formatAmount(amount: number) {
+    return amount ? formatAmount(amount) : '0'
   }
 
   get streamShowTrades() {
@@ -174,3 +284,10 @@ export default class ChartStreamSettings extends Vue {
   }
 }
 </script>
+
+<style scoped lang="scss">
+.stream-settings__colors {
+  display: flex;
+  align-items: center;
+}
+</style>

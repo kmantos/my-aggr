@@ -5,6 +5,7 @@
       :key="item.id"
       class="trades-stream__item"
       :class="item.side === 'buy' ? '-buy' : '-sell'"
+      :style="item.side === 'buy' ? buyStyle : sellStyle"
     >
       <img
         v-if="item.logo"
@@ -68,11 +69,22 @@ export default class ChartTradesStream extends Vue {
     }, {})
   }
 
+  // custom stream colors (Stream > Trades > General), default: theme's buy / sell
+  get buyStyle() {
+    const color = this.paneState.streamBuyColor
+    return color ? { '--stream-side': color } : null
+  }
+
+  get sellStyle() {
+    const color = this.paneState.streamSellColor
+    return color ? { '--stream-side': color } : null
+  }
+
   get soundKey() {
     const state = this.paneState
 
     return JSON.stringify([
-      !state.streamMuted && this.$store.state.settings.useAudio,
+      !state.audioMuted && this.$store.state.settings.useAudio,
       state.streamThresholds.length,
       state.streamLiquidations.length
     ])
@@ -86,7 +98,7 @@ export default class ChartTradesStream extends Vue {
   async prepareSounds() {
     const state = this.paneState
 
-    if (state.streamMuted || !this.$store.state.settings.useAudio) {
+    if (state.audioMuted || !this.$store.state.settings.useAudio) {
       this.sounds = null
       return
     }
@@ -113,7 +125,17 @@ export default class ChartTradesStream extends Vue {
   }
 
   // same as the trades panes: the step's sound, louder for bigger amounts
+  // only for the streamed trades reaching the Audio tab's minimum
   playSound(trade: Trade, step: number, thresholds: Threshold[]) {
+    const state = this.paneState
+    const min = trade.liquidation
+      ? state.audioMinLiquidation
+      : state.audioMinTrade
+
+    if (trade.amount < (min || 0)) {
+      return
+    }
+
     const list =
       this.sounds &&
       (trade.liquidation ? this.sounds.liquidations : this.sounds.trades)

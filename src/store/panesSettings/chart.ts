@@ -100,8 +100,13 @@ export interface ChartPaneState {
   streamEnabled: boolean
   streamShowTrades: boolean
   streamShowLiquidations: boolean
-  // the stream's own sounds (same as the trades panes), off by default
-  streamMuted: boolean
+  // stream colors (null: the app's buy / sell colors)
+  streamBuyColor: string
+  streamSellColor: string
+  // the chart's sounds (streamed trades only, the trades panes are silent)
+  audioMuted: boolean
+  audioMinTrade: number
+  audioMinLiquidation: number
   // seconds a streamed trade stays before fading out
   streamDuration: number
   streamThresholds: Threshold[]
@@ -132,7 +137,11 @@ const state = {
   streamEnabled: true,
   streamShowTrades: true,
   streamShowLiquidations: true,
-  streamMuted: true,
+  streamBuyColor: null,
+  streamSellColor: null,
+  audioMuted: false,
+  audioMinTrade: 1000000,
+  audioMinLiquidation: 0,
   streamDuration: 4,
   streamThresholds: [],
   streamLiquidations: []
@@ -150,8 +159,17 @@ const actions = {
       Vue.set(state, 'streamShowLiquidations', true)
     }
 
-    if (typeof state.streamMuted !== 'boolean') {
-      Vue.set(state, 'streamMuted', true)
+    // sounds moved from the trades panes to the charts: unmuted by default
+    if (typeof state.audioMuted !== 'boolean') {
+      Vue.set(state, 'audioMuted', false)
+      Vue.set(state, 'audioMinTrade', 1000000)
+      Vue.set(state, 'audioMinLiquidation', 0)
+      Vue.delete(state, 'streamMuted')
+    }
+
+    if (typeof state.streamBuyColor === 'undefined') {
+      Vue.set(state, 'streamBuyColor', null)
+      Vue.set(state, 'streamSellColor', null)
     }
 
     if (typeof state.streamDuration !== 'number') {
@@ -433,6 +451,20 @@ const mutations = {
   // component commits these)
   TOGGLE_STREAM_PREFERENCE(state, key: string) {
     state[key] = !state[key]
+  },
+  SET_STREAM_COLOR(state, { side, value }: { side: 'buy' | 'sell'; value }) {
+    state[side === 'buy' ? 'streamBuyColor' : 'streamSellColor'] = value
+  },
+  SET_AUDIO_MIN(
+    state,
+    { type, value }: { type: 'trade' | 'liquidation'; value: string }
+  ) {
+    const amount = parseAmount(value)
+
+    if (!isNaN(amount) && amount >= 0) {
+      state[type === 'trade' ? 'audioMinTrade' : 'audioMinLiquidation'] =
+        amount
+    }
   },
   SET_STREAM_DURATION(state, seconds: number) {
     state.streamDuration = Math.min(10, Math.max(1, Math.round(+seconds || 4)))

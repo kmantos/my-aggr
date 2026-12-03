@@ -61,8 +61,6 @@ import {
 } from '../../utils/colors'
 
 import PaneHeader from '@/components/panes/PaneHeader.vue'
-import { getThresholdSound } from '@/store/thresholdSounds'
-import audioService, { AudioFunction } from '../../services/audioService'
 import logos from '@/assets/exchanges'
 import { Trade } from '../../types/types'
 import { NUMBERS_FONT_FAMILY } from '../../utils/helpers'
@@ -128,7 +126,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
   // prepared thresholds by type (trade or liquidation)
   private minAmount: number
-  private minAudio: number
   private colors: {
     [type: string]: {
       lastRangeIndex: number
@@ -151,9 +148,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
         max?: boolean
       }[]
     }
-  }
-  private sounds: {
-    [type: string]: { buy: AudioFunction; sell: AudioFunction }[]
   }
 
   private filters: {
@@ -223,14 +217,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
           this.renderHistory()
           break
-        case this.paneId + '/TOGGLE_MUTED':
-        case 'settings/SET_AUDIO_VOLUME':
-        case 'settings/TOGGLE_AUDIO':
-          this.prepareAudio()
-          break
-        case this.paneId + '/SET_AUDIO_THRESHOLD':
-          this.prepareAudio(false)
-          break
         case 'settings/SET_BACKGROUND_COLOR':
         case this.paneId + '/SET_COLOR':
         case this.paneId + '/SET_THRESHOLD_AMOUNT':
@@ -239,13 +225,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
         case this.paneId + '/ADD_THRESHOLD':
           this.prepareColors()
           this.renderHistory()
-
-          if (
-            mutation.type === this.paneId + '/DELETE_THRESHOLD' ||
-            mutation.type === this.paneId + '/ADD_THRESHOLD'
-          ) {
-            this.prepareAudio()
-          }
           break
       }
     })
@@ -275,7 +254,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.prepareTypeFilter()
     this.prepareMarkets()
     this.prepareColors()
-    await this.prepareAudio()
 
     this.renderHistory()
   }
@@ -312,13 +290,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
         trades[i].amount < this.colors[type].minAmount ||
         trades[i].amount > this.colors[type].maxAmount
       ) {
-        if (trades[i].amount > this.minAudio) {
-          this.sounds[type][0][trades[i].side](
-            audioService,
-            trades[i].amount / this.colors[type].significantAmount
-          )
-        }
-
         this.insignificantVolumeBySide[trades[i].side] += trades[i].amount
         continue
       }
@@ -350,13 +321,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
         side: trades[i].side,
         // every row shows its time (now when the exchange sent none)
         time: this.formatTime(+trades[i].timestamp || Date.now())
-      }
-
-      if (trade.amount > this.minAudio) {
-        this.sounds[type][Math.floor(trade.step / GRADIENT_DETAIL)][trade.side](
-          audioService,
-          trade.amount / this.colors[type].significantAmount
-        )
       }
 
       this.tradesRendering.push(trade)
@@ -404,7 +368,7 @@ export default class TradesLite extends Mixins(PaneMixin) {
     }
 
     if (checkRequirements) {
-      // check for unused or missing colors / audio
+      // check for unused or missing colors
 
       for (const type in this.filters) {
         if (!this.filters[type] && typeof this.colors[type] !== 'undefined') {
@@ -419,18 +383,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
             type as unknown as TradeType,
             this.getThresholdsByType(type)
           )
-        }
-
-        if (!this.filters[type] && typeof this.sounds[type] !== 'undefined') {
-          // clear unused sounds
-          delete this.sounds[type]
-        } else if (
-          this.filters[type] &&
-          typeof this.sounds[type] === 'undefined' &&
-          this.minAudio > 0
-        ) {
-          // generate required sounds
-          await this.prepareSounds(type, this.getThresholdsByType(+type))
         }
       }
     }
@@ -450,55 +402,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
       output[marketKey] = true
       return output
     }, {})
-  }
-
-  async prepareAudio(prepareSounds = true) {
-    const audioThreshold = this.$store.state[this.paneId].audioThreshold
-
-    if (
-      !this.$store.state.settings.useAudio ||
-      this.$store.state[this.paneId].muted
-    ) {
-      this.minAudio = Infinity
-      this.sounds = {}
-      return
-    }
-
-    if (audioThreshold) {
-      if (
-        typeof audioThreshold === 'string' &&
-        /\d\s*%$/.test(audioThreshold)
-      ) {
-        this.minAudio = this.minAmount * (parseFloat(audioThreshold) / 100)
-      } else {
-        this.minAudio = +audioThreshold
-      }
-    } else {
-      this.minAudio = this.minAmount * 0.1
-    }
-
-    if (prepareSounds) {
-      for (const type in this.filters) {
-        if (this.filters[type]) {
-          await this.prepareSounds(type, this.getThresholdsByType(+type))
-        }
-      }
-    }
-  }
-
-  async prepareSounds(type: string, thresholds: Threshold[]) {
-    const sounds = []
-
-    for (let i = 0; i < thresholds.length; i++) {
-      const sound = getThresholdSound(+type === TradeType.liquidation, i)
-
-      sounds.push({
-        buy: await audioService.buildAudioFunction(sound.buy, 'buy'),
-        sell: await audioService.buildAudioFunction(sound.sell, 'sell')
-      })
-    }
-
-    this.sounds[type] = sounds
   }
 
   prepareColors() {
@@ -847,7 +750,6 @@ export default class TradesLite extends Mixins(PaneMixin) {
     this.insignificantVolumeBySide = { buy: 0, sell: 0 }
     this.addedVolumeBySide = { buy: 0, sell: 0 }
     this.colors = {}
-    this.sounds = {}
     this.offset = 0
     this.limit = 0
     this.maxCount = 100
