@@ -1,9 +1,6 @@
 .DS_Store
 node_modules
 /dist
-src-tauri
-stats.html
-dev-dist
 
 # local env files
 .env.local
@@ -22,8 +19,4 @@ yarn-error.log*
 *.njsproj
 *.sln
 *.sw?
-
-# icon font generator by-products (npm run svg2font)
-src/assets/fonts/icon.scss
-src/assets/fonts/icon.symbol.svg
 *.log

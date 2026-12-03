@@ -9,14 +9,8 @@
   "exports": {
     "./package.json": "./package.json",
     ".": {
-      "development": {
-        "types": "./dist/typings.d.ts",
-        "import": "./dist/lightweight-charts.development.mjs"
-      },
-      "default": {
-        "types": "./dist/typings.d.ts",
-        "import": "./dist/lightweight-charts.production.mjs"
-      }
+      "types": "./dist/typings.d.ts",
+      "import": "./dist/lightweight-charts.production.mjs"
     }
   },
   "dependencies": {

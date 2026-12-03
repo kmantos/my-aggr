@@ -1,11 +1,8 @@
 $iconpath: '../fonts/';
-@font-face {font-family: "icon";
-  src: url('#{$iconpath}icon.eot?t=1796201709056'); /* IE9*/
-  src: url('#{$iconpath}icon.eot?t=1796201709056#iefix') format('embedded-opentype'), /* IE6-IE8 */
-  url("#{$iconpath}icon.woff2?t=1796201709056") format("woff2"),
-  url("#{$iconpath}icon.woff?t=1796201709056") format("woff"),
-  url('#{$iconpath}icon.ttf?t=1796201709056') format('truetype'), /* chrome, firefox, opera, Safari, Android, iOS 4.2+*/
-  url('#{$iconpath}icon.svg?t=1796201709056#icon') format('svg'); /* iOS 4.1- */
+@font-face {
+  font-family: "icon";
+  // woff2 only: every browser the site supports (cars included) reads it
+  src: url("#{$iconpath}icon.woff2?t=1796201709056") format("woff2");
 }
 
 [class^="icon-"], [class*=" icon-"] {

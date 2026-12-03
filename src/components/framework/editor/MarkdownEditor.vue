@@ -30,10 +30,6 @@ import Loader from '@/components/framework/Loader.vue'
       type: String,
       default: ''
     },
-    minimal: {
-      type: Boolean,
-      default: false
-    },
     autofocus: {
       type: Boolean,
       default: false
@@ -47,7 +43,6 @@ import Loader from '@/components/framework/Loader.vue'
 export default class MarkdownEditor extends Vue {
   private value: string
   private editorInstance: any
-  private minimal: boolean
   private autofocus: boolean
 
   isLoaded = false

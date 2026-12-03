@@ -388,25 +388,6 @@ export function getTimeframeForHuman(timeframe, full?: boolean) {
   return null
 }
 
-export function getScrollParent(node) {
-  if (node == null) {
-    return null
-  }
-
-  if (node.id === 'app') {
-    return node
-  }
-
-  const overflowY = window.getComputedStyle(node).overflowY
-  const isScrollable = overflowY !== 'visible' && overflowY !== 'hidden'
-
-  if (isScrollable && node.scrollHeight > node.clientHeight) {
-    return node
-  } else {
-    return getScrollParent(node.parentNode)
-  }
-}
-
 export function getSiblings(elem) {
   return Array.prototype.filter.call(
     elem.parentNode.children,
@@ -458,29 +439,14 @@ export function handleFetchError(err): void {
   if (err instanceof Error) {
     const hasSomethingToSay = err.message && err.message !== 'Failed to fetch'
 
-    if (hasSomethingToSay) {
-      store.dispatch('app/showNotice', {
-        title: err.message,
-        type: 'error',
-        timeout: 10000
-      })
-    } else {
-      if (/aggr\.trade$/.test(location.hostname)) {
-        store.dispatch('app/showNotice', {
-          title: `Aggr server seems down 💀`,
-          type: 'error',
-          timeout: 10000
-        })
-      } else {
-        store.dispatch('app/showNotice', {
-          id: 'fetch-error',
-          html: true,
-          title: `Failed to reach api<br><a href="https://github.com/Tucsky/aggr-server">Configure aggr-server</a> <strong>to use your own data</strong>`,
-          type: 'error',
-          timeout: 10000
-        })
-      }
-    }
+    store.dispatch('app/showNotice', {
+      id: 'fetch-error',
+      title: hasSomethingToSay
+        ? err.message
+        : 'Failed to load the chart history',
+      type: 'error',
+      timeout: 10000
+    })
   }
 }
 

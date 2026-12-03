@@ -64,7 +64,6 @@
             ref="editor"
             style="height: auto"
             v-model="description"
-            minimal
           />
         </div>
         <div class="d-flex -gap16">

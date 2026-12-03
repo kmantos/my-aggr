@@ -24,7 +24,6 @@
           ref="editor"
           v-model="value"
           :show-preview="showPreview"
-          minimal
           autofocus
         />
         <input
