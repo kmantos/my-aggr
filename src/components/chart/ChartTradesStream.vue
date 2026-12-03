@@ -13,9 +13,9 @@
         class="trades-stream__logo"
         alt=""
       />
-      <span v-if="item.liquidation" class="trades-stream__tag">LIQ</span>
       <b class="trades-stream__amount">{{ item.amountLabel }}</b>
       <span class="trades-stream__price">{{ item.priceLabel }}</span>
+      <span v-if="item.liquidation" class="trades-stream__tag">LIQ</span>
     </div>
   </transition-group>
 </template>
@@ -297,11 +297,16 @@ export default class ChartTradesStream extends Vue {
     height: 1.2em;
   }
 
+  // liquidations: orange-yellow pill at the end
   &__tag {
-    font-size: 0.75em;
-    font-weight: 700;
+    padding: 0.15em 0.45em;
+    border-radius: 999px;
+    background-color: #ffb020;
+    color: #1a1204;
+    font-size: 0.7em;
+    font-weight: 800;
     letter-spacing: 0.05em;
-    opacity: 0.8;
+    line-height: 1.2;
   }
 
   &__amount {
