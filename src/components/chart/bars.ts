@@ -1,5 +1,6 @@
 import { Bar, Renderer } from './chart.d'
 import { PrependState, registerPrependFromRealtime } from './prepend'
+import { HistoricalResponse } from '@/services/historicalService'
 
 /**
  * fresh start for the renderer bar (and all its sources / markets)
@@ -76,6 +77,48 @@ export function cloneSourceBar(sourceBar: Bar, timestamp?: number): Bar {
  */
 export function hasBarData(bar: Bar) {
   return bar.empty === false || bar.lbuy > 0 || bar.lsell > 0
+}
+
+/**
+ * history with the past liquidations: added to the candle of the same market
+ * and time, or as a bar of their own (market without history)
+ */
+export function addLiquidationBars(
+  response: HistoricalResponse,
+  liquidations: Bar[]
+): HistoricalResponse {
+  if (!liquidations.length) {
+    return response
+  }
+
+  const bars: { [id: string]: Bar } = {}
+
+  for (const bar of response.data) {
+    bars[bar.exchange + ':' + bar.pair + bar.time] = bar
+  }
+
+  const data = response.data.slice()
+
+  for (const liquidation of liquidations) {
+    const bar =
+      bars[liquidation.exchange + ':' + liquidation.pair + liquidation.time]
+
+    if (bar) {
+      bar.lbuy += liquidation.lbuy
+      bar.lsell += liquidation.lsell
+    } else {
+      data.push(liquidation)
+    }
+  }
+
+  data.sort((a, b) => a.time - b.time)
+
+  return {
+    ...response,
+    data,
+    from: data[0].time,
+    to: data[data.length - 1].time
+  }
 }
 
 /**

@@ -178,6 +178,7 @@ import { Component, Vue } from 'vue-property-decorator'
 import aggregatorService from '@/services/aggregatorService'
 import alertService from '@/services/alertService'
 import audioService from '@/services/audioService'
+import liquidationsService from '@/services/liquidationsService'
 import { getExchangeName, parseMarket } from '@/services/productsService'
 import logos from '@/assets/exchanges'
 import { Trade } from '@/types/types'
@@ -256,6 +257,14 @@ export default class StatusSettings extends Vue {
       name: 'CoinGecko',
       role: 'https://api.coingecko.com/',
       url: 'https://api.coingecko.com/api/v3/ping',
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'liquidations',
+      name: 'Past liquidations',
+      role: 'coinalyze.net, via GitHub every 5 min',
+      url: liquidationsService.isEnabled ? 'status.json' : null,
       state: 'checking',
       label: ''
     }
@@ -505,6 +514,20 @@ export default class StatusSettings extends Vue {
     return Math.round(seconds / 60) + 'm'
   }
 
+  // published data age (late when the GitHub job stops)
+  async checkLiquidations(): Promise<{ state: ServiceState; label: string }> {
+    const updated = await liquidationsService.getUpdated()
+
+    if (!updated) {
+      return { state: 'down', label: 'Unavailable' }
+    }
+
+    return {
+      state: Date.now() / 1000 - updated < 20 * 60 ? 'up' : 'down',
+      label: 'Updated ' + this.ago(updated * 1000) + ' ago'
+    }
+  }
+
   // reachability only (opaque requests: no data is read)
   async checkServices() {
     this.checking = true
@@ -519,6 +542,12 @@ export default class StatusSettings extends Vue {
 
         service.state = 'checking'
         service.label = 'Checking…'
+
+        // published data: its age
+        if (service.id === 'liquidations') {
+          Object.assign(service, await this.checkLiquidations())
+          return
+        }
 
         const start = performance.now()
         const controller = new AbortController()

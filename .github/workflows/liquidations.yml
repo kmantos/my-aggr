@@ -1,0 +1,55 @@
+name: Liquidations data
+
+# past liquidations of BTC and ETH from Coinalyze (scripts/liquidations.mjs),
+# published on the "liquidations" branch, read by the charts
+# needs the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: liquidations
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      COINALYZE_API_KEY: ${{ secrets.COINALYZE_API_KEY }}
+    steps:
+      # no key yet: nothing to do (no failing run every 5 minutes)
+      - if: env.COINALYZE_API_KEY == ''
+        run: echo "::warning::Add the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)"
+
+      - if: env.COINALYZE_API_KEY != ''
+        uses: actions/checkout@v7
+        with:
+          sparse-checkout: scripts
+
+      - if: env.COINALYZE_API_KEY != ''
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # previous data (kept and completed)
+      - if: env.COINALYZE_API_KEY != ''
+        run: git clone --quiet --depth 1 --branch liquidations "https://github.com/${{ github.repository }}.git" data || mkdir data
+
+      - if: env.COINALYZE_API_KEY != ''
+        run: node scripts/liquidations.mjs data
+
+      # one commit only (replaced each time): the branch doesn't grow
+      - if: env.COINALYZE_API_KEY != ''
+        name: Publish
+        working-directory: data
+        run: |
+          rm -rf .git
+          git init --quiet --initial-branch liquidations
+          git add -A
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'Liquidations data'
+          git push --quiet --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" liquidations

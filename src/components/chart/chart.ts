@@ -54,6 +54,7 @@ import alertService, {
 import historicalService, {
   HistoricalResponse
 } from '@/services/historicalService'
+import liquidationsService from '@/services/liquidationsService'
 
 import seriesUtils from '@/components/chart/serieUtils'
 
@@ -87,6 +88,7 @@ import {
   registerPrependFromHistorical
 } from './prepend'
 import {
+  addLiquidationBars,
   cloneSourceBar,
   hasBarData,
   mergeBarsWithActiveBars,
@@ -2252,9 +2254,9 @@ export default class Chart {
       }
 
       for (const bar of chunk.bars) {
+        // (past liquidations bars are empty: liquidations only)
         if (
           bar.time !== time ||
-          bar.empty ||
           !this.marketsFilters[bar.exchange + ':' + bar.pair]
         ) {
           continue
@@ -2686,14 +2688,30 @@ export default class Chart {
 
     this.isLoading = true
 
-    return historicalService
-      .fetch(
+    return Promise.all([
+      historicalService.fetch(
         rangeToFetch.from * 1000,
         rangeToFetch.to * 1000,
         timeframe,
         this.historicalMarkets
+      ),
+      // past liquidations (not in the candles): every market of the chart
+      liquidationsService
+        .getBars(
+          this.getMarketsCoins(),
+          rangeToFetch.from,
+          rangeToFetch.to,
+          timeframe,
+          this.isOddTimeframe
+        )
+        .catch(() => [] as Bar[])
+    ])
+      .then(([results, liquidations]) =>
+        this.onHistorical(
+          addLiquidationBars(results, liquidations),
+          !range && !alreadyHasData
+        )
       )
-      .then(results => this.onHistorical(results, !range && !alreadyHasData))
       .catch(err => {
         console.error(err)
 
@@ -2742,6 +2760,23 @@ export default class Chart {
   }
 
   /**
+   * coin of every market of the chart (past liquidations files)
+   */
+  getMarketsCoins() {
+    const coins: { [market: string]: string } = {}
+
+    for (const market in this.marketsFilters) {
+      const product = store.state.panes.marketsListeners[market]
+
+      if (product && product.base) {
+        coins[market] = product.base
+      }
+    }
+
+    return coins
+  }
+
+  /**
    * the candle still open (end of the latest history) goes to the live candle
    * instead of the cache: a full redraw (a market's first trade, scrolling
    * back, settings) rebuilt it from the history alone, erasing everything
@@ -2777,11 +2812,23 @@ export default class Chart {
       const market = bar.exchange + ':' + bar.pair
       const source = this.activeRenderer.sources[market]
 
-      if (!source || source.empty) {
+      if (bar.empty) {
+        // past liquidations only (no candle of this market in the history)
+        if (source) {
+          source.lbuy += bar.lbuy
+          source.lsell += bar.lsell
+        } else {
+          this.activeRenderer.sources[market] = {
+            ...cloneSourceBar(bar),
+            active: this.marketsFilters[market],
+            empty: true
+          }
+        }
+      } else if (!source || source.empty) {
         this.activeRenderer.sources[market] = {
           ...cloneSourceBar(bar),
-          lbuy: source ? source.lbuy : 0,
-          lsell: source ? source.lsell : 0,
+          lbuy: (source ? source.lbuy : 0) + bar.lbuy,
+          lsell: (source ? source.lsell : 0) + bar.lsell,
           active: this.marketsFilters[market],
           empty: false
         }
@@ -2794,6 +2841,9 @@ export default class Chart {
         source.vsell = Math.max(source.vsell, bar.vsell)
         source.cbuy = Math.max(source.cbuy, bar.cbuy)
         source.csell = Math.max(source.csell, bar.csell)
+        // past liquidations (live ones are in the source already)
+        source.lbuy += bar.lbuy
+        source.lsell += bar.lsell
       }
 
       this.activeRenderer.bar.empty = false
