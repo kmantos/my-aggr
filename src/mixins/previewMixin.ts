@@ -48,22 +48,8 @@ export default class PreviewMixin extends Vue {
     }
 
     if (!json.preview) {
-      if (json.imagePath) {
-        json.preview = await fetch(
-          `${import.meta.env.VITE_APP_LIB_URL}${json.imagePath}`
-        ).then(response => {
-          if (!response.ok) {
-            json.imagePath = null
-            throw new Error('Network response was not ok')
-          }
-          return response.blob()
-        })
-      }
-
-      if (!json.preview) {
-        this.clearPreview()
-        return
-      }
+      this.clearPreview()
+      return
     }
 
     if (json.id !== this.currentPreviewId) {

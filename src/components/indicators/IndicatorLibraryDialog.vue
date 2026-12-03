@@ -12,36 +12,14 @@
         </div>
       </div>
     </template>
-    <template #subheader>
-      <tabs v-model="tab">
-        <tab name="installed"> Installed </tab>
-        <tab v-if="communityTabEnabled" name="community"> Community </tab>
-      </tabs>
-    </template>
 
-    <TransitionHeight
-      stepper
-      class="indicator-library-dialog__stepper"
-      :name="`slide-fade-${isBack ? 'left' : 'right'}`"
-      :duration="500"
-    >
-      <InstalledIndicators
-        v-if="tab === 'installed'"
-        key="installed"
-        ref="installed"
-        :pane-id="paneId"
-        @close="close"
-        @add="addToChart"
-        @selected="selection = $event"
-      />
-      <CommunityIndicators
-        v-else-if="tab === 'community'"
-        key="community"
-        :pane-id="paneId"
-        @close="close"
-        @selected="selection = $event"
-      />
-    </TransitionHeight>
+    <InstalledIndicators
+      ref="installed"
+      :pane-id="paneId"
+      @close="close"
+      @add="addToChart"
+      @selected="selection = $event"
+    />
 
     <IndicatorDetail
       v-if="selection"
@@ -70,45 +48,25 @@
 </template>
 
 <script>
-import { ago } from '@/utils/helpers'
 import Dialog from '@/components/framework/Dialog.vue'
 import InstalledIndicators from '@/components/indicators/InstalledIndicators.vue'
-import CommunityIndicators from '@/components/indicators/CommunityIndicators.vue'
 import IndicatorDetail from '@/components/indicators/IndicatorDetail.vue'
 import DialogMixin from '@/mixins/dialogMixin'
 import dialogService from '@/services/dialogService'
 import importService from '@/services/importService'
-import Tabs from '@/components/framework/Tabs.vue'
-import Tab from '@/components/framework/Tab.vue'
-import TransitionHeight from '@/components/framework/TransitionHeight.vue'
 import workspacesService from '@/services/workspacesService'
 
 export default {
   mixins: [DialogMixin],
   components: {
     InstalledIndicators,
-    CommunityIndicators,
     IndicatorDetail,
-    TransitionHeight,
-    Dialog,
-    Tabs,
-    Tab
+    Dialog
   },
   data: () => ({
-    name: '',
-    tab: 'installed',
-    selection: null,
-    communityTabEnabled: !!import.meta.env.VITE_APP_LIB_URL,
-    ago
+    selection: null
   }),
   computed: {
-    isBack() {
-      if (this.tab === 'installed') {
-        return true
-      }
-
-      return false
-    },
     paneId() {
       if (
         this.$store.state.app.focusedPaneId &&

@@ -176,6 +176,22 @@ export const databaseUpgrades = {
     for (const exchangeId of ['OKEX', 'HUOBI', 'GATEIO']) {
       await products.delete(exchangeId)
     }
+  },
+  14: async (db: IDBPDatabase<AggrDB>, tx: IDBPTransaction<AggrDB>) => {
+    // community library and publishing removed: drop what they saved on
+    // the indicators (author, publish request link, library paths)
+    const indicators = tx.objectStore('indicators') as any
+    const keys = ['author', 'pr', 'imagePath', 'jsonPath', 'versions']
+
+    for (const indicator of await indicators.getAll()) {
+      if (keys.some(key => key in indicator)) {
+        for (const key of keys) {
+          delete indicator[key]
+        }
+
+        await indicators.put(indicator)
+      }
+    }
   }
 }
 

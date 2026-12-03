@@ -28,9 +28,6 @@ export default {
       type: String,
       default: null
     },
-    path: {
-      default: null
-    },
     preview: {
       default: null
     }
@@ -47,23 +44,12 @@ export default {
     }
   },
   computed: {
-    source() {
-      return this.preview || this.path
-    },
     image() {
-      if (this.imageObjectUrl) {
-        return this.imageObjectUrl
-      }
-
-      if (this.path) {
-        return `${import.meta.env.VITE_APP_LIB_URL}${this.path}`
-      }
-
-      return null
+      return this.imageObjectUrl
     }
   },
   watch: {
-    source: {
+    preview: {
       immediate: true,
       handler() {
         this.loadPreview()

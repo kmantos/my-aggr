@@ -24,18 +24,6 @@
           ></i>
         </th>
         <th
-          v-if="showAuthor"
-          class="-dialog-min-m table-sortable text-right"
-          @click="toggleSort('author')"
-        >
-          <span>Author</span>
-          <i
-            v-if="sortProperty === 'author'"
-            class="table-sortable__direction icon-up"
-            :class="[sortDirection < 0 && 'table-sortable__direction--desc']"
-          ></i>
-        </th>
-        <th
           class="-dialog-min-m table-sortable text-right"
           @click="toggleSort('updatedAt')"
         >
@@ -84,9 +72,6 @@
         <td class="table-input table-ellipsis">
           <span class="text-muted">{{ indicator.description }}</span>
         </td>
-        <td v-if="showAuthor" class="table-input table-ellipsis">
-          <span class="text-muted">{{ indicator.author }}</span>
-        </td>
         <td class="-dialog-min-m table-input table-min text-right">
           <span>{{ ago(indicator.updatedAt) }}</span>
         </td>
@@ -121,10 +106,6 @@ export default {
       default: ''
     },
     showDropdown: {
-      type: Boolean,
-      default: false
-    },
-    showAuthor: {
       type: Boolean,
       default: false
     },
@@ -167,11 +148,6 @@ export default {
           return (a, b) => a.updatedAt - b.updatedAt
         }
         return (a, b) => b.updatedAt - a.updatedAt
-      } else if (this.sortProperty === 'author') {
-        if (this.sortDirection > 0) {
-          return (a, b) => a.author - b.author
-        }
-        return (a, b) => b.author - a.author
       }
 
       return (a, b) => a.id.localeCompare(b.id)

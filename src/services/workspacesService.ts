@@ -567,7 +567,7 @@ class WorkspacesService {
       })
     )
 
-    const optionals = ['displayName', 'description', 'enabled', 'author', 'pr']
+    const optionals = ['displayName', 'description', 'enabled']
 
     for (const key of optionals) {
       if (typeof indicator[key] !== 'undefined') {

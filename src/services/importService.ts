@@ -8,7 +8,7 @@ import { PaneType } from '../store/panes'
 import { IndicatorSettings } from '@/store/panesSettings/chart'
 import { SeriesOptions, SeriesOptionsMap } from 'lightweight-charts'
 
-export interface ExportedIndicator {
+interface ExportedIndicator {
   name: string
   data: IndicatorSettings & { presets: Preset[] }
 }
@@ -112,7 +112,6 @@ class ImportService {
       id: null,
       name,
       displayName: json.data.displayName || name,
-      author: json.data.author || null,
       script: json.data.script || '',
       options:
         json.data.options || ({} as SeriesOptions<keyof SeriesOptionsMap>),

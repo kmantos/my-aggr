@@ -258,14 +258,6 @@ export default class StatusSettings extends Vue {
       url: 'https://api.coingecko.com/api/v3/ping',
       state: 'checking',
       label: ''
-    },
-    {
-      id: 'library',
-      name: 'Indicators library',
-      role: import.meta.env.VITE_APP_LIB_URL || 'not set',
-      url: import.meta.env.VITE_APP_LIB_URL || null,
-      state: 'checking',
-      label: ''
     }
   ]
 
