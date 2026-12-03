@@ -824,7 +824,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   position: absolute;
   top: 2rem;
   left: 0.5rem;
-  z-index: 2;
+  // over the trades stream (z-index 4)
+  z-index: 5;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
