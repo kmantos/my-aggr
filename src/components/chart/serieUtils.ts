@@ -4,8 +4,14 @@ import { IndicatorFunction } from './chart.d'
 
 // a market whose price is this far from the other markets is left out of the
 // chart price (illiquid or mismatched markets made the candle jump)
+// a market leaves the chart price above 1% from the median and only comes
+// back under 0.75%: a market hovering around 1% (ex: a quarterly future)
+// would otherwise flip in and out on every trade and make the last candle
+// flicker between two prices
 const OUTLIER_DEVIATION = 0.01
+const OUTLIER_RETURN_DEVIATION = 0.0075
 const warnedOutliers = {}
+const outlierMarkets: { [identifier: string]: boolean } = {}
 
 /**
  * markets of the renderer whose close is too far from the median close
@@ -34,11 +40,21 @@ function getOutlierSources(renderer) {
   for (const identifier in renderer.sources) {
     const source = renderer.sources[identifier]
 
-    if (
-      source.active &&
-      source.close &&
-      Math.abs(source.close - median) / median > OUTLIER_DEVIATION
-    ) {
+    if (!source.active || !source.close) {
+      continue
+    }
+
+    const deviation = Math.abs(source.close - median) / median
+
+    if (outlierMarkets[identifier]) {
+      if (deviation < OUTLIER_RETURN_DEVIATION) {
+        outlierMarkets[identifier] = false
+      }
+    } else if (deviation > OUTLIER_DEVIATION) {
+      outlierMarkets[identifier] = true
+    }
+
+    if (outlierMarkets[identifier]) {
       outliers[identifier] = true
 
       if (!warnedOutliers[identifier]) {
