@@ -22,6 +22,8 @@ import Mexc from './mexc/mexc'
 import Okx from './okx'
 import Phemex from './phemex'
 import Poloniex from './poloniex'
+import Weex from './weex'
+import WeexFutures from './weex_futures'
 
 export const exchanges = [
   new Aster(),
@@ -43,6 +45,8 @@ export const exchanges = [
   new Bitget(),
   new Bitunix(),
   new Gate(),
+  new Weex(),
+  new WeexFutures(),
   new CryptoCom(),
   new Bitmart(),
   new Hyperliquid(),

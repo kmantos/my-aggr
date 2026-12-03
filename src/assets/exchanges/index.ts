@@ -20,6 +20,7 @@ import MEXC from './MEXC.svg'
 import OKX from './OKX.svg'
 import PHEMEX from './PHEMEX.svg'
 import POLONIEX from './POLONIEX.svg'
+import WEEX from './WEEX.svg'
 
 export default {
   BINANCE,
@@ -43,5 +44,7 @@ export default {
   CRYPTOCOM,
   BITMART,
   HYPERLIQUID,
+  WEEX,
+  WEEX_FUTURES: WEEX,
   ASTER
 }

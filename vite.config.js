@@ -50,6 +50,8 @@ process.env.VITE_APP_EXCHANGES = [
   'BITGET',
   'BITUNIX',
   'GATE',
+  'WEEX',
+  'WEEX_FUTURES',
   'CRYPTOCOM',
   'BITMART',
   'HYPERLIQUID'

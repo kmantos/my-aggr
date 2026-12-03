@@ -346,6 +346,7 @@ export function getMarketProduct(exchangeId, symbol, noStable?: boolean) {
     type = 'future'
   } else if (
     exchangeId === 'BINANCE_FUTURES' ||
+    exchangeId === 'WEEX_FUTURES' ||
     exchangeId === 'HYPERLIQUID' ||
     exchangeId === 'ASTER'
   ) {
