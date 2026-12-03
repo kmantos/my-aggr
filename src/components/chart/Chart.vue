@@ -234,6 +234,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   autoScaled = true
   private axesInterval: number
   private axesFrame: number
+  // refit the chart whenever the pane's size changes, whatever the cause
+  private sizeObserver: ResizeObserver
+  private observedSize = ''
+  private sizeFrame: number
   private axesEvents = [
     'wheel',
     'pointerdown',
@@ -320,6 +324,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     }
     this.axesInterval = window.setInterval(() => this.refreshAxesState(), 2000)
 
+    if (typeof ResizeObserver !== 'undefined') {
+      this.sizeObserver = new ResizeObserver(this.onSizeObserved)
+      this.sizeObserver.observe(this.$el)
+    }
+
     paneActions.on('restart', this.onRestartAction)
     paneActions.on('zoom', this.onZoomAction)
     paneActions.on('alerts-context', this.onAlertsContextAction)
@@ -334,6 +343,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   beforeDestroy() {
     clearInterval(this.axesInterval)
     cancelAnimationFrame(this.axesFrame)
+    cancelAnimationFrame(this.sizeFrame)
+
+    if (this.sizeObserver) {
+      this.sizeObserver.disconnect()
+    }
 
     for (const event of this.axesEvents) {
       this.$refs.chartContainer.removeEventListener(
@@ -525,6 +539,23 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   unbindAggregator() {
     aggregatorService.off('trades', this.onTrades)
     aggregatorService.off('alert', this.onAlert)
+  }
+
+  onSizeObserved() {
+    cancelAnimationFrame(this.sizeFrame)
+
+    this.sizeFrame = requestAnimationFrame(() => {
+      const size = this.$el.clientWidth + 'x' + this.$el.clientHeight
+
+      // first report (mount) or the chart already has this size
+      if (!this.observedSize || size === this.observedSize) {
+        this.observedSize = size
+        return
+      }
+
+      this.observedSize = size
+      this.onResize()
+    })
   }
 
   onResize() {

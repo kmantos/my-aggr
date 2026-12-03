@@ -69,6 +69,9 @@ export default class Panes extends Vue {
   layoutReady = false
 
   private _resizeTimeout: number
+  // fixed element as tall as the visible screen (see getViewportHeight)
+  private _viewportProbe: HTMLElement
+  private _viewportObserver: ResizeObserver
   private _maximizedPaneId
   // double tap detection (charts take touches for panning, so phones never
   // send them a dblclick)
@@ -101,10 +104,45 @@ export default class Panes extends Vue {
 
   mounted() {
     window.addEventListener('resize', this.updateRowHeight)
+
+    this._viewportProbe = document.createElement('div')
+    this._viewportProbe.className = 'panes-viewport-probe'
+    document.body.appendChild(this._viewportProbe)
+
+    // some in-app browsers (car screens) change the visible height without
+    // a resize event
+    if (typeof ResizeObserver !== 'undefined') {
+      this._viewportObserver = new ResizeObserver(() =>
+        this.updateRowHeight(new Event('resize'))
+      )
+      this._viewportObserver.observe(this._viewportProbe)
+    }
+
+    this.updateRowHeight()
   }
 
   beforeDestroy() {
-    window.addEventListener('resize', this.updateRowHeight)
+    window.removeEventListener('resize', this.updateRowHeight)
+
+    if (this._viewportObserver) {
+      this._viewportObserver.disconnect()
+    }
+
+    if (this._viewportProbe) {
+      this._viewportProbe.remove()
+    }
+  }
+
+  /**
+   * visible height: the same 100dvh a maximized pane uses, window.innerHeight
+   * can be wrong in some in-app browsers (car screens: the bottom of the
+   * panes, time axis included, was cut off)
+   */
+  getViewportHeight() {
+    const height =
+      this._viewportProbe && this._viewportProbe.getBoundingClientRect().height
+
+    return height > 0 ? height : window.innerHeight
   }
 
   /**
@@ -299,7 +337,7 @@ export default class Panes extends Vue {
   }
 
   updateRowHeight(event?: Event) {
-    if (event && !event.isTrusted) {
+    if (event && !event.isTrusted && event.target === window) {
       this.resizeMaximizedPane()
       return
     }
@@ -316,7 +354,7 @@ export default class Panes extends Vue {
     } else {
       this._resizeTimeout = null
 
-      this.rowHeight = window.innerHeight / this.cols
+      this.rowHeight = this.getViewportHeight() / this.cols
 
       // the visible height changed while a pane is maximized: refit it
       if (this._maximizedPaneId) {
@@ -326,3 +364,17 @@ export default class Panes extends Vue {
   }
 }
 </script>
+
+<style lang="scss">
+// see Panes.vue getViewportHeight
+.panes-viewport-probe {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 100vh;
+  height: 100dvh;
+  visibility: hidden;
+  pointer-events: none;
+}
+</style>
