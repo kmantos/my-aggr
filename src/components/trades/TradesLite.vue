@@ -217,6 +217,9 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
           this.renderHistory()
           break
+        case 'settings/TOGGLE_LARGE_HEADERS':
+          this.resize()
+          break
         case 'settings/SET_BACKGROUND_COLOR':
         case this.paneId + '/SET_COLOR':
         case this.paneId + '/SET_THRESHOLD_AMOUNT':
@@ -618,7 +621,10 @@ export default class TradesLite extends Mixins(PaneMixin) {
 
     if (!this.$store.state.settings.autoHideHeaders) {
       headerHeight =
-        (this.$store.state.panes.panes[this.paneId].zoom || 1) * 2 * 16
+        (this.$store.state.panes.panes[this.paneId].zoom || 1) *
+        2 *
+        16 *
+        (this.$store.state.settings.largeHeaders ? 1.5 : 1)
     }
 
     this.pxRatio = window.devicePixelRatio || 1

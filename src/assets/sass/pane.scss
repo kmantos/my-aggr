@@ -143,6 +143,12 @@
     z-index: 4;
     height: 1.375em;
     flex-shrink: 0;
+
+    // "Bigger pane headers" (car / touch screens): everything 50% bigger
+    #app.-large-headers & {
+      font-size: 1.5em;
+    }
+
     width: 100%;
     cursor: move;
     pointer-events: none;

@@ -34,6 +34,25 @@
       </div>
     </transition-height>
     <div class="form-group mb8">
+      <label class="checkbox-control">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="largeHeaders"
+          @change="$store.commit('settings/TOGGLE_LARGE_HEADERS')"
+        />
+        <div></div>
+        <span>
+          Bigger pane headers
+          <i
+            class="icon-info ml8"
+            title="Pane headers 50% bigger, easier to tap (car screen, touch screens)"
+            v-tippy
+          ></i>
+        </span>
+      </label>
+    </div>
+    <div class="form-group mb8">
       <label class="checkbox-control -animations">
         <input
           type="checkbox"
@@ -91,6 +110,10 @@ export default class OtherSettings extends Vue {
 
   get autoHideNames() {
     return this.$store.state.settings.autoHideNames
+  }
+
+  get largeHeaders() {
+    return this.$store.state.settings.largeHeaders
   }
 
   get locked() {

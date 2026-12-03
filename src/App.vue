@@ -5,6 +5,7 @@
     :class="{
       '-auto-hide-headers': autoHideHeaders,
       '-auto-hide-names': autoHideNames,
+      '-large-headers': largeHeaders,
       '-light': theme === 'light'
     }"
   >
@@ -105,6 +106,10 @@ export default class App extends Vue {
 
   get autoHideNames() {
     return this.$store.state.settings.autoHideNames
+  }
+
+  get largeHeaders() {
+    return this.$store.state.settings.largeHeaders
   }
 
   async mounted() {

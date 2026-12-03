@@ -99,6 +99,11 @@ import {
 // + ticker/engine (known as renderer, all about the developping data)
 // + renderer (all about actual rendering)
 // + helpers (utilities, exposed getters)
+// pane header height in em (1.5x with "Bigger pane headers")
+function getHeaderEm() {
+  return 1.375 * (store.state.settings.largeHeaders ? 1.5 : 1)
+}
+
 export default class Chart {
   paneId: string
 
@@ -1556,7 +1561,7 @@ export default class Chart {
     }
 
     // same header height as refreshChartDimensions
-    const header = Math.min(0.5, (1.375 * zoom * 16) / height)
+    const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
 
     return {
       top: header + margins.top * (1 - header),
@@ -2657,7 +2662,7 @@ export default class Chart {
 
     if (!store.state.settings.autoHideHeaders) {
       const zoom = store.state.panes.panes[this.paneId].zoom || 1
-      headerHeight = 1.375 * zoom * 16
+      headerHeight = getHeaderEm() * zoom * 16
     }
 
     const paneElement = this.chartElement.parentElement

@@ -181,6 +181,10 @@ export default class Layout extends Vue {
   // saved relative to it, 0 = just under the header
   top: 1.375em;
 
+  #app.-large-headers & {
+    top: 2.0625em;
+  }
+
   left: 0;
   right: 0;
   bottom: 0;

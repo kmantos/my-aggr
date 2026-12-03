@@ -32,6 +32,7 @@ export interface SettingsState {
   sections?: string[]
   autoHideHeaders?: boolean
   autoHideNames?: boolean
+  largeHeaders?: boolean
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
   showAlertsLabel: boolean
@@ -344,6 +345,9 @@ const mutations = {
   },
   TOGGLE_AUTO_HIDE_HEADERS(state) {
     state.autoHideHeaders = !state.autoHideHeaders
+  },
+  TOGGLE_LARGE_HEADERS(state) {
+    state.largeHeaders = !state.largeHeaders
   },
   TOGGLE_AUTO_HIDE_NAMES(state) {
     state.autoHideNames = !state.autoHideNames

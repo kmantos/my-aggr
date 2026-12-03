@@ -167,6 +167,7 @@ export default class ChartControl {
           this.chart.removeIndicator(mutation.payload)
           break
         case 'settings/TOGGLE_AUTO_HIDE_HEADERS':
+        case 'settings/TOGGLE_LARGE_HEADERS':
           this.chart.refreshChartDimensions()
           break
       }
