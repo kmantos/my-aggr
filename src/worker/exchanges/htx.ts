@@ -171,7 +171,8 @@ export default class HTX extends Exchange {
     return {
       exchange: this.id,
       pair: pair,
-      timestamp: +new Date(),
+      // when it happened (not when received)
+      timestamp: +trade.created_at || Date.now(),
       price,
       size: +trade.amount,
       side: trade.direction,

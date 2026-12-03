@@ -143,19 +143,16 @@ export default class GATE extends Exchange {
           liquidations: []
         })
 
+        // a message can hold both
         if (result.trades.length) {
-          return this.emitTrades(
-            api.id,
-            result.trades
-          )
+          this.emitTrades(api.id, result.trades)
         }
 
         if (result.liquidations.length) {
-          return this.emitLiquidations(
-            api.id,
-            result.liquidations
-          )
+          this.emitLiquidations(api.id, result.liquidations)
         }
+
+        return true
       }
       if (json.channel === 'spot.trades') {
         return this.emitTrades(

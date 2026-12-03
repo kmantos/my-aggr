@@ -15,7 +15,7 @@ import {
 } from '../services/productsService'
 import { GridItem, GridSpace, findOrCreateSpace } from '@/utils/grid'
 import dialogService from '@/services/dialogService'
-import { IS_CAR_BROWSER } from '@/utils/constants'
+import { GRID_COLS, IS_CAR_BROWSER } from '@/utils/constants'
 
 // the site has chart panes and trades panes (the "trades-lite" feed)
 export enum PaneType {
@@ -96,6 +96,21 @@ const actions = {
   async boot({ state, dispatch }) {
     if (!state.layout.length && Object.keys(state.panes).length) {
       dispatch('setupLayout')
+    }
+
+    // the grid is exactly as tall as the screen (GRID_COLS rows): a pane
+    // going past its bottom (dragged or resized below the screen) had its
+    // bottom cut off, time axis included, until it was maximized
+    for (const item of state.layout) {
+      item.h = Math.min(item.h, GRID_COLS)
+
+      if (item.y + item.h > GRID_COLS) {
+        if (item.y < GRID_COLS) {
+          item.h = GRID_COLS - item.y
+        } else {
+          item.y = GRID_COLS - item.h
+        }
+      }
     }
 
     // markets with wrong prices (ex: Coinbase -INTX perps) leave every pane

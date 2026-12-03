@@ -157,9 +157,10 @@ export default class BITFINEX extends Exchange {
               exchange: this.id,
               pair: a[4].substring(1),
               timestamp: parseInt(a[2]),
-              price: this.prices[pair],
+              price: this.prices[pair] || +a[6],
               size: Math.abs(a[5]),
-              side: a[5] > 1 ? 'sell' : 'buy',
+              // positive amount: a long position liquidated (sold)
+              side: a[5] > 0 ? 'sell' : 'buy',
               liquidation: true
             }
           })

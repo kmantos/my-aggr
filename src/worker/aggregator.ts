@@ -4,6 +4,10 @@ import { getHms, parseMarket } from './helpers/utils'
 import { getExchangeName } from '@/utils/exchangeNames'
 import settings from './settings'
 
+// liquidations older than this are not added to the current candle (see
+// isReplayedLiquidation)
+const LIQUIDATION_MAX_AGE = 60 * 1000
+
 class Aggregator {
   ctx: Worker
   connections: { [name: string]: Connection } = {}
@@ -15,6 +19,9 @@ class Aggregator {
   private onGoingAggregations: { [identifier: string]: AggregatedTrade } = {}
   private aggregationTimeouts: { [identifier: string]: number } = {}
   private pendingTrades: Trade[] = []
+  // liquidations already received (key -> time received), to skip the ones
+  // an exchange sends again
+  private seenLiquidations = new Map<string, number>()
   private tickers: {
     [marketId: string]: Ticker
   } = {}
@@ -136,21 +143,63 @@ class Aggregator {
   }
 
   emitLiquidations(trades: Trade[]) {
+    const now = Date.now()
+    const liquidations = []
+
     for (let i = 0; i < trades.length; i++) {
       const trade = trades[i]
       const marketKey = trade.exchange + ':' + trade.pair
 
-      if (!this.connections[marketKey]) {
+      if (
+        !this.connections[marketKey] ||
+        this.isReplayedLiquidation(trade, now)
+      ) {
         continue
       }
 
-      this.processLiquidation(trade)
+      liquidations.push(this.processLiquidation(trade))
     }
 
-    this.ctx.postMessage({
-      op: 'trades',
-      data: trades
-    })
+    if (liquidations.length) {
+      this.ctx.postMessage({
+        op: 'trades',
+        data: liquidations
+      })
+    }
+  }
+
+  /**
+   * liquidation to skip: already received, or too old (exchanges can send
+   * their recent liquidations again, e.g. after a reconnect, and every one of
+   * them landed on the last candle: a huge liquidation bar out of nowhere)
+   */
+  isReplayedLiquidation(trade: Trade, now: number) {
+    if (
+      !trade.size ||
+      !trade.price ||
+      !(trade.timestamp > now - LIQUIDATION_MAX_AGE)
+    ) {
+      return true
+    }
+
+    const key = `${trade.exchange}:${trade.pair}:${trade.timestamp}:${trade.side}:${trade.price}:${trade.size}`
+
+    if (this.seenLiquidations.has(key)) {
+      return true
+    }
+
+    this.seenLiquidations.set(key, now)
+
+    if (this.seenLiquidations.size > 2000) {
+      // older than the max age: rejected by the age check anyway
+      for (const [seenKey, seenAt] of this.seenLiquidations) {
+        if (seenAt < now - LIQUIDATION_MAX_AGE * 2) {
+          this.seenLiquidations.delete(seenKey)
+        }
+      }
+    }
+
+    return false
   }
 
   aggregateLiquidations(trades: Trade[]) {
@@ -161,7 +210,10 @@ class Aggregator {
       const marketKey = trade.exchange + ':' + trade.pair
       const tradeKey = 'liq_' + marketKey
 
-      if (!this.connections[marketKey]) {
+      if (
+        !this.connections[marketKey] ||
+        this.isReplayedLiquidation(trade, now)
+      ) {
         continue
       }
 
