@@ -30,7 +30,7 @@
           <div></div>
           <span
             class="-inline"
-            title="24h change, funding rate, open interest and Coinbase premium in the chart header"
+            title="Daily change (since 00:00 UTC, like TradingView), funding rate, open interest and Coinbase premium in the chart header"
             v-tippy
             >Show market stats</span
           >

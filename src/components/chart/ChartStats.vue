@@ -1,14 +1,14 @@
 <template>
   <div v-if="coin && hasStats" class="chart-stats">
     <span
-      v-if="typeof stats.change24h === 'number'"
+      v-if="typeof stats.changeDay === 'number'"
       class="chart-stats__item"
-      title="24h change (Binance)"
+      title="Change since today's daily open at 00:00 UTC (Binance spot), like TradingView"
       v-tippy
     >
-      <em>24h</em>
-      <b :class="stats.change24h >= 0 ? '-up' : '-down'">
-        {{ stats.change24h >= 0 ? '+' : '' }}{{ stats.change24h.toFixed(2) }}%
+      <em>1D</em>
+      <b :class="stats.changeDay >= 0 ? '-up' : '-down'">
+        {{ stats.changeDay >= 0 ? '+' : '' }}{{ stats.changeDay.toFixed(2) }}%
       </b>
     </span>
     <span
@@ -53,7 +53,7 @@ import marketStatsService, { CoinStats } from '@/services/marketStatsService'
 import { formatAmount } from '@/services/productsService'
 
 /**
- * coin stats in the chart header: 24h change, funding, open interest and
+ * coin stats in the chart header: daily change (since 00:00 UTC), funding, open interest and
  * Coinbase premium
  */
 @Component({

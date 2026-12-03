@@ -1,14 +1,16 @@
 import aggregatorService from './aggregatorService'
 
 /**
- * Stats of a coin for the chart header: 24h change (Binance spot), funding
+ * Stats of a coin for the chart header: change since the daily open at
+ * 00:00 UTC (Binance spot, like TradingView's daily change), funding
  * rate and open interest (Binance USDⓈ-M perp), refreshed every 30s while a
  * chart shows that coin. The Coinbase premium is computed from the live
  * prices already received (Coinbase USD vs Binance USDT).
  */
 
 export interface CoinStats {
-  change24h?: number
+  // % since today's daily open (00:00 UTC), live with the Binance price
+  changeDay?: number
   funding?: number
   nextFunding?: number
   openInterest?: number
@@ -25,6 +27,7 @@ interface Subscription {
   stats: CoinStats
   listeners: Listener[]
   timer: number
+  dailyOpen?: number
 }
 
 class MarketStatsService {
@@ -110,16 +113,24 @@ class MarketStatsService {
   private async fetchStats(coin: string) {
     const symbol = coin + 'USDT'
 
-    const [ticker, premium, openInterest] = await Promise.all([
-      this.getJSON(`${SPOT_API}/ticker/24hr?symbol=${symbol}`),
+    const [klines, premium, openInterest] = await Promise.all([
+      this.getJSON(`${SPOT_API}/klines?symbol=${symbol}&interval=1d&limit=1`),
       this.getJSON(`${FUTURES_API}/premiumIndex?symbol=${symbol}`),
       this.getJSON(`${FUTURES_API}/openInterest?symbol=${symbol}`)
     ])
 
     const values: CoinStats = {}
 
-    if (ticker && ticker.priceChangePercent) {
-      values.change24h = +ticker.priceChangePercent
+    // today's daily candle: [openTime, open, high, low, close, ...]
+    const candle = Array.isArray(klines) && klines[0]
+    const subscription = this.subscriptions[coin]
+
+    if (candle && +candle[1] && subscription) {
+      subscription.dailyOpen = +candle[1]
+      values.changeDay = this.getChange(
+        subscription.dailyOpen,
+        this.prices[`BINANCE:${coin.toLowerCase()}usdt`] || +candle[4]
+      )
     }
 
     if (premium && premium.lastFundingRate) {
@@ -135,6 +146,11 @@ class MarketStatsService {
     this.update(coin, values)
   }
 
+  private getChange(open: number, price: number) {
+    return ((price - open) / open) * 100
+  }
+
+  // daily change with the live Binance price and
   // Coinbase premium: COINBASE:<COIN>-USD minus BINANCE:<coin>usdt
   private onTickers = (tickers: { [market: string]: { price: number } }) => {
     for (const market in tickers) {
@@ -144,8 +160,17 @@ class MarketStatsService {
     }
 
     for (const coin in this.subscriptions) {
+      const subscription = this.subscriptions[coin]
       const coinbase = this.prices[`COINBASE:${coin}-USD`]
       const binance = this.prices[`BINANCE:${coin.toLowerCase()}usdt`]
+
+      if (binance && subscription.dailyOpen) {
+        const change = this.getChange(subscription.dailyOpen, binance)
+
+        if (change !== subscription.stats.changeDay) {
+          this.update(coin, { changeDay: change })
+        }
+      }
 
       if (coinbase && binance) {
         const premium = coinbase - binance
