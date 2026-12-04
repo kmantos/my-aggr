@@ -160,7 +160,10 @@
 
     // left of the close button
     &.-reactivate {
-      font-size: 0.875rem;
+      svg {
+        width: 0.875rem;
+        height: 0.875rem;
+      }
 
       + .notice-alert__close {
         margin-left: -0.25rem;

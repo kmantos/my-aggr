@@ -37,7 +37,17 @@
           title="Reactivate"
           @click.stop="reactivateAlert(notice)"
         >
-          🔄
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
         </button>
         <button
           type="button"
