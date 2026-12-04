@@ -11,6 +11,7 @@
     <transition-group
       v-show="!open"
       tag="div"
+      ref="live"
       name="stream"
       class="trades-stream__live"
       @leave="disintegrate"
@@ -18,6 +19,7 @@
       <div
         v-for="item of live"
         :key="item.id"
+        :data-id="item.id"
         class="trades-stream__item"
         :class="item.side === 'buy' ? '-buy' : '-sell'"
         :style="item.side === 'buy' ? buyStyle : sellStyle"
@@ -199,6 +201,8 @@ export default class ChartTradesStream extends Vue {
 
   private timers: number[] = []
   private dusts: HTMLElement[] = []
+  private liveObserver: ResizeObserver
+  private overflowTimeout: number
   private hoverTimeout: number = null
   // history scrolled up: new trades don't move what's being read
   private followLatest = true
@@ -260,6 +264,12 @@ export default class ChartTradesStream extends Vue {
 
   mounted() {
     aggregatorService.on('trades', this.onTrades)
+
+    // smaller chart: the pills that no longer fit go too
+    if (typeof ResizeObserver !== 'undefined') {
+      this.liveObserver = new ResizeObserver(() => this.dropOverflowing())
+      this.liveObserver.observe((this.$refs.live as Vue).$el)
+    }
   }
 
   beforeDestroy() {
@@ -278,6 +288,40 @@ export default class ChartTradesStream extends Vue {
 
     for (const dust of this.dusts) {
       dust.remove()
+    }
+
+    clearTimeout(this.overflowTimeout)
+
+    if (this.liveObserver) {
+      this.liveObserver.disconnect()
+    }
+  }
+
+  // pills pushed past the top of the stream turn to dust right away
+  // (instead of being cut off until their time is up)
+  dropOverflowing() {
+    const live =
+      this.$refs.live && ((this.$refs.live as Vue).$el as HTMLElement)
+
+    if (!live || !live.clientHeight || this.open) {
+      return
+    }
+
+    const top = live.getBoundingClientRect().top - 1
+    const ids = []
+
+    for (const child of Array.from(live.children) as HTMLElement[]) {
+      if (
+        child.dataset.id &&
+        !child.classList.contains('-dusting') &&
+        child.getBoundingClientRect().top < top
+      ) {
+        ids.push(+child.dataset.id)
+      }
+    }
+
+    if (ids.length) {
+      this.live = this.live.filter(item => ids.indexOf(item.id) === -1)
     }
   }
 
@@ -350,6 +394,8 @@ export default class ChartTradesStream extends Vue {
     this.dusts.push(dust)
     // the pill keeps its place (hidden) until the dust is gone
     el.classList.add('-dusting')
+    // out of the flow: the pills below don't make room for it any more
+    el.style.position = 'absolute'
 
     setTimeout(
       () => {
@@ -586,6 +632,11 @@ export default class ChartTradesStream extends Vue {
     )
 
     this.timers.push(timer)
+
+    // the new pills grow in (0.35s): check again once they are full size
+    this.$nextTick(() => this.dropOverflowing())
+    clearTimeout(this.overflowTimeout)
+    this.overflowTimeout = window.setTimeout(() => this.dropOverflowing(), 400)
 
     if (scroll) {
       this.$nextTick(() => this.restoreScroll(scroll, removed))
