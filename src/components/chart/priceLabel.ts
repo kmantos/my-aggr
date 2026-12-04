@@ -100,9 +100,10 @@ export function getAxisLabelGeometry(
 
   return {
     top: Math.round(top),
-    // labels are drawn from the chart side of the price scale
+    // the whole price scale wide (from its border), text centered like the
+    // scale's prices
     left: chart.chartElement.clientWidth - scaleWidth - 1,
-    width: Math.min(scaleWidth + 1, textWidth + 2),
+    width: scaleWidth + 1,
     height,
     coordinate,
     fontSize,
