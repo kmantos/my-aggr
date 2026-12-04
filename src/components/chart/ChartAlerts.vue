@@ -69,6 +69,17 @@
           >
             {{ alert.triggered ? triggeredLabel(alert) : 'Active' }}
           </td>
+          <td v-if="alert.triggered" class="chart-alerts__save">
+            <button
+              type="button"
+              class="btn -accent -small"
+              title="Back on: triggers again when the price crosses it"
+              v-tippy
+              @click="reactivateAlert(alert)"
+            >
+              Reactivate
+            </button>
+          </td>
           <td class="table-action">
             <button
               type="button"
@@ -262,6 +273,10 @@ export default class ChartAlerts extends Vue {
     await alertService.removeAlert(alert)
   }
 
+  async reactivateAlert(alert: MarketAlert) {
+    await alertService.reactivateAlert(alert, this.currentPrice)
+  }
+
   // keep the list in sync (alerts placed / moved / removed on the chart too)
   onAlert({ price, market, type, newPrice }: AlertEvent) {
     if (market !== this.market) {
@@ -289,6 +304,7 @@ export default class ChartAlerts extends Vue {
       this.$set(this.alerts[index], 'price', newPrice)
     } else if (type === AlertEventType.ACTIVATED) {
       this.$set(this.alerts[index], 'active', true)
+      this.$set(this.alerts[index], 'triggered', false)
     } else if (type === AlertEventType.DEACTIVATED) {
       this.$set(this.alerts[index], 'active', false)
     }
@@ -324,7 +340,8 @@ export default class ChartAlerts extends Vue {
       vertical-align: middle;
     }
 
-    tr.-triggered {
+    // dimmed, but not its Reactivate button
+    tr.-triggered td:not(.chart-alerts__save) {
       opacity: 0.6;
     }
   }

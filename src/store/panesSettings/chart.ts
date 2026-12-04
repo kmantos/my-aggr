@@ -164,7 +164,7 @@ const state = {
   streamBuyColor: null,
   streamSellColor: null,
   audioMuted: false,
-  audioMinSpot: 1000000,
+  audioMinSpot: 100000,
   audioMinFutures: 1000000,
   audioMinLiquidation: 0,
   streamDuration: 10,

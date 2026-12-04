@@ -17,6 +17,29 @@ import audioService from '@/services/audioService'
 import { getTimeframeForHuman } from '@/utils/helpers'
 import { ACCENT_COLOR } from '@/utils/constants'
 
+// favorite timeframes are also kept in the browser's local storage: they
+// come back if the workspace loses them, and open tabs stay in sync (an old
+// tab saving its settings can't wipe them)
+const FAVORITE_TIMEFRAMES_KEY = 'favorite-timeframes'
+
+function readFavoriteTimeframes(): { [timeframe: string]: string } | null {
+  try {
+    const favorites = JSON.parse(localStorage.getItem(FAVORITE_TIMEFRAMES_KEY))
+
+    return favorites && typeof favorites === 'object' ? favorites : null
+  } catch (error) {
+    return null
+  }
+}
+
+function saveFavoriteTimeframes(favorites: { [timeframe: string]: string }) {
+  try {
+    localStorage.setItem(FAVORITE_TIMEFRAMES_KEY, JSON.stringify(favorites))
+  } catch (error) {
+    // storage blocked: the workspace still has them
+  }
+}
+
 // the app's background (always the same dark one)
 const BACKGROUND_COLOR = 'rgb(15,19,31)'
 
@@ -58,7 +81,31 @@ const state = Object.assign(
 ) as SettingsState
 
 const actions = {
-  async boot({ state, dispatch }) {
+  async boot({ state, commit, dispatch }) {
+    const savedFavorites = readFavoriteTimeframes()
+
+    if (
+      savedFavorites &&
+      Object.keys(savedFavorites).length &&
+      !Object.keys(state.favoriteTimeframes || {}).length
+    ) {
+      commit('SET_FAVORITE_TIMEFRAMES', savedFavorites)
+    } else {
+      saveFavoriteTimeframes(state.favoriteTimeframes || {})
+    }
+
+    window.addEventListener('storage', event => {
+      if (event.key !== FAVORITE_TIMEFRAMES_KEY) {
+        return
+      }
+
+      const favorites = readFavoriteTimeframes()
+
+      if (favorites) {
+        commit('SET_FAVORITE_TIMEFRAMES', favorites)
+      }
+    })
+
     aggregatorService.dispatch({
       op: 'configureAggregator',
       data: { key: 'aggregationLength', value: state.aggregationLength }
@@ -331,6 +378,11 @@ const mutations = {
     } else {
       Vue.delete(state.favoriteTimeframes, value)
     }
+
+    saveFavoriteTimeframes(state.favoriteTimeframes)
+  },
+  SET_FAVORITE_TIMEFRAMES(state, favorites) {
+    state.favoriteTimeframes = { ...favorites }
   },
   TOGGLE_ALERTS_LABEL(state) {
     state.showAlertsLabel = !state.showAlertsLabel

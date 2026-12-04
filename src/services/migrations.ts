@@ -1198,6 +1198,19 @@ export const workspaceUpgrades = {
         settings.aggregationLength = 10
       }
     }
+  },
+  49: (workspace: Workspace) => {
+    // every chart (BTC, ETH, new ones): sound for spot trades from 100K
+    // (was 1M, like futures)
+    const panes = workspace.states.panes && workspace.states.panes.panes
+
+    for (const paneId in panes || {}) {
+      const state = workspace.states[paneId]
+
+      if (state && state.audioMinSpot === 1000000) {
+        state.audioMinSpot = 100000
+      }
+    }
   }
 }
 

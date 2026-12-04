@@ -632,6 +632,35 @@ class AlertService {
     }
   }
 
+  // a triggered alert back on: its line returns to the chart, it triggers
+  // again when the price crosses it
+  async reactivateAlert(alert: MarketAlert, currentPrice?: number) {
+    const stored = await this.getAlert(alert.market, alert.price)
+
+    if (!stored) {
+      return
+    }
+
+    const coinPrice = currentPrice || this.getCoinPrice(alert.market)
+
+    stored.triggered = false
+    stored.active = true
+    delete stored.triggeredAt
+    stored.above = coinPrice ? stored.price > coinPrice : undefined
+
+    await workspacesService.saveAlerts({
+      market: alert.market,
+      alerts: this.alerts[alert.market]
+    })
+
+    aggregatorService.emit('alert', {
+      price: stored.price,
+      market: alert.market,
+      message: stored.message,
+      type: AlertEventType.ACTIVATED
+    })
+  }
+
   async removeAlert(removedAlert: MarketAlert) {
     aggregatorService.emit('alert', {
       price: removedAlert.price,

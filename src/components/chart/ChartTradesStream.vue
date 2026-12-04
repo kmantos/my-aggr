@@ -32,7 +32,9 @@
         }}</span>
         <b class="trades-stream__amount">{{ item.amountLabel }}</b>
         <span class="trades-stream__price">{{ item.priceLabel }}</span>
-        <span v-if="item.liquidation" class="trades-stream__tag">LIQ</span>
+        <span class="trades-stream__tag" :class="'-' + item.category">{{
+          item.tag
+        }}</span>
       </div>
     </transition-group>
     <div v-if="open" class="trades-stream__history">
@@ -65,7 +67,9 @@
           }}</span>
           <b class="trades-stream__amount">{{ item.amountLabel }}</b>
           <span class="trades-stream__price">{{ item.priceLabel }}</span>
-          <span v-if="item.liquidation" class="trades-stream__tag">LIQ</span>
+          <span class="trades-stream__tag" :class="'-' + item.category">{{
+            item.tag
+          }}</span>
           <span class="trades-stream__time">{{ item.time }}</span>
         </div>
       </div>
@@ -99,10 +103,19 @@ const CLOSE_DELAY = 250
 
 type StreamCategory = 'spot' | 'futures' | 'liquidations'
 
+const STREAM_TAGS: { [category in StreamCategory]: string } = {
+  spot: 'SPOT',
+  futures: 'PERPS',
+  liquidations: 'LIQ'
+}
+
 interface StreamItem {
   id: number
   side: 'buy' | 'sell'
   liquidation: boolean
+  category: StreamCategory
+  // SPOT / PERPS / LIQ label after the price
+  tag: string
   logo: string
   pair: string
   amountLabel: string
@@ -337,7 +350,7 @@ export default class ChartTradesStream extends Vue {
         added = []
       }
 
-      added.push(this.toItem(trade))
+      added.push(this.toItem(trade, category))
       this.playSound(trade, category, step, thresholds)
     }
 
@@ -397,11 +410,13 @@ export default class ChartTradesStream extends Vue {
   }
 
   // frozen: Vue doesn't need to watch each trade
-  toItem(trade: Trade): StreamItem {
+  toItem(trade: Trade, category: StreamCategory): StreamItem {
     return Object.freeze({
       id: ++uid,
       side: trade.side,
       liquidation: !!trade.liquidation,
+      category,
+      tag: STREAM_TAGS[category],
       logo: logos[trade.exchange],
       pair: trade.pair.toUpperCase(),
       amountLabel: '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
@@ -673,13 +688,19 @@ export default class ChartTradesStream extends Vue {
     letter-spacing: 0.02em;
   }
 
-  // liquidations: orange-yellow pill at the end
+  // at the end: SPOT / PERPS teal, LIQ orange-yellow
   &__tag {
     padding: 0.15em 0.45em;
     border-radius: 999px;
-    background-color: #ffb020;
-    color: #1a1204;
-    font-size: 0.7em;
+    background-color: var(--theme-accent-base);
+    color: var(--theme-accent-color);
+
+    &.-liquidations {
+      background-color: #ffb020;
+      color: #1a1204;
+    }
+
+    font-size: 8px;
     font-weight: 800;
     letter-spacing: 0.05em;
     line-height: 1.2;
