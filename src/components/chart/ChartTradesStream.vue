@@ -35,6 +35,7 @@
         <span class="trades-stream__tag" :class="'-' + item.category">{{
           item.tag
         }}</span>
+        <span v-if="item.top" class="trades-stream__star">✨</span>
       </div>
     </transition-group>
     <div v-if="open" class="trades-stream__history">
@@ -70,6 +71,7 @@
           <span class="trades-stream__tag" :class="'-' + item.category">{{
             item.tag
           }}</span>
+          <span v-if="item.top" class="trades-stream__star">✨</span>
           <span class="trades-stream__time">{{ item.time }}</span>
         </div>
       </div>
@@ -116,6 +118,8 @@ interface StreamItem {
   category: StreamCategory
   // SPOT / PERPS / LIQ label after the price
   tag: string
+  // reached the last (biggest) threshold of its list: ✨ after the tag
+  top: boolean
   logo: string
   pair: string
   amountLabel: string
@@ -350,7 +354,13 @@ export default class ChartTradesStream extends Vue {
         added = []
       }
 
-      added.push(this.toItem(trade, category))
+      added.push(
+        this.toItem(
+          trade,
+          category,
+          thresholds.length > 1 && step === thresholds.length - 1
+        )
+      )
       this.playSound(trade, category, step, thresholds)
     }
 
@@ -410,13 +420,14 @@ export default class ChartTradesStream extends Vue {
   }
 
   // frozen: Vue doesn't need to watch each trade
-  toItem(trade: Trade, category: StreamCategory): StreamItem {
+  toItem(trade: Trade, category: StreamCategory, top: boolean): StreamItem {
     return Object.freeze({
       id: ++uid,
       side: trade.side,
       liquidation: !!trade.liquidation,
       category,
       tag: STREAM_TAGS[category],
+      top,
       logo: logos[trade.exchange],
       pair: trade.pair.toUpperCase(),
       amountLabel: '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
@@ -686,6 +697,11 @@ export default class ChartTradesStream extends Vue {
     opacity: 0.8;
     font-size: 0.875em;
     letter-spacing: 0.02em;
+  }
+
+  &__star {
+    font-size: 0.875em;
+    line-height: 1;
   }
 
   // at the end: SPOT / PERPS teal, LIQ orange-yellow
