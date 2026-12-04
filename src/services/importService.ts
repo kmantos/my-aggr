@@ -172,7 +172,12 @@ class ImportService {
   }
 
   async importAnything(file: File) {
-    if (file.type === 'application/json' || file.type === 'text/plain') {
+    // some phones give .json files no type
+    if (
+      file.type === 'application/json' ||
+      file.type === 'text/plain' ||
+      /\.(json|txt)$/i.test(file.name)
+    ) {
       const json = await this.getJSON(file)
 
       if (!notificationService.hasDismissed('import-security-warning')) {
@@ -193,7 +198,7 @@ class ImportService {
       }
 
       if (json.formatName) {
-        await this.importDatabase(file)
+        await this.importDatabase(file, json)
       } else if (json.type && json.data) {
         if (json.type === 'indicator' && json.name.split(':').length < 3) {
           this.importIndicator(json, {
@@ -208,10 +213,20 @@ class ImportService {
     }
   }
 
-  async importDatabase(file) {
+  /**
+   * backup (Settings > Workspaces > Export): replaces everything, then opens
+   * the backup's last updated workspace
+   */
+  async importDatabase(file: File, json: any) {
+    const id = getLastWorkspaceId(json)
+
+    if (!id) {
+      throw new Error('This backup has no workspace')
+    }
+
     if (
       !(await dialogService.confirm({
-        message: `This action will override ALL your aggr data.`,
+        message: `This action will override ALL your data (workspaces, indicators, presets, alerts).`,
         ok: 'Yes override please',
         cancel: 'Cancel'
       })) ||
@@ -227,32 +242,44 @@ class ImportService {
     await import('dexie')
     const { importDB } = await import('dexie-export-import')
 
-    const currentWorkspaceId = workspacesService.workspace.id
-
     await workspacesService.reset()
 
-    let id
+    const db = await importDB(file)
 
-    const match = file.name.match(/aggr-(\w{4})/)
+    db.close()
 
-    if (match && match[1]) {
-      id = match[1]
-    }
-
-    await importDB(file)
+    // the app opens this workspace (url first, then last one opened)
+    localStorage.setItem('workspace', id)
 
     setTimeout(() => {
-      if (id) {
-        localStorage.setItem('workspace', id)
-        window.location.href = window.location.href.replace(
-          currentWorkspaceId,
-          ''
+      if (workspacesService.urlStrategy === 'hash') {
+        history.replaceState(
+          null,
+          '',
+          location.pathname + location.search + '#' + id
         )
+        location.reload()
       } else {
-        window.location.reload()
+        location.href = '/' + id
       }
     }, 250)
   }
+}
+
+// id of the backup's last updated workspace (dexie export format)
+function getLastWorkspaceId(json: any): string {
+  const tables = (json && json.data && json.data.data) || []
+  const table = tables.find(table => table.tableName === 'workspaces')
+  const workspaces = ((table && table.rows) || []).filter(
+    workspace => workspace && workspace.id
+  )
+
+  workspaces.sort(
+    (a, b) =>
+      (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0)
+  )
+
+  return workspaces.length ? workspaces[0].id : null
 }
 
 export default new ImportService()

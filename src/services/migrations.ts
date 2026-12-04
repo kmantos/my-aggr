@@ -1,7 +1,6 @@
 import { Workspace } from '@/types/types'
 import { IDBPDatabase, IDBPTransaction } from 'idb'
 import { AggrDB } from './workspacesService'
-import { Threshold, TradesPaneState } from '@/store/panesSettings/trades'
 import {
   getMarketProduct,
   isAllowedQuote,
@@ -9,15 +8,11 @@ import {
   QUOTE_CURRENCIES
 } from './productsService'
 import { MarketAlert } from './alertService'
-import defaultThresholds from '@/store/defaultThresholds.json'
 import defaultSettings from '@/store/defaultSettings.json'
+import defaultPanes from '@/store/defaultPanes.json'
 import { cleanPersistedState } from '@/utils/persistedState'
-import {
-  IS_CAR_BROWSER,
-  isDesktopDevice,
-  TRADE_BUY_COLOR,
-  TRADE_SELL_COLOR
-} from '@/utils/constants'
+import { growIntoFreeSpace } from '@/utils/grid'
+import { IS_CAR_BROWSER, isDesktopDevice } from '@/utils/constants'
 
 export const databaseUpgrades = {
   0: (db: IDBPDatabase<any>) => {
@@ -318,9 +313,9 @@ export const workspaceUpgrades = {
         continue
       }
 
-      const state = workspace.states[paneId] as TradesPaneState
+      const state = workspace.states[paneId]
 
-      let liquidationThreshold: Threshold = {
+      let liquidationThreshold: any = {
         id: 'liquidation_threshold',
         amount: 10000,
         buyColor: 'rgba(236,64,122,0.5)',
@@ -762,69 +757,12 @@ export const workspaceUpgrades = {
       }
     }
   },
-  23: (workspace: Workspace) => {
-    // liquidations thresholds of every trades pane: 1 / 10K / 20K / 50K
-    // (colors and sounds kept), and FUTURES shows liquidations when there is
-    // no liquidations pane (mobile layout)
-    const amounts = [1, 10000, 20000, 50000]
-    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
-    let hasLiquidationsPane = false
-
-    for (const paneId in panes) {
-      const state = workspace.states[paneId]
-
-      if (!/^trades/.test(panes[paneId].type) || !state) {
-        continue
-      }
-
-      if (Array.isArray(state.liquidations) && state.liquidations.length) {
-        state.liquidations = amounts.map((amount, index) => ({
-          ...JSON.parse(JSON.stringify(defaultThresholds.liquidations[index])),
-          ...(state.liquidations[index] || {}),
-          amount
-        }))
-      }
-
-      if (state.showTrades === false) {
-        hasLiquidationsPane = true
-      }
-    }
-
-    if (
-      !hasLiquidationsPane &&
-      panes.futures &&
-      /^trades/.test(panes.futures.type) &&
-      workspace.states.futures
-    ) {
-      workspace.states.futures.showLiquidations = true
-    }
+  // 23, 24: trades panes thresholds (trades panes removed, see 47)
+  23: () => {
+    // nothing to do
   },
-  24: (workspace: Workspace) => {
-    // new trades panes hide liquidations by default: keep them shown in the
-    // existing panes that relied on the old default. Trades thresholds of the
-    // liquidations pane (REKTS, trades hidden): same as FUTURES
-    const amounts = [1000000, 2500000, 5000000, 10000000]
-    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
-
-    for (const paneId in panes) {
-      const state = workspace.states[paneId]
-
-      if (!/^trades/.test(panes[paneId].type) || !state) {
-        continue
-      }
-
-      if (typeof state.showLiquidations === 'undefined') {
-        state.showLiquidations = true
-      }
-
-      if (state.showTrades === false && Array.isArray(state.thresholds)) {
-        state.thresholds = amounts.map((amount, index) => ({
-          ...JSON.parse(JSON.stringify(defaultThresholds.thresholds[index])),
-          ...(state.thresholds[index] || {}),
-          amount
-        }))
-      }
-    }
+  24: () => {
+    // nothing to do
   },
   25: (workspace: Workspace) => {
     // alerts are always shown on charts, alert labels is one setting for every
@@ -1000,45 +938,12 @@ export const workspaceUpgrades = {
 
     settings.tradeRowsBySize = isDesktopDevice()
   },
-  35: (workspace: Workspace) => {
-    // trades panes: one flat buy / sell color per pane (muted green / red),
-    // shared by trades and liquidations, no color per threshold anymore
-    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
-
-    for (const paneId in panes) {
-      const state = workspace.states[paneId]
-
-      if (!/^trades/.test(panes[paneId].type) || !state) {
-        continue
-      }
-
-      state.buyColor = TRADE_BUY_COLOR
-      state.sellColor = TRADE_SELL_COLOR
-      delete state.singleColorTrades
-      delete state.singleColorLiquidations
-
-      for (const key of ['thresholds', 'liquidations']) {
-        if (Array.isArray(state[key])) {
-          for (const threshold of state[key]) {
-            delete threshold.buyColor
-            delete threshold.sellColor
-          }
-        }
-      }
-    }
+  // 35, 36: trades panes colors (trades panes removed, see 47)
+  35: () => {
+    // nothing to do
   },
-  36: (workspace: Workspace) => {
-    // calmer trades rows: soft teal / coral text on a faint tint
-    const panes = workspace.states.panes ? workspace.states.panes.panes : {}
-
-    for (const paneId in panes) {
-      const state = workspace.states[paneId]
-
-      if (/^trades/.test(panes[paneId].type) && state) {
-        state.buyColor = TRADE_BUY_COLOR
-        state.sellColor = TRADE_SELL_COLOR
-      }
-    }
+  36: () => {
+    // nothing to do
   },
   37: (workspace: Workspace) => {
     // BITMEX, DYDX, WHITEBIT and HITBTC are not supported anymore
@@ -1146,7 +1051,151 @@ export const workspaceUpgrades = {
     // exchanges renamed: OKEX -> OKX, HUOBI -> HTX, GATEIO -> GATE (markets of every pane,
     // markets listeners, exchanges settings, indicators scripts...)
     workspace.states = renameExchangeIds(workspace.states)
+  },
+  47: (workspace: Workspace) => {
+    // charts only: the trades panes are gone, their trades show up in the
+    // charts' stream (hover / tap it for the history) and the charts take
+    // their space
+    const panesState = workspace.states.panes
+    const charts: string[] = []
+    let showPairs = false
+
+    if (panesState && panesState.panes) {
+      for (const paneId in panesState.panes) {
+        const pane = panesState.panes[paneId]
+
+        if (pane.type === 'chart') {
+          charts.push(paneId)
+          continue
+        }
+
+        // "Show pairs" of a trades pane: on the charts' stream
+        const state = workspace.states[paneId] || pane.settings
+
+        if (state && state.showPairs) {
+          showPairs = true
+        }
+
+        delete panesState.panes[paneId]
+        delete workspace.states[paneId]
+      }
+
+      // only trades panes: the default BTC chart
+      if (!charts.length) {
+        panesState.panes.chart = JSON.parse(
+          JSON.stringify(defaultPanes.panes.chart)
+        )
+        charts.push('chart')
+      }
+
+      if (Array.isArray(panesState.syncedWithParentFrame)) {
+        panesState.syncedWithParentFrame =
+          panesState.syncedWithParentFrame.filter(id => panesState.panes[id])
+      }
+
+      // an empty layout is made again when the workspace opens
+      if (Array.isArray(panesState.layout)) {
+        panesState.layout = growIntoFreeSpace(
+          panesState.layout.filter(item => panesState.panes[item.i])
+        )
+
+        if (panesState.layout.length !== charts.length) {
+          panesState.layout = []
+        }
+      }
+    }
+
+    for (const paneId of charts) {
+      const state = workspace.states[paneId]
+
+      if (!state) {
+        if (showPairs) {
+          workspace.states[paneId] = { streamShowPairs: true }
+        }
+
+        continue
+      }
+
+      // stream: "Trades" become "Futures" (first default amounts: the new
+      // ones), new "Spot" list, always on
+      if (
+        Array.isArray(state.streamThresholds) &&
+        !isFirstStreamDefault(
+          state.streamThresholds,
+          [100000, 250000, 500000, 1000000]
+        )
+      ) {
+        state.streamFutures = state.streamThresholds
+      }
+
+      if (
+        isFirstStreamDefault(
+          state.streamLiquidations,
+          [10000, 25000, 50000, 100000]
+        )
+      ) {
+        delete state.streamLiquidations
+      }
+
+      if (state.streamShowTrades === false) {
+        state.streamShowFutures = false
+      }
+
+      // sound minimum: one for spot, one for futures
+      if (typeof state.audioMinTrade === 'number') {
+        state.audioMinSpot = state.audioMinTrade
+        state.audioMinFutures = state.audioMinTrade
+      }
+
+      // the first default duration (4s) became 10s
+      if (state.streamVersion !== 2 && state.streamDuration === 4) {
+        state.streamDuration = 10
+      }
+
+      if (showPairs) {
+        state.streamShowPairs = true
+      }
+
+      delete state.streamEnabled
+      delete state.streamShowTrades
+      delete state.streamThresholds
+      delete state.streamVersion
+      delete state.streamMuted
+      delete state.audioMinTrade
+    }
+
+    // settings removed: background color (the default one), floating
+    // headers (always shown), pause trades on hover (no trades panes),
+    // candle countdown (always shown); the timeframes list is the app's own
+    const settings = workspace.states.settings
+
+    if (settings) {
+      for (const key of [
+        'backgroundColor',
+        'theme',
+        'autoHideHeaders',
+        'autoHideNames',
+        'pauseTradesOnHover',
+        'showCountdown',
+        'timeframes',
+        'settings'
+      ]) {
+        delete settings[key]
+      }
+    }
   }
+}
+
+// a stream list still on the first default amounts
+function isFirstStreamDefault(list: any, amounts: number[]) {
+  return (
+    Array.isArray(list) &&
+    list.length === amounts.length &&
+    list.every(
+      (threshold, index) =>
+        threshold && threshold.amount === amounts[index] && !threshold.max
+    )
+  )
 }
 
 const RENAMED_EXCHANGES = { OKEX: 'OKX', HUOBI: 'HTX', GATEIO: 'GATE' }

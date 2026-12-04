@@ -136,20 +136,9 @@ export default class ChartStats extends Vue {
 </script>
 
 <style lang="scss" scoped>
-// part of the header: shown whenever the pane name is (always, or on hover
-// with "Auto hide names")
+// part of the header (always visible)
 .chart-stats {
   display: inline-flex;
-
-  #app.-auto-hide-headers.-auto-hide-names & {
-    display: none;
-  }
-
-  #app.-auto-hide-headers.-auto-hide-names .pane:hover &,
-  #app.-auto-hide-headers.-auto-hide-names .pane.-pinned & {
-    display: inline-flex;
-  }
-
   align-items: center;
   gap: 0.75em;
   margin: 0 0.5em;

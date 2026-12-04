@@ -640,17 +640,8 @@ export default class Chart {
 
     this._priceWatermark = text
 
-    // warm off-white (#FAF9F5) at 50% on dark backgrounds,
-    // theme text color at 50% on light ones
-    const [r, g, b] =
-      store.state.settings.theme === 'light'
-        ? splitColorCode(
-            getComputedStyle(document.documentElement).getPropertyValue(
-              '--theme-color-100'
-            )
-          )
-        : [250, 249, 245]
-    const color = `rgba(${r}, ${g}, ${b}, 0.5)`
+    // warm off-white (#FAF9F5) at 50% (dark background)
+    const color = 'rgba(250, 249, 245, 0.5)'
 
     const element = this._priceWatermarkElement
 
@@ -700,19 +691,17 @@ export default class Chart {
     const height = text.offsetHeight
     const areaHeight = this._priceWatermarkElement.clientHeight
     const fullWidth = this._priceWatermarkElement.clientWidth
-    // off center: inside the candles (not over the price scale), below the
-    // floating header
+    // off center: inside the candles (not over the price scale), above the
+    // header when it's at the bottom
     const scaleWidth = this.chartInstance.priceScale('right').width() || 0
     const margin = 8
-    let top = margin
+    const top = margin
     let bottom = areaHeight - margin
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
     const header = getHeaderEm() * zoom * 16
 
     if (isHeaderAtBottom()) {
       bottom -= header
-    } else if (store.state.settings.autoHideHeaders) {
-      top += header
     }
 
     const [vertical, horizontal] =
@@ -1802,26 +1791,20 @@ export default class Chart {
   }
 
   /**
-   * scale margins are saved relative to the area under the pane header, the
-   * same with or without floating headers; when the header floats over the
-   * chart, they are shifted below it here
+   * scale margins are saved relative to the area free of the chart header;
+   * when the header is at the bottom (over the chart), they are shifted
+   * above it here
    */
   toChartMargins(margins: { top: number; bottom: number }) {
-    const atBottom = isHeaderAtBottom()
-
-    if (!margins || (!atBottom && !store.state.settings.autoHideHeaders)) {
+    if (!margins || !isHeaderAtBottom()) {
       return margins
     }
 
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
-    let height = this.chartElement.parentElement.clientHeight
-
-    if (atBottom) {
-      // footer: over the bottom of the candles area (above the time axis)
-      height -= this.chartInstance
-        ? this.chartInstance.timeScale().height() || 0
-        : 0
-    }
+    // footer: over the bottom of the candles area (above the time axis)
+    const height =
+      this.chartElement.parentElement.clientHeight -
+      (this.chartInstance ? this.chartInstance.timeScale().height() || 0 : 0)
 
     if (height <= 0) {
       return margins
@@ -1830,16 +1813,9 @@ export default class Chart {
     // same header height as refreshChartDimensions
     const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
 
-    if (atBottom) {
-      return {
-        top: margins.top * (1 - header),
-        bottom: header + margins.bottom * (1 - header)
-      }
-    }
-
     return {
-      top: header + margins.top * (1 - header),
-      bottom: margins.bottom * (1 - header)
+      top: margins.top * (1 - header),
+      bottom: header + margins.bottom * (1 - header)
     }
   }
 
@@ -3048,8 +3024,8 @@ export default class Chart {
 
     let headerHeight = 0
 
-    // the footer ("Chart header at the bottom") lays over the chart
-    if (!store.state.settings.autoHideHeaders && !isHeaderAtBottom()) {
+    // the footer ("Move header to bottom") lays over the chart
+    if (!isHeaderAtBottom()) {
       const zoom = store.state.panes.panes[this.paneId].zoom || 1
       headerHeight = getHeaderEm() * zoom * 16
     }
@@ -3061,7 +3037,7 @@ export default class Chart {
       paneElement.clientHeight - headerHeight
     )
 
-    // the header's share of the chart changed (floating headers, resize)
+    // the header's share of the chart changed (header moved, resize)
     this.refreshAllPriceScales()
     this.placePriceWatermark(true)
   }

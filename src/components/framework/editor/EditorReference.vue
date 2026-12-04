@@ -83,10 +83,7 @@ export default {
             editor.create(code, {
               value: content,
               language: 'javascript',
-              theme:
-                this.$store.state.settings.theme === 'light'
-                  ? 'vs-light'
-                  : 'my-dark',
+              theme: 'my-dark',
               readOnly: true,
               minimap: {
                 enabled: false
@@ -204,11 +201,6 @@ export default {
     blockquote {
       color: #ffd54f;
       border-color: #ffd54f;
-
-      #app.-light & {
-        color: #ff9800;
-        border-color: #ff9800;
-      }
 
       code {
         color: inherit;

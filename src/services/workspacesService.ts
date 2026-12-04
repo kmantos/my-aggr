@@ -12,7 +12,6 @@ import {
 } from '@/utils/helpers'
 import { openDB, DBSchema, IDBPDatabase, deleteDB } from 'idb'
 import { databaseUpgrades, workspaceUpgrades } from './migrations'
-import { PanesState } from '@/store/panes'
 import alertService, { MarketAlerts } from './alertService'
 import dialogService from './dialogService'
 import { stripStablePair } from './productsService'
@@ -372,15 +371,18 @@ class WorkspacesService {
     return cleanPersistedState(state)
   }
 
+  // one workspace to a file (same content as saved, see cleanPersistedState)
   async downloadWorkspace(id?: string | Workspace) {
-    const workspace = await this.getWorkspace(id)
+    const workspace: Workspace = JSON.parse(
+      JSON.stringify((await this.getWorkspace(id)) || null)
+    )
 
     if (!workspace) {
       return
     }
 
-    if (workspace.states.panes) {
-      delete (workspace.states.panes as PanesState).marketsListeners
+    for (const stateId in workspace.states) {
+      workspace.states[stateId] = this.cleanState(workspace.states[stateId])
     }
 
     downloadAnything(workspace, workspace.id + '_' + slugify(workspace.name))
@@ -650,7 +652,7 @@ class WorkspacesService {
 
       if (targetType !== inputType) {
         throw new Error(
-          `Preset doesn't match with pane type (${inputType} is not ${targetType})`
+          `Preset doesn't match the chart (${inputType} is not ${targetType})`
         )
       }
 
@@ -754,7 +756,14 @@ class WorkspacesService {
     }
   }
 
+  /**
+   * backup of everything (workspaces, indicators, presets, alerts, colors),
+   * the workspaces in their latest format (charts only), see
+   * importService.importDatabase
+   */
   async exportDatabase() {
+    await this.upgradeStoredWorkspaces()
+
     const { Dexie } = (await import('dexie')) as any
     const { exportDB } = await import('dexie-export-import')
 
@@ -764,11 +773,44 @@ class WorkspacesService {
       filter: tableName => tableName !== 'products'
     })
 
-    const workspaces = (await this.getWorkspaces())
-      .sort((a, b) => b.updatedAt - a.updatedAt)
-      .map(a => a.id)
+    db.close()
 
-    downloadAnything(blob, 'aggr-' + workspaces.join('-'))
+    const date = new Date()
+    const day = [date.getFullYear(), date.getMonth() + 1, date.getDate()]
+      .map(value => value.toString().padStart(2, '0'))
+      .join('-')
+
+    downloadAnything(blob, 'crypto-backup-' + day)
+  }
+
+  /**
+   * saved workspaces as they open: the current one as it is now, the others
+   * upgraded (they would be when opened)
+   */
+  async upgradeStoredWorkspaces() {
+    for (const stored of await this.getWorkspaces()) {
+      const isCurrent = this.workspace && stored.id === this.workspace.id
+
+      if (!isCurrent && stored.version >= this.latestWorkspaceVersion) {
+        continue
+      }
+
+      try {
+        const workspace: Workspace = isCurrent
+          ? JSON.parse(JSON.stringify(this.workspace))
+          : stored
+
+        this.upgradeWorkspace(workspace)
+
+        for (const id in workspace.states) {
+          workspace.states[id] = this.cleanState(workspace.states[id])
+        }
+
+        await this.db.put('workspaces', workspace)
+      } catch (error) {
+        console.error(`[workspaces] could not upgrade ${stored.id}`, error)
+      }
+    }
   }
 }
 

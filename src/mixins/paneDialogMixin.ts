@@ -51,10 +51,7 @@ export default class PaneDialogMixin extends Vue {
         const [, pair] = parseMarket(
           this.$store.state.panes.panes[this.paneId].markets[0]
         )
-        const type = this.$store.state.panes.panes[this.paneId].type
-        return (
-          pair.toUpperCase() + ' · ' + (type === 'chart' ? 'Chart' : 'Trades')
-        )
+        return pair.toUpperCase() + ' · Chart'
       } else {
         return this.paneId
       }

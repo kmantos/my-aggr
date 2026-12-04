@@ -1,7 +1,7 @@
 <template>
   <div class="pane-general-settings">
     <div class="settings-section">
-      <div class="settings-section__title">Pane</div>
+      <div class="settings-section__title">Chart</div>
       <div class="form-group mb16">
         <label for="pane-name">Name</label>
         <input
@@ -39,12 +39,12 @@
     </div>
 
     <div class="settings-section -danger">
-      <div class="settings-section__title">Remove pane</div>
+      <div class="settings-section__title">Remove chart</div>
       <p class="settings-section__text">
-        Removes this pane and its settings from the workspace.
+        Removes this chart and its settings from the workspace.
       </p>
       <button type="button" class="btn -red" @click="removePane">
-        Remove pane
+        Remove chart
       </button>
     </div>
   </div>
@@ -107,7 +107,7 @@ export default class PaneGeneralSettings extends Vue {
 
     if (
       await dialogService.confirm({
-        title: 'Remove pane?',
+        title: 'Remove chart?',
         message: `"${name}" and its settings will be removed.`,
         ok: 'Remove',
         okClass: '-red'

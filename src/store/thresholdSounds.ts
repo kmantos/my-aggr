@@ -1,5 +1,5 @@
-// the fixed sounds of the trades panes: one buy / sell sound per threshold
-// row (rows past the last one reuse the last sound)
+// the fixed sounds of the charts' trades stream: one buy / sell sound per
+// threshold (thresholds past the last one reuse the last sound)
 
 export interface ThresholdSound {
   buy: string

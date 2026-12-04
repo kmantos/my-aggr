@@ -2,38 +2,6 @@
 // rebuilt when the page loads
 
 /**
- * Trades pane settings: thresholds amounts only (sounds are fixed, see
- * thresholdSounds.ts) and no list for a hidden type (trades or liquidations),
- * it comes back with the default amounts
- */
-export function cleanTradesSettings(settings: any) {
-  if (!settings) {
-    return
-  }
-
-  if (settings.showTrades === false) {
-    delete settings.thresholds
-  }
-
-  if (!settings.showLiquidations) {
-    delete settings.liquidations
-  }
-
-  for (const type of ['thresholds', 'liquidations']) {
-    if (!Array.isArray(settings[type])) {
-      continue
-    }
-
-    for (const threshold of settings[type]) {
-      delete threshold.buyAudio
-      delete threshold.sellAudio
-      delete threshold.buyColor
-      delete threshold.sellColor
-    }
-  }
-}
-
-/**
  * Clean copy of a store module state, ready to be saved
  */
 export function cleanPersistedState(state: any) {
@@ -45,13 +13,21 @@ export function cleanPersistedState(state: any) {
     }
   }
 
-  // panes: markets listeners are rebuilt from each pane's markets
+  // panes: markets listeners are rebuilt from each pane's markets, the
+  // layout's "moved" flags are the grid's own
   if (state.panes && state.layout) {
     delete state.marketsListeners
 
-    for (const id in state.panes) {
-      cleanTradesSettings(state.panes[id].settings)
+    if (Array.isArray(state.layout)) {
+      for (const item of state.layout) {
+        delete item.moved
+      }
     }
+  }
+
+  // settings: the timeframes list is the app's own (defaults), not a choice
+  if (state._id === 'settings') {
+    delete state.timeframes
   }
 
   // chart pane: errors, layouting overlay and options definitions are
@@ -63,11 +39,6 @@ export function cleanPersistedState(state: any) {
     for (const id in state.indicators) {
       delete state.indicators[id].optionsDefinitions
     }
-  }
-
-  // trades pane
-  if (state.thresholds || state.liquidations) {
-    cleanTradesSettings(state)
   }
 
   return state

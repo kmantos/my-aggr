@@ -23,13 +23,11 @@
       </div>
     </div>
     <div v-if="panes.length" class="form-group mt16">
-      <label>Panels</label>
+      <label>Charts</label>
       <div v-for="pane in panes" :key="pane.id" class="column flex-middle">
         <i class="icon-plus mr8 -small"></i>
-        <span>{{ pane.type.toUpperCase() }}</span>
-        <small class="ml4">
-          <code>{{ pane.id }}</code>
-        </small>
+        <span>{{ pane.name || pane.id }}</span>
+        <small class="ml4 text-muted">{{ pane.markets.length }} markets</small>
       </div>
     </div>
     <div v-if="panes.length" class="form-group mt16">
@@ -74,14 +72,17 @@ export default {
     updatedAt() {
       return ago(this.workspace.updatedAt)
     },
+    // charts only (an older file's trades panes are left out when it opens)
     panes() {
       if (this.workspace.states.panes && this.workspace.states.panes.panes) {
-        return Object.keys(this.workspace.states.panes.panes).map(id => ({
-          id,
-          name: this.workspace.states.panes.panes[id].name,
-          type: this.workspace.states.panes.panes[id].type,
-          markets: this.workspace.states.panes.panes[id].markets
-        }))
+        return Object.keys(this.workspace.states.panes.panes)
+          .map(id => ({
+            id,
+            name: this.workspace.states.panes.panes[id].name,
+            type: this.workspace.states.panes.panes[id].type,
+            markets: this.workspace.states.panes.panes[id].markets || []
+          }))
+          .filter(pane => pane.type === 'chart')
       }
 
       return []

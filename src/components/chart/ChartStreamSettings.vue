@@ -2,33 +2,22 @@
   <div>
     <div class="stream-settings__subtabs">
       <tabs :value="subTab" @input="subTab = $event">
+        <tab name="general">General</tab>
         <tab name="trades">Trades</tab>
         <tab name="audio">Audio</tab>
       </tabs>
     </div>
 
-    <template v-if="subTab === 'trades'">
-    <div class="settings-section">
-      <div class="settings-section__title mb8">General</div>
-      <label class="checkbox-control">
-        <input
-          type="checkbox"
-          class="form-control"
-          :checked="streamEnabled"
-          @change="toggle('streamEnabled')"
-        />
-        <div></div>
-        <span>Live stream trades</span>
-        <i
-          class="icon-info ml8"
-          title="Trades show up at the bottom left of the chart and fade out after the duration below (20 at most). Only listens to trades while checked."
-          v-tippy
-        ></i>
-      </label>
-      <div class="form-group mt16">
+    <div v-if="subTab === 'general'" class="settings-section">
+      <div class="form-group">
         <label>
           Duration
-          <code class="text-color-base">{{ streamDuration }}s</code>
+          <code class="text-color-base">{{ streamDuration }}s</code>{{ ' '
+          }}<i
+            class="icon-info ml8"
+            title="How long a trade stays on the chart before fading out (20 trades at most at once)"
+            v-tippy
+          ></i>
         </label>
         <slider
           class="mt8"
@@ -36,13 +25,49 @@
           :max="10"
           :step="1"
           :show-completion="true"
-          :disabled="!streamEnabled"
           :value="streamDuration"
           @input="setDuration"
           @reset="setDuration(10)"
         ></slider>
       </div>
-      <div class="stream-settings__colors mt16">
+      <div class="form-group stream-settings__row mt16">
+        <label class="mb0 mr8" :for="paneId + '-stream-total'">
+          Total trades{{ ' '
+          }}<i
+            class="icon-info ml8"
+            title="Trades kept in the history (1 to 1000): hover the trades on the chart, or tap them on touch screens, then scroll up for the older ones"
+            v-tippy
+          ></i>
+        </label>
+        <input
+          :id="paneId + '-stream-total'"
+          class="form-control stream-settings__number"
+          type="number"
+          min="1"
+          max="1000"
+          step="1"
+          :value="streamMaxTrades"
+          @change="setMaxTrades"
+          @keydown.enter="setMaxTrades"
+        />
+      </div>
+      <label class="checkbox-control mt16">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="streamShowPairs"
+          @change="toggle('streamShowPairs')"
+        />
+        <div></div>
+        <span>Show pairs</span>
+        <i
+          class="icon-info ml8 info-tap"
+          title="Show the market's symbol on each trade (ex: BTCUSDT)"
+          v-tippy
+          @click.stop.prevent
+        ></i>
+      </label>
+      <div class="stream-settings__row mt16">
         <label class="mb0 mr8">Colors</label>
         <color-picker-control
           :value="buyColor"
@@ -61,73 +86,52 @@
         />
       </div>
     </div>
-    <div class="settings-section__title mt16 mb8">Thresholds</div>
-    <ToggableSection
-      class="thresholds"
-      id="chart-stream-trades"
-      :badge="streamThresholds.length"
-      :disabled="!streamEnabled || !streamShowTrades"
-      card
-    >
-      <template #title>
-        <label class="checkbox-control -small mr0" @click.stop>
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="streamShowTrades"
-            @change="toggle('streamShowTrades')"
+
+    <template v-else-if="subTab === 'trades'">
+      <ToggableSection
+        v-for="section of sections"
+        :key="section.type"
+        class="thresholds"
+        :id="'chart-stream-' + section.id"
+        :badge="paneState[section.type].length"
+        :disabled="!paneState[section.show]"
+        card
+      >
+        <template #title>
+          <label class="checkbox-control -small mr0" @click.stop>
+            <input
+              type="checkbox"
+              class="form-control"
+              :checked="paneState[section.show]"
+              @change="toggle(section.show)"
+            />
+            <div></div>
+          </label>
+          <div class="settings-section__title mb0 ml8">
+            {{ section.label }}
+          </div>
+          <i
+            class="icon-info ml8"
+            :title="section.info"
+            v-tippy
+            @click.stop
+          ></i>
+          <span class="badge -outline ml8 mrauto">
+            {{ paneState[section.type].length }}
+          </span>
+        </template>
+        <div class="form-group">
+          <thresholds
+            :paneId="paneId"
+            :thresholds="paneState[section.type]"
+            :label="section.label"
+            :type="section.type"
           />
-          <div></div>
-        </label>
-        <div class="settings-section__title mb0 ml8">Trades</div>
-        <span class="badge -outline ml8 mrauto">
-          {{ streamThresholds.length }}
-        </span>
-      </template>
-      <div class="form-group">
-        <thresholds
-          :paneId="paneId"
-          :thresholds="streamThresholds"
-          label="Trades"
-          type="streamThresholds"
-        />
-      </div>
-    </ToggableSection>
-    <ToggableSection
-      class="thresholds"
-      id="chart-stream-liquidations"
-      :badge="streamLiquidations.length"
-      :disabled="!streamEnabled || !streamShowLiquidations"
-      card
-    >
-      <template #title>
-        <label class="checkbox-control -small mr0" @click.stop>
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="streamShowLiquidations"
-            @change="toggle('streamShowLiquidations')"
-          />
-          <div></div>
-        </label>
-        <div class="settings-section__title mb0 ml8">Liquidations</div>
-        <span class="badge -outline ml8 mrauto">
-          {{ streamLiquidations.length }}
-        </span>
-      </template>
-      <div class="form-group">
-        <thresholds
-          :paneId="paneId"
-          :thresholds="streamLiquidations"
-          label="Liquidations"
-          type="streamLiquidations"
-        />
-      </div>
-    </ToggableSection>
+        </div>
+      </ToggableSection>
     </template>
 
-    <template v-else>
-    <div class="settings-section">
+    <div v-else class="settings-section">
       <label class="checkbox-control">
         <input
           type="checkbox"
@@ -139,28 +143,24 @@
         <div></div>
         <span>Mute chart</span>
         <i
-          class="icon-info ml8"
-          title="The chart plays a sound for the streamed trades that reach the minimums below (bigger threshold, stronger sound). Trades panes don't play sounds."
+          class="icon-info ml8 info-tap"
+          title="The chart plays a sound for the trades of its stream that reach the minimums below (bigger threshold, stronger sound)"
           v-tippy
+          @click.stop.prevent
         ></i>
       </label>
       <template v-if="useAudio && !audioMuted">
-        <div class="form-group mt16">
-          <label>Minimum for a trade to trigger a sound</label>
+        <div
+          v-for="minimum of audioMinimums"
+          :key="minimum.type"
+          class="form-group mt16"
+        >
+          <label>{{ minimum.label }}</label>
           <editable
             class="form-control"
-            :value="formatAmount(audioMinTrade)"
-            placeholder="1M"
-            @input="setAudioMin('trade', $event)"
-          />
-        </div>
-        <div class="form-group mt16">
-          <label>Minimum for a liquidation to trigger a sound</label>
-          <editable
-            class="form-control"
-            :value="formatAmount(audioMinLiquidation)"
+            :value="formatAmount(paneState[minimum.key])"
             placeholder="0"
-            @input="setAudioMin('liquidation', $event)"
+            @input="setAudioMin(minimum.type, $event)"
           />
         </div>
       </template>
@@ -175,7 +175,6 @@
         <i class="icon-info mr8 -lower"></i>Audio is currently disabled
       </button>
     </div>
-    </template>
   </div>
 </template>
 
@@ -188,11 +187,59 @@ import Tabs from '@/components/framework/Tabs.vue'
 import Tab from '@/components/framework/Tab.vue'
 import ColorPickerControl from '@/components/framework/picker/ColorPickerControl.vue'
 import { formatAmount } from '@/services/productsService'
-import { ChartPaneState } from '@/store/panesSettings/chart'
+import {
+  ChartPaneState,
+  DEFAULT_STREAM_MAX_TRADES
+} from '@/store/panesSettings/chart'
+
+// Trades sub tab: one card per list
+const SECTIONS = [
+  {
+    id: 'spot',
+    label: 'Spot',
+    type: 'streamSpot',
+    show: 'streamShowSpot',
+    info: 'Trades of the spot markets in the chart sources, from the first amount'
+  },
+  {
+    id: 'futures',
+    label: 'Futures',
+    type: 'streamFutures',
+    show: 'streamShowFutures',
+    info: 'Trades of the perpetual and futures markets in the chart sources, from the first amount'
+  },
+  {
+    id: 'liquidations',
+    label: 'Liquidations',
+    type: 'streamLiquidations',
+    show: 'streamShowLiquidations',
+    info: 'Liquidations of the markets in the chart sources, from the first amount'
+  }
+]
+
+// Audio sub tab: one minimum per list
+const AUDIO_MINIMUMS = [
+  {
+    type: 'spot',
+    key: 'audioMinSpot',
+    label: 'Minimum for a spot trade to trigger a sound'
+  },
+  {
+    type: 'futures',
+    key: 'audioMinFutures',
+    label: 'Minimum for a futures trade to trigger a sound'
+  },
+  {
+    type: 'liquidation',
+    key: 'audioMinLiquidation',
+    label: 'Minimum for a liquidation to trigger a sound'
+  }
+]
 
 /**
- * chart settings > Stream: the live trades shown over the chart (Trades sub tab)
- * and the sounds they play (Audio sub tab)
+ * chart settings > Stream: the live trades shown over the chart and their
+ * history (General sub tab), the amounts shown for spot, futures and
+ * liquidations (Trades sub tab) and the sounds they play (Audio sub tab)
  */
 @Component({
   name: 'ChartStreamSettings',
@@ -208,23 +255,25 @@ import { ChartPaneState } from '@/store/panesSettings/chart'
 export default class ChartStreamSettings extends Vue {
   @Prop({ required: true }) readonly paneId: string
 
+  subTab = 'general'
+  sections = SECTIONS
+  audioMinimums = AUDIO_MINIMUMS
+
   get paneState(): ChartPaneState {
     return this.$store.state[this.paneId]
-  }
-
-  get streamEnabled() {
-    return this.paneState.streamEnabled
   }
 
   get streamDuration() {
     return this.paneState.streamDuration || 10
   }
 
-  setDuration(seconds: number) {
-    this.$store.commit(this.paneId + '/SET_STREAM_DURATION', seconds)
+  get streamMaxTrades() {
+    return this.paneState.streamMaxTrades || DEFAULT_STREAM_MAX_TRADES
   }
 
-  subTab = 'trades'
+  get streamShowPairs() {
+    return this.paneState.streamShowPairs
+  }
 
   get useAudio() {
     return this.$store.state.settings.useAudio
@@ -232,14 +281,6 @@ export default class ChartStreamSettings extends Vue {
 
   get audioMuted() {
     return this.paneState.audioMuted
-  }
-
-  get audioMinTrade() {
-    return this.paneState.audioMinTrade
-  }
-
-  get audioMinLiquidation() {
-    return this.paneState.audioMinLiquidation
   }
 
   // default: the app's buy / sell colors (the stream's current colors)
@@ -253,32 +294,29 @@ export default class ChartStreamSettings extends Vue {
     )
   }
 
+  setDuration(seconds: number) {
+    this.$store.commit(this.paneId + '/SET_STREAM_DURATION', seconds)
+  }
+
+  // invalid input: back to the current value
+  setMaxTrades(event: Event) {
+    const input = event.target as HTMLInputElement
+
+    this.$store.commit(this.paneId + '/SET_STREAM_MAX_TRADES', input.value)
+
+    input.value = String(this.streamMaxTrades)
+  }
+
   setColor(side: 'buy' | 'sell', value: string) {
     this.$store.commit(this.paneId + '/SET_STREAM_COLOR', { side, value })
   }
 
-  setAudioMin(type: 'trade' | 'liquidation', value: string) {
+  setAudioMin(type: 'spot' | 'futures' | 'liquidation', value: string) {
     this.$store.commit(this.paneId + '/SET_AUDIO_MIN', { type, value })
   }
 
   formatAmount(amount: number) {
     return amount ? formatAmount(amount) : '0'
-  }
-
-  get streamShowTrades() {
-    return this.paneState.streamShowTrades
-  }
-
-  get streamShowLiquidations() {
-    return this.paneState.streamShowLiquidations
-  }
-
-  get streamThresholds() {
-    return this.paneState.streamThresholds
-  }
-
-  get streamLiquidations() {
-    return this.paneState.streamLiquidations
   }
 
   toggle(key: string) {
@@ -292,8 +330,12 @@ export default class ChartStreamSettings extends Vue {
   margin-bottom: 1rem;
 }
 
-.stream-settings__colors {
+.stream-settings__row {
   display: flex;
   align-items: center;
+}
+
+.stream-settings__number {
+  width: 5rem;
 }
 </style>

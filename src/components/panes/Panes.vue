@@ -60,8 +60,7 @@ import { getSiblings } from '@/utils/helpers'
   components: {
     GridLayout: VueGridLayout.GridLayout,
     GridItem: VueGridLayout.GridItem,
-    Chart: () => import('@/components/chart/Chart.vue'),
-    TradesLite: () => import('@/components/trades/TradesLite.vue')
+    Chart: () => import('@/components/chart/Chart.vue')
   }
 })
 export default class Panes extends Vue {
@@ -215,10 +214,11 @@ export default class Panes extends Vue {
    * should a double click / double tap on this element maximize the pane?
    */
   toggleFromTarget(target: HTMLElement) {
-    // controls (buttons, inputs, menus...) keep their own double click
+    // controls (buttons, inputs, menus...) and the trades stream (opens its
+    // history) keep their own double click
     if (
       target.closest(
-        'button, a, input, select, textarea, label, [contenteditable], .btn, .dropdown, .dialog'
+        'button, a, input, select, textarea, label, [contenteditable], .btn, .dropdown, .dialog, .trades-stream'
       )
     ) {
       return false

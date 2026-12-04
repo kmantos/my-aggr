@@ -1,38 +1,5 @@
 {
-  "liquidations": [
-    {
-      "id": "liquidation_threshold",
-      "amount": 1
-    },
-    {
-      "id": "liquidation_significant",
-      "amount": 10000
-    },
-    {
-      "id": "liquidation_huge",
-      "amount": 20000
-    },
-    {
-      "id": "liquidation_rare",
-      "amount": 50000
-    }
-  ],
-  "thresholds": [
-    {
-      "id": "threshold",
-      "amount": 1000000
-    },
-    {
-      "id": "significant",
-      "amount": 2500000
-    },
-    {
-      "id": "huge",
-      "amount": 5000000
-    },
-    {
-      "id": "rare",
-      "amount": 10000000
-    }
-  ]
+  "spot": [100000, 500000, 1000000, 2000000],
+  "futures": [1000000, 2500000, 5000000, 10000000],
+  "liquidations": [1, 10000, 20000, 50000]
 }

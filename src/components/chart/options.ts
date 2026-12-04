@@ -328,13 +328,6 @@ export function getChartOptions(
   )
 }
 
-export function getChartCustomColorsOptions(paneId) {
-  return merge(
-    getChartLayoutOptions(paneId),
-    getChartOptions(defaultChartOptions as any)
-  )
-}
-
 export function getDefaultIndicatorOptionValue(
   key: string,
   plotTypes: string[],

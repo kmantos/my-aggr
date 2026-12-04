@@ -3,42 +3,22 @@
     id="menu"
     class="menu"
     :class="{
-      '-idle': idle && !menuOpened,
+      '-idle': idle,
       '-waking': waking,
       '-top': $store.state.settings.chartHeaderAtBottom
     }"
   >
-    <div class="action-bar" @click.capture="releaseTooltips">
+    <div ref="bar" class="action-bar" @click.capture="releaseTooltips">
       <button
         type="button"
         class="action-bar__item -label"
-        title="Add a pane"
+        title="Add a chart"
         v-tippy="{ placement: 'top', touch: false }"
-        @click="$refs.panesDropdown.toggle($event.currentTarget)"
+        @click="addChart"
       >
         <i class="icon-plus"></i>
-        <span>Pane</span>
+        <span>Chart</span>
       </button>
-      <dropdown
-        ref="panesDropdown"
-        @opened="menuOpened = true"
-        @closed="menuOpened = false"
-      >
-        <button
-          class="dropdown-item dropdown-item--space-between"
-          @click="addPane('chart')"
-        >
-          <span class="mr4">Chart</span>
-          <i class="icon-plus" />
-        </button>
-        <button
-          class="dropdown-item dropdown-item--space-between"
-          @click="addPane('trades-lite')"
-        >
-          <span class="mr4">Trade</span>
-          <i class="icon-plus" />
-        </button>
-      </dropdown>
       <button
         type="button"
         class="action-bar__item"
@@ -75,8 +55,11 @@ export default class Menu extends Vue {
 
   // the button hides after 5s without mouse / touch activity
   idle = false
-  menuOpened = false
   private idleTimeout: number
+  // the bar's right and bottom edges: with the header at the bottom, the
+  // candle info of the chart under the bar starts after it, its trades
+  // stream under it (--action-bar-right / --action-bar-bottom)
+  private barObserver: ResizeObserver
 
   // a hidden bar shows up on any activity, but the tap that wakes it must not
   // land on it (ex: the chart cog under the settings cog on car screens): its
@@ -100,7 +83,28 @@ export default class Menu extends Vue {
     document.addEventListener('pointerup', this.onRelease, true)
     document.addEventListener('pointercancel', this.onRelease, true)
 
+    if (typeof ResizeObserver !== 'undefined') {
+      this.barObserver = new ResizeObserver(this.updateBarEdge)
+      this.barObserver.observe(this.$refs.bar as HTMLElement)
+    }
+
     this.wakeUp()
+  }
+
+  updated() {
+    this.updateBarEdge()
+  }
+
+  updateBarEdge() {
+    const bar = this.$refs.bar as HTMLElement
+
+    if (bar) {
+      const rect = bar.getBoundingClientRect()
+      const style = document.documentElement.style
+
+      style.setProperty('--action-bar-right', Math.ceil(rect.right) + 'px')
+      style.setProperty('--action-bar-bottom', Math.ceil(rect.bottom) + 'px')
+    }
   }
 
   beforeDestroy() {
@@ -114,6 +118,10 @@ export default class Menu extends Vue {
 
     clearTimeout(this.idleTimeout)
     clearTimeout(this.wakingTimeout)
+
+    if (this.barObserver) {
+      this.barObserver.disconnect()
+    }
   }
 
   onPress() {
@@ -218,8 +226,8 @@ export default class Menu extends Vue {
     }
   }
 
-  addPane(type: PaneType) {
-    this.$store.dispatch('panes/addPane', { type })
+  addChart() {
+    this.$store.dispatch('panes/addPane', { type: PaneType.chart })
   }
 }
 </script>
@@ -232,8 +240,8 @@ export default class Menu extends Vue {
   right: 1.25rem;
   z-index: 10;
 
-  // "Chart header at the bottom": the charts' header buttons are at the
-  // bottom right, the bar goes top left (only candles there)
+  // "Move header to bottom": the charts' header buttons are at the bottom
+  // right, the bar goes top left (the candle info under it moves right)
   &.-top {
     top: 1.25rem;
     left: 1.25rem;

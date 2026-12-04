@@ -75,7 +75,7 @@
 <script lang="ts">
 import { Component, Vue } from 'vue-property-decorator'
 import { formatAmount } from '@/services/productsService'
-import { Threshold } from '@/store/panesSettings/trades'
+import { Threshold } from '@/store/panesSettings/chart'
 
 @Component({
   name: 'Thresholds',

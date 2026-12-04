@@ -214,13 +214,6 @@ export default class Editor extends Vue {
   min-height: 50px;
 
   .monaco-editor {
-    #app.-light & {
-      --vscode-editor-background: var(--theme-background-100);
-      --vscode-editorStickyScroll-background: var(--theme-background-100);
-      --vscode-editorStickyScrollHover-background: var(--theme-background-100);
-      --vscode-editorGutter-background: var(--theme-background-100);
-    }
-
     .minimap-shadow-visible {
       box-shadow: rgb(0 0 0 / 10%) -6px 0 6px -6px inset;
     }

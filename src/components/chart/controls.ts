@@ -6,11 +6,7 @@ import { MouseEventParams } from 'lightweight-charts'
 import Chart from './chart'
 import AlertEventHandler from './controls/alertEventHandler'
 import MeasurementEventHandler from './controls/measurementEventHandler'
-import {
-  DEFAULT_BAR_SPACING,
-  MAX_ZOOM,
-  getChartCustomColorsOptions
-} from './options'
+import { DEFAULT_BAR_SPACING, MAX_ZOOM } from './options'
 import { components, controlledCharts, syncCrosshair } from './common'
 import iframeService from '@/services/iframeService'
 
@@ -90,15 +86,6 @@ export default class ChartControl {
         case this.chart.paneId + '/FLAG_INDICATOR_AS_SAVED':
           this.chart.saveIndicatorPreview(mutation.payload)
           break
-        case 'settings/SET_CHART_THEME':
-        case 'settings/SET_TEXT_COLOR':
-        case 'settings/SET_BACKGROUND_COLOR':
-          this.chart.chartInstance.applyOptions(
-            getChartCustomColorsOptions(this.chart.paneId)
-          )
-          // custom colors options include the (hidden) default watermark
-          this.chart.updatePriceWatermark(true)
-          break
         case 'settings/SET_TIMEZONE_OFFSET':
           this.chart.setTimezoneOffset(store.state.settings.timezoneOffset)
           this.chart.clearChart()
@@ -167,7 +154,6 @@ export default class ChartControl {
         case this.chart.paneId + '/REMOVE_INDICATOR':
           this.chart.removeIndicator(mutation.payload)
           break
-        case 'settings/TOGGLE_AUTO_HIDE_HEADERS':
         case 'settings/TOGGLE_LARGE_HEADERS':
         case 'settings/TOGGLE_CHART_HEADER_AT_BOTTOM':
           this.chart.refreshChartDimensions()

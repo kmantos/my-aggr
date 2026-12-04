@@ -10,7 +10,7 @@
         v-for="favorite of favoriteList"
         :key="favorite.value"
         @click="selectTimeframe($event, favorite.value)"
-        title="Maintain shift key to change timeframe on all panes"
+        title="Maintain shift key to change timeframe on all charts"
         class="btn pane-chart__timeframe pane-header__highlight -text -cases"
         :class="{ '-current': favorite.value == timeframe }"
       >
@@ -102,8 +102,9 @@
       </button>
     </div>
     <!-- loading: chart area, price axis (right), time axis (bottom) -->
-    <!-- live trades like a stream chat (chart settings > Stream) -->
-    <chart-trades-stream v-if="isStreaming" :pane-id="paneId" />
+    <!-- live trades like a stream chat, always on (chart settings > Stream),
+    hover / tap it for the history -->
+    <chart-trades-stream :pane-id="paneId" />
     <div v-if="!hasData" class="pane-chart__skeleton">
       <div class="skeleton pane-chart__skeleton-plot">
         <div class="pane-chart__skeleton-candles">
@@ -215,11 +216,6 @@ function getSkeletonCandles(count = 32) {
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
-
-  // live trades stream (chart settings > Stream)
-  get isStreaming() {
-    return this.$store.state[this.paneId].streamEnabled
-  }
 
   // placeholder candles while loading (fixed gentle path, gray)
   skeletonCandles = getSkeletonCandles()
@@ -846,9 +842,17 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   color: var(--theme-color-base);
   pointer-events: none;
 
-  // no header above it ("Chart header at the bottom")
+  // no header above it ("Move header to bottom")
   #app.-chart-footer & {
     top: 0.5rem;
+  }
+
+  // ... but the action bar is at the top left of the screen: the candle
+  // info of the chart under it starts after the bar
+  #app.-chart-footer .vue-grid-item:not(.-edge-left):not(.-edge-top) &,
+  #app.-chart-footer .vue-grid-item.-maximized & {
+    left: calc(var(--action-bar-right, 0px) + 0.5rem);
+    max-width: calc(100% - 6rem - var(--action-bar-right, 0px));
   }
 
   em {

@@ -59,9 +59,10 @@ const reverseStablecoins = stablecoins.filter(
  */
 export const QUOTE_CURRENCIES = ['USD', 'USDT', 'USDC']
 
-// markets with wrong prices: never listed, added or kept in panes
-// (Coinbase International perpetuals, ex: COINBASE:BTC-PERP-INTX)
-const EXCLUDED_MARKET_REGEX = /^COINBASE:.*-INTX$/
+// markets with wrong prices: never listed, added or kept in charts
+// (Coinbase International perpetuals, ex: COINBASE:BTC-PERP-INTX, and WEEX's
+// XBTUSDT, read as BTC but always at 0)
+const EXCLUDED_MARKET_REGEX = /^COINBASE:.*-INTX$|^WEEX:XBTUSDT$/i
 
 export function isExcludedMarket(market: string) {
   return EXCLUDED_MARKET_REGEX.test(market)

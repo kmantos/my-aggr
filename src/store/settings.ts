@@ -4,7 +4,6 @@ import { ActionTree, Module, MutationTree } from 'vuex'
 
 import DEFAULTS_STATE from './defaultSettings.json'
 import {
-  getColorLuminance,
   getLinearShade,
   getLogShade,
   getLinearShadeText,
@@ -16,30 +15,26 @@ import { AggregationLength } from '@/types/types'
 import aggregatorService from '@/services/aggregatorService'
 import audioService from '@/services/audioService'
 import { getTimeframeForHuman } from '@/utils/helpers'
-import { ACCENT_COLOR, isDesktopDevice } from '@/utils/constants'
+import { ACCENT_COLOR } from '@/utils/constants'
+
+// the app's background (always the same dark one)
+const BACKGROUND_COLOR = 'rgb(15,19,31)'
 
 export interface SettingsState {
   aggregationLength?: AggregationLength
   wsProxyUrl: string
-  theme?: string
-  backgroundColor?: string
   buyColor?: string
   sellColor?: string
   timezoneOffset?: number
   useAudio?: boolean
   audioVolume?: number
-  settings?: string[]
   sections?: string[]
-  autoHideHeaders?: boolean
-  autoHideNames?: boolean
   largeHeaders?: boolean
   chartHeaderAtBottom?: boolean
   timeframes?: { label: string; value: string }[]
   favoriteTimeframes?: { [timeframe: number]: string }
   showAlertsLabel: boolean
-  pauseTradesOnHover: boolean
   chartRefreshRate: number
-  showCountdown: boolean
   // dashed lines at the highest and lowest price on screen (charts)
   showHighLow: boolean
   // candle info line on charts, coin stats in the chart headers
@@ -58,10 +53,7 @@ const state = Object.assign(
   DEFAULTS_STATE,
   {
     // charts use the local time by default
-    timezoneOffset: new Date().getTimezoneOffset() * 60000 * -1,
-    // trades panes pause on hover on PC only (a tap shouldn't pause them on
-    // phones / car screens)
-    pauseTradesOnHover: isDesktopDevice()
+    timezoneOffset: new Date().getTimezoneOffset() * 60000 * -1
   }
 ) as SettingsState
 
@@ -92,25 +84,11 @@ const actions = {
       }
     })
   },
-  setBackgroundColor({ commit, dispatch }, value: string) {
-    commit('SET_BACKGROUND_COLOR', value)
-    dispatch('refreshTheme')
-    dispatch('updateCSS')
-  },
-  refreshTheme({ commit, state }) {
-    const backgroundRgb = splitColorCode(state.backgroundColor)
-    const backgroundLuminance = getColorLuminance(backgroundRgb)
-    const theme = backgroundLuminance > 0 ? 'light' : 'dark'
-
-    if (theme !== state.theme) {
-      commit('SET_CHART_THEME', theme)
-    }
-  },
+  // the shades of the (dark) background, text and buy / sell colors
   updateCSS({ state }) {
-    const theme = state.theme
-    const backgroundScale = theme === 'dark' ? 1 : -0.75
-    const themeBase = theme === 'dark' ? [0, 0, 0] : [255, 255, 255]
-    const backgroundRgb = splitColorCode(state.backgroundColor)
+    const backgroundScale = 1
+    const themeBase = [0, 0, 0]
+    const backgroundRgb = splitColorCode(BACKGROUND_COLOR)
     backgroundRgb[3] = 1
     const background100Rgb = getLinearShade(
       backgroundRgb,
@@ -120,7 +98,7 @@ const actions = {
 
     document.documentElement.style.setProperty(
       '--theme-background-base',
-      state.backgroundColor
+      BACKGROUND_COLOR
     )
     document.documentElement.style.setProperty(
       '--theme-base',
@@ -177,7 +155,7 @@ const actions = {
     )
     document.documentElement.style.setProperty('--theme-color-100', textColor)
 
-    const colorScale = theme === 'dark' ? 0.5 : -1
+    const colorScale = 0.5
     document.documentElement.style.setProperty(
       '--theme-color-50',
       joinRgba(getLinearShade(textColorRgb, -0.2 * -colorScale))
@@ -338,26 +316,14 @@ const mutations = {
   SET_AUDIO_VOLUME(state, value) {
     state.audioVolume = value
   },
-  SET_BACKGROUND_COLOR(state, value) {
-    state.backgroundColor = value
-  },
-  SET_CHART_THEME(state, value) {
-    state.theme = value
-  },
   SET_TIMEZONE_OFFSET(state, value) {
     state.timezoneOffset = +value || 0
-  },
-  TOGGLE_AUTO_HIDE_HEADERS(state) {
-    state.autoHideHeaders = !state.autoHideHeaders
   },
   TOGGLE_LARGE_HEADERS(state) {
     state.largeHeaders = !state.largeHeaders
   },
   TOGGLE_CHART_HEADER_AT_BOTTOM(state) {
     state.chartHeaderAtBottom = !state.chartHeaderAtBottom
-  },
-  TOGGLE_AUTO_HIDE_NAMES(state) {
-    state.autoHideNames = !state.autoHideNames
   },
   TOGGLE_FAVORITE_TIMEFRAME(state, value) {
     if (typeof state.favoriteTimeframes[value] === 'undefined') {
@@ -371,9 +337,6 @@ const mutations = {
   },
   SET_CHART_REFRESH_RATE(state, value) {
     state.chartRefreshRate = +value || 0
-  },
-  TOGGLE_COUNTDOWN(state) {
-    state.showCountdown = !state.showCountdown
   },
   TOGGLE_HIGH_LOW(state) {
     state.showHighLow = !state.showHighLow
@@ -392,9 +355,6 @@ const mutations = {
   },
   TOGGLE_PRICE_WATERMARK(state) {
     state.showPriceWatermark = !state.showPriceWatermark
-  },
-  TOGGLE_PAUSE_TRADES_ON_HOVER(state) {
-    state.pauseTradesOnHover = !state.pauseTradesOnHover
   },
   SET_INDICATOR_DIALOG_NAVIGATION(state, value) {
     state.indicatorDialogNavigation = JSON.stringify(value)

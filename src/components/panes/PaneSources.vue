@@ -158,7 +158,7 @@
       class="pane-sources__section settings-section"
     >
       <div class="pane-sources__title settings-section__title mb0">
-        Other markets in this pane
+        Other markets in this chart
       </div>
       <div class="pane-sources__chips">
         <button

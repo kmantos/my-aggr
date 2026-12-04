@@ -19,38 +19,49 @@ import { MutationTree, ActionTree, GetterTree, Module } from 'vuex'
 import { ModulesState } from '..'
 import merge from 'lodash.merge'
 import { parseAmount } from '@/utils/helpers'
-import { Threshold } from './trades'
 
 import defaultThresholds from '@/store/defaultThresholds.json'
 
-// live trades stream over the maximized chart: same default thresholds as
-// the trades panes
-const DEFAULT_STREAM_THRESHOLDS = defaultThresholds.thresholds.map(
-  t => t.amount
-)
-const DEFAULT_STREAM_LIQUIDATIONS = defaultThresholds.liquidations.map(
-  t => t.amount
-)
-
-// the first stream defaults: charts still on them get the new ones
-const OLD_STREAM_THRESHOLDS = [100000, 250000, 500000, 1000000]
-const OLD_STREAM_LIQUIDATIONS = [10000, 25000, 50000, 100000]
-
-function getDefaultStreamThresholds(amounts: number[]): Threshold[] {
-  return amounts.map(amount => ({ id: randomString(8), amount }))
+// a stream threshold: trades from this amount show up (the last one can be
+// a maximum), bigger thresholds play stronger sounds
+export interface Threshold {
+  id: string
+  amount: number
+  max?: boolean
 }
 
-function isMissingOrOld(list: Threshold[], old: number[]) {
-  return (
-    !list ||
-    list.length < 2 ||
-    (list.length === old.length &&
-      list.every((t, i) => t.amount === old[i] && !t.max))
-  )
+// the stream's 3 lists (the thresholds component edits them by "type"):
+// spot trades, futures trades and liquidations
+export type StreamThresholdsType =
+  | 'streamSpot'
+  | 'streamFutures'
+  | 'streamLiquidations'
+
+export const STREAM_THRESHOLDS_TYPES: StreamThresholdsType[] = [
+  'streamSpot',
+  'streamFutures',
+  'streamLiquidations'
+]
+
+// default amounts of each list
+const DEFAULT_STREAM_AMOUNTS: { [type in StreamThresholdsType]: number[] } = {
+  streamSpot: defaultThresholds.spot,
+  streamFutures: defaultThresholds.futures,
+  streamLiquidations: defaultThresholds.liquidations
 }
 
-// the stream's 2 lists (the thresholds component edits them by "type")
-export type StreamThresholdsType = 'streamThresholds' | 'streamLiquidations'
+export function getDefaultStreamThresholds(
+  type: StreamThresholdsType
+): Threshold[] {
+  return DEFAULT_STREAM_AMOUNTS[type].map(amount => ({
+    id: randomString(8),
+    amount
+  }))
+}
+
+// trades the stream history keeps (Total trades)
+export const DEFAULT_STREAM_MAX_TRADES = 100
+export const MAX_STREAM_MAX_TRADES = 1000
 
 export interface PriceScaleSettings {
   scaleMargins?: PriceScaleMargins
@@ -94,28 +105,40 @@ export interface ChartPaneState {
   timeframe: number
   indicatorsErrors: { [indicatorId: string]: string }
   barSpacing: number
-  // live trades stream when the chart is maximized (double tap)
-  streamEnabled: boolean
-  streamShowTrades: boolean
+  // live trades stream (always on): trades pop in at the bottom left and
+  // fade out, the history (hover / tap the stream) keeps the last ones
+  streamShowSpot: boolean
+  streamShowFutures: boolean
   streamShowLiquidations: boolean
+  // market symbol on each trade
+  streamShowPairs: boolean
+  // trades the history keeps ("Total trades")
+  streamMaxTrades: number
   // stream colors (null: the app's buy / sell colors)
   streamBuyColor: string
   streamSellColor: string
-  // the chart's sounds (streamed trades only, the trades panes are silent)
+  // the chart's sounds (streamed trades from these amounts)
   audioMuted: boolean
-  audioMinTrade: number
+  audioMinSpot: number
+  audioMinFutures: number
   audioMinLiquidation: number
   // seconds a streamed trade stays before fading out
   streamDuration: number
-  streamVersion: number
-  streamThresholds: Threshold[]
+  streamSpot: Threshold[]
+  streamFutures: Threshold[]
   streamLiquidations: Threshold[]
 }
 
 const getters = {
-  getThreshold: state => (id: string) =>
-    (state.streamThresholds || []).find(t => t.id === id) ||
-    (state.streamLiquidations || []).find(t => t.id === id)
+  getThreshold: state => (id: string) => {
+    for (const type of STREAM_THRESHOLDS_TYPES) {
+      const threshold = (state[type] || []).find(t => t.id === id)
+
+      if (threshold) {
+        return threshold
+      }
+    }
+  }
 } as GetterTree<ChartPaneState, ModulesState>
 
 const state = {
@@ -133,17 +156,20 @@ const state = {
   layouting: false,
   timeframe: 60,
   barSpacing: null,
-  streamEnabled: true,
-  streamShowTrades: true,
+  streamShowSpot: true,
+  streamShowFutures: true,
   streamShowLiquidations: true,
+  streamShowPairs: false,
+  streamMaxTrades: DEFAULT_STREAM_MAX_TRADES,
   streamBuyColor: null,
   streamSellColor: null,
   audioMuted: false,
-  audioMinTrade: 1000000,
+  audioMinSpot: 1000000,
+  audioMinFutures: 1000000,
   audioMinLiquidation: 0,
   streamDuration: 10,
-  streamVersion: 2,
-  streamThresholds: [],
+  streamSpot: [],
+  streamFutures: [],
   streamLiquidations: []
 } as ChartPaneState
 
@@ -152,57 +178,11 @@ const actions = {
     state.indicatorsErrors = {} // let chart recalculate potential errors
     state.layouting = false // start without layouting overlay
 
-    // charts saved before the stream existed: default stream settings
-    if (typeof state.streamEnabled !== 'boolean') {
-      Vue.set(state, 'streamEnabled', true)
-      Vue.set(state, 'streamShowTrades', true)
-      Vue.set(state, 'streamShowLiquidations', true)
-    }
-
-    // sounds moved from the trades panes to the charts: unmuted by default
-    if (typeof state.audioMuted !== 'boolean') {
-      Vue.set(state, 'audioMuted', false)
-      Vue.set(state, 'audioMinTrade', 1000000)
-      Vue.set(state, 'audioMinLiquidation', 0)
-      Vue.delete(state, 'streamMuted')
-    }
-
-    if (typeof state.streamBuyColor === 'undefined') {
-      Vue.set(state, 'streamBuyColor', null)
-      Vue.set(state, 'streamSellColor', null)
-    }
-
-    if (typeof state.streamEnabled !== 'boolean') {
-      Vue.set(state, 'streamEnabled', true)
-    }
-
-    if (typeof state.streamDuration !== 'number') {
-      Vue.set(state, 'streamDuration', 10)
-    }
-
-    // the default duration went from 4s to 10s: once, for charts still on 4s
-    if (state.streamVersion !== 2) {
-      if (state.streamDuration === 4) {
-        state.streamDuration = 10
+    // new charts (and lists never edited): default amounts
+    for (const type of STREAM_THRESHOLDS_TYPES) {
+      if (!Array.isArray(state[type]) || state[type].length < 2) {
+        Vue.set(state, type, getDefaultStreamThresholds(type))
       }
-
-      Vue.set(state, 'streamVersion', 2)
-    }
-
-    if (isMissingOrOld(state.streamThresholds, OLD_STREAM_THRESHOLDS)) {
-      Vue.set(
-        state,
-        'streamThresholds',
-        getDefaultStreamThresholds(DEFAULT_STREAM_THRESHOLDS)
-      )
-    }
-
-    if (isMissingOrOld(state.streamLiquidations, OLD_STREAM_LIQUIDATIONS)) {
-      Vue.set(
-        state,
-        'streamLiquidations',
-        getDefaultStreamThresholds(DEFAULT_STREAM_LIQUIDATIONS)
-      )
     }
 
     const indicatorsIds = Object.keys(state.indicators)
@@ -460,8 +440,7 @@ const actions = {
 } as ActionTree<ChartPaneState, ModulesState>
 
 const mutations = {
-  // stream settings (names shared with the trades panes: the thresholds
-  // component commits these)
+  // stream settings (the thresholds component commits the threshold ones)
   TOGGLE_STREAM_PREFERENCE(state, key: string) {
     state[key] = !state[key]
   },
@@ -470,17 +449,29 @@ const mutations = {
   },
   SET_AUDIO_MIN(
     state,
-    { type, value }: { type: 'trade' | 'liquidation'; value: string }
+    { type, value }: { type: 'spot' | 'futures' | 'liquidation'; value: string }
   ) {
     const amount = parseAmount(value)
+    const key = {
+      spot: 'audioMinSpot',
+      futures: 'audioMinFutures',
+      liquidation: 'audioMinLiquidation'
+    }[type]
 
-    if (!isNaN(amount) && amount >= 0) {
-      state[type === 'trade' ? 'audioMinTrade' : 'audioMinLiquidation'] =
-        amount
+    if (key && !isNaN(amount) && amount >= 0) {
+      state[key] = amount
     }
   },
   SET_STREAM_DURATION(state, seconds: number) {
     state.streamDuration = Math.min(10, Math.max(1, Math.round(+seconds || 10)))
+  },
+  // whole number between 1 and 1000, invalid input keeps the current value
+  SET_STREAM_MAX_TRADES(state, value) {
+    const count = Math.round(+value)
+
+    if (!isNaN(count) && count >= 1) {
+      state.streamMaxTrades = Math.min(MAX_STREAM_MAX_TRADES, count)
+    }
   },
   SET_THRESHOLD_AMOUNT(state, { id, value }) {
     const threshold = this.getters[state._id + '/getThreshold'](id)
@@ -505,7 +496,7 @@ const mutations = {
     })
   },
   DELETE_THRESHOLD(state, id: string) {
-    for (const type of ['streamThresholds', 'streamLiquidations']) {
+    for (const type of STREAM_THRESHOLDS_TYPES) {
       const index = state[type].findIndex(t => t.id === id)
 
       if (index !== -1) {

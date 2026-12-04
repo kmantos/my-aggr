@@ -13,14 +13,20 @@ import {
   isExcludedMarket,
   parseMarket
 } from '../services/productsService'
-import { GridItem, GridSpace, findOrCreateSpace } from '@/utils/grid'
+import {
+  GridItem,
+  GridSpace,
+  findLargestAvailableSpace,
+  findOrCreateSpace,
+  growIntoFreeSpace,
+  initializeGrid
+} from '@/utils/grid'
 import dialogService from '@/services/dialogService'
 import { GRID_COLS, IS_CAR_BROWSER } from '@/utils/constants'
 
-// the site has chart panes and trades panes (the "trades-lite" feed)
+// the site only has charts (their trades stream replaced the trades panes)
 export enum PaneType {
-  chart = 'chart',
-  trades = 'trades-lite'
+  chart = 'chart'
 }
 
 export type MarketsListeners = { [market: string]: ListenedProduct }
@@ -45,18 +51,11 @@ export interface PanesState {
   syncedWithParentFrame: string[]
 }
 
-// 24 columns x 24 rows: BTC + ETH charts on the left, SPOT / FUTURES / REKTS on the right
-const layoutDesktop = [
-  { i: 'chart', type: 'chart', x: 0, y: 0, w: 20, h: 16 },
-  { i: 'chart-eth', type: 'chart', x: 0, y: 16, w: 20, h: 8 },
-  { i: 'spot', type: 'trades-lite', x: 20, y: 0, w: 4, h: 5 },
-  { i: 'futures', type: 'trades-lite', x: 20, y: 5, w: 4, h: 13 },
-  { i: 'liquidations', type: 'trades-lite', x: 20, y: 18, w: 4, h: 6 }
-]
-
-const layoutMobile = [
-  { i: 'chart', type: 'chart', x: 0, y: 0, w: 24, h: 16 },
-  { i: 'futures', type: 'trades-lite', x: 0, y: 16, w: 24, h: 8 }
+// 24 columns x 24 rows: BTC chart, ETH chart under it (phones and car
+// screens too)
+const defaultLayout: GridItem[] = [
+  { i: 'chart', type: 'chart', x: 0, y: 0, w: GRID_COLS, h: 16 },
+  { i: 'chart-eth', type: 'chart', x: 0, y: 16, w: GRID_COLS, h: 8 }
 ]
 
 const state: PanesState = JSON.parse(JSON.stringify(defaultPanes))
@@ -146,7 +145,7 @@ const actions = {
   ) {
     if (!panesSettings[options.type] && options.name.indexOf(':') === -1) {
       this.dispatch('app/showNotice', {
-        title: 'Unrecognized pane type "' + options.type + '"',
+        title: 'Unrecognized chart type "' + options.type + '"',
         type: 'error'
       })
       return
@@ -176,7 +175,7 @@ const actions = {
       )
     } catch (error) {
       dialogService.confirm({
-        message: `Please remove one or more existing panes to create space before adding a new pane`,
+        message: `Please remove one or more existing charts to create space before adding a new chart`,
         cancel: null
       })
     }
@@ -349,42 +348,62 @@ const actions = {
     }
   },
   setupLayout({ state }) {
-    // first time load
-    // app not even loaded yet
+    // first time load (or a workspace without layout): the default charts
+    // where they belong, any other chart in the free space, then the charts
+    // take the space left
+    const layout: GridItem[] = defaultLayout
+      .filter(item => state.panes[item.i])
+      .map(item => ({ ...item }))
 
-    let initialZoom = 1
-    const innerWidth = window.innerWidth
-    // car screens (wide but short, ex: 853x336) use the phone layout too
-    const isCarScreen =
-      IS_CAR_BROWSER || (innerWidth >= 768 && window.innerHeight < 500)
-
-    if (innerWidth >= 768 && !isCarScreen) {
-      // start with desktop layout
-      state.layout = layoutDesktop
-
-      if (innerWidth >= 1920) {
-        initialZoom = 1.25
+    for (const paneId in state.panes) {
+      if (layout.find(item => item.i === paneId)) {
+        continue
       }
-    } else {
-      // start with mobile layout (phones and car screens)
-      state.layout = layoutMobile
 
-      // only keep the panes used by the mobile layout
-      for (const paneId in state.panes) {
-        if (!layoutMobile.find(item => item.i === paneId)) {
-          delete state.panes[paneId]
+      let space: GridSpace = findLargestAvailableSpace(initializeGrid(layout))
+
+      // no free space: half of the biggest chart
+      if (!space) {
+        const biggest = layout.reduce((a, b) =>
+          a.w * a.h >= b.w * b.h ? a : b
+        )
+
+        if (biggest.w > biggest.h) {
+          const half = Math.max(1, Math.floor(biggest.w / 2))
+
+          biggest.w -= half
+          space = {
+            x: biggest.x + biggest.w,
+            y: biggest.y,
+            w: half,
+            h: biggest.h
+          }
+        } else {
+          const half = Math.max(1, Math.floor(biggest.h / 2))
+
+          biggest.h -= half
+          space = {
+            x: biggest.x,
+            y: biggest.y + biggest.h,
+            w: biggest.w,
+            h: half
+          }
         }
       }
 
-      // no liquidations pane (REKTS) on mobile: show them in FUTURES
-      if (state.panes.futures && state.panes.futures.settings) {
-        state.panes.futures.settings.showLiquidations = true
-      }
+      layout.push({ i: paneId, type: state.panes[paneId].type, ...space })
     }
 
-    if (initialZoom > 1) {
+    state.layout = growIntoFreeSpace(layout)
+
+    // big screens (not car screens): bigger text
+    if (
+      window.innerWidth >= 1920 &&
+      window.innerHeight >= 500 &&
+      !IS_CAR_BROWSER
+    ) {
       for (const paneId in state.panes) {
-        state.panes[paneId].zoom = initialZoom
+        state.panes[paneId].zoom = 1.25
       }
     }
   }

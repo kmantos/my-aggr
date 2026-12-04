@@ -3,11 +3,8 @@
     v-if="isBooted"
     id="app"
     :class="{
-      '-auto-hide-headers': autoHideHeaders,
-      '-auto-hide-names': autoHideNames,
       '-large-headers': largeHeaders,
-      '-chart-footer': chartHeaderAtBottom,
-      '-light': theme === 'light'
+      '-chart-footer': chartHeaderAtBottom
     }"
   >
     <Loader v-if="isLoading" />
@@ -96,18 +93,6 @@ export default class App extends Vue {
 
   get isLoading() {
     return this.$store.state.app.isLoading
-  }
-
-  get theme() {
-    return this.$store.state.settings.theme
-  }
-
-  get autoHideHeaders() {
-    return this.$store.state.settings.autoHideHeaders
-  }
-
-  get autoHideNames() {
-    return this.$store.state.settings.autoHideNames
   }
 
   get largeHeaders() {

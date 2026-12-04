@@ -60,23 +60,6 @@
           <input
             type="checkbox"
             class="form-control"
-            :checked="showCountdown"
-            @change="$store.commit('settings/TOGGLE_COUNTDOWN')"
-          />
-          <div></div>
-          <span
-            class="-inline"
-            title="Time left before the candle closes (or progress for tick, volume and bps bars), under the price label"
-            v-tippy
-            >Show candle countdown</span
-          >
-        </label>
-      </div>
-      <div class="form-group mb8">
-        <label class="checkbox-control">
-          <input
-            type="checkbox"
-            class="form-control"
             :checked="showHighLow"
             @change="$store.commit('settings/TOGGLE_HIGH_LOW')"
           />
@@ -247,10 +230,6 @@ export default class ChartsSettings extends Vue {
 
   get refreshRateHms() {
     return getHms(this.refreshRate)
-  }
-
-  get showCountdown() {
-    return this.$store.state.settings.showCountdown
   }
 
   get showHighLow() {

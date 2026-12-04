@@ -130,17 +130,6 @@
         <audio-settings />
       </div>
       <div class="settings-section">
-        <div class="settings-section__title">Appearance</div>
-        <div class="form-group column">
-          <color-picker-control
-            :value="backgroundColor"
-            label="Background color"
-            @input="$store.dispatch('settings/setBackgroundColor', $event)"
-          ></color-picker-control>
-          <label class="-fill -center ml8">Background color</label>
-        </div>
-      </div>
-      <div class="settings-section">
         <div class="settings-section__title">Interface</div>
         <other-settings />
       </div>
@@ -171,7 +160,6 @@ import AudioSettings from './AudioSettings.vue'
 import OtherSettings from './OtherSettings.vue'
 import ChartsSettings from './ChartsSettings.vue'
 import StatusSettings from './StatusSettings.vue'
-import ColorPickerControl from '../framework/picker/ColorPickerControl.vue'
 import Tabs from '@/components/framework/Tabs.vue'
 import Tab from '@/components/framework/Tab.vue'
 import Btn from '@/components/framework/Btn.vue'
@@ -190,7 +178,6 @@ export default {
     OtherSettings,
     ChartsSettings,
     StatusSettings,
-    ColorPickerControl,
     Tabs,
     Tab
   },
@@ -210,16 +197,7 @@ export default {
 
     buildDate() {
       return this.$store.state.app.buildDate
-    },
-
-    settings() {
-      return this.$store.state.settings.settings
-    },
-
-    backgroundColor() {
-      return this.$store.state.settings.backgroundColor
-    },
-
+    }
   },
 
   async created() {

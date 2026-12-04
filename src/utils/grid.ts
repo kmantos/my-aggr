@@ -55,6 +55,70 @@ export function initializeGrid(layout: GridItem[]) {
   return grid
 }
 
+type GrowDirection = 'right' | 'down' | 'left' | 'up'
+
+// is the row / column next to the item (in that direction) free and inside
+// the grid?
+function canGrow(layout: GridItem[], item: GridItem, direction: GrowDirection) {
+  const x = direction === 'right' ? item.x + item.w : item.x - 1
+  const y = direction === 'down' ? item.y + item.h : item.y - 1
+  const horizontal = direction === 'right' || direction === 'left'
+  const edge = horizontal ? x : y
+
+  if (edge < 0 || edge >= GRID_COLS) {
+    return false
+  }
+
+  return !layout.some(
+    other =>
+      other !== item &&
+      (horizontal
+        ? other.x <= x &&
+          x < other.x + other.w &&
+          other.y < item.y + item.h &&
+          item.y < other.y + other.h
+        : other.y <= y &&
+          y < other.y + other.h &&
+          other.x < item.x + item.w &&
+          item.x < other.x + other.w)
+  )
+}
+
+/**
+ * the items take the free space around them (right, then down, left, up),
+ * ex: the space of removed panes
+ */
+export function growIntoFreeSpace(layout: GridItem[]) {
+  const directions: GrowDirection[] = ['right', 'down', 'left', 'up']
+  let grown = true
+
+  while (grown) {
+    grown = false
+
+    for (const item of layout) {
+      for (const direction of directions) {
+        while (canGrow(layout, item, direction)) {
+          if (direction === 'right') {
+            item.w++
+          } else if (direction === 'down') {
+            item.h++
+          } else if (direction === 'left') {
+            item.x--
+            item.w++
+          } else {
+            item.y--
+            item.h++
+          }
+
+          grown = true
+        }
+      }
+    }
+  }
+
+  return layout
+}
+
 export async function findOrCreateSpace(
   layout: GridItem[],
   originalItem?: GridItem

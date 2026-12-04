@@ -1,8 +1,6 @@
 import chart from './chart'
-import trades from './trades'
 
-// pane types: charts and trades (the "trades-lite" feed)
+// pane types: charts only (the trades show up in their stream)
 export default {
-  chart,
-  'trades-lite': trades
+  chart
 }

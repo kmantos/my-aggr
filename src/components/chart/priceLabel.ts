@@ -301,9 +301,8 @@ export default class PriceLabel {
     }
 
     const priceText = formatLabelPrice(api, price)
-    // countdown under the price (unless disabled in settings)
-    const countdownText =
-      store.state.settings.showCountdown === false ? null : this.getText()
+    // countdown under the price (always on)
+    const countdownText = this.getText()
     // hidden when the price is off screen
     const geometry = getAxisLabelGeometry(this.chart, coordinate, [
       priceText,
