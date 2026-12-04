@@ -162,6 +162,7 @@
         <label>
           Trades aggregation
           <code class="text-color-base" v-text="aggregationLengthLabel"></code>
+          {{ ' ' }}
           <i
             class="icon-info ml8"
             v-tippy="{ followCursor: true, distance: 32 }"

@@ -5,7 +5,8 @@ name: Liquidations data
 # needs the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)
 on:
   schedule:
-    - cron: '*/5 * * * *'
+    # off the hour marks (GitHub drops scheduled runs when busy)
+    - cron: '3-58/5 * * * *'
   workflow_dispatch:
 
 permissions:
