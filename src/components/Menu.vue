@@ -1,5 +1,9 @@
 <template>
-  <div id="menu" class="menu" :class="{ '-idle': idle && !menuOpened }">
+  <div
+    id="menu"
+    class="menu"
+    :class="{ '-idle': idle && !menuOpened, '-waking': waking }"
+  >
     <div class="action-bar" @click.capture="releaseTooltips">
       <button
         type="button"
@@ -70,6 +74,13 @@ export default class Menu extends Vue {
   menuOpened = false
   private idleTimeout: number
 
+  // a hidden bar shows up on any activity, but the tap that wakes it must not
+  // land on it (ex: the chart cog under the settings cog on car screens): its
+  // buttons take taps once that tap is over
+  waking = false
+  private pressing = false
+  private wakingTimeout: number
+
   mounted() {
     document.addEventListener(
       'webkitfullscreenchange',
@@ -81,6 +92,10 @@ export default class Menu extends Vue {
       document.addEventListener(event, this.wakeUp, { passive: true })
     }
 
+    document.addEventListener('pointerdown', this.onPress, true)
+    document.addEventListener('pointerup', this.onRelease, true)
+    document.addEventListener('pointercancel', this.onRelease, true)
+
     this.wakeUp()
   }
 
@@ -89,10 +104,44 @@ export default class Menu extends Vue {
       document.removeEventListener(event, this.wakeUp)
     }
 
+    document.removeEventListener('pointerdown', this.onPress, true)
+    document.removeEventListener('pointerup', this.onRelease, true)
+    document.removeEventListener('pointercancel', this.onRelease, true)
+
     clearTimeout(this.idleTimeout)
+    clearTimeout(this.wakingTimeout)
+  }
+
+  onPress() {
+    this.pressing = true
+    this.wakeUp()
+  }
+
+  onRelease() {
+    this.pressing = false
+
+    if (this.waking) {
+      this.endWaking()
+    }
+  }
+
+  // the click of a tap comes right after the finger is lifted
+  endWaking() {
+    clearTimeout(this.wakingTimeout)
+
+    this.wakingTimeout = window.setTimeout(() => {
+      if (!this.pressing) {
+        this.waking = false
+      }
+    }, 400)
   }
 
   wakeUp() {
+    if (this.idle) {
+      this.waking = true
+      this.endWaking()
+    }
+
     this.idle = false
 
     clearTimeout(this.idleTimeout)
@@ -178,9 +227,19 @@ export default class Menu extends Vue {
   bottom: 1.25rem;
   right: 1.25rem;
   z-index: 10;
+  // only the bar takes taps (not the space around it)
+  pointer-events: none;
+
+  .action-bar {
+    pointer-events: auto;
+  }
 
   &.-idle .action-bar {
     opacity: 0;
+    pointer-events: none;
+  }
+
+  &.-waking .action-bar {
     pointer-events: none;
   }
 }
