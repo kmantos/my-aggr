@@ -3,54 +3,87 @@ name: Liquidations data
 # past liquidations of BTC and ETH from Coinalyze (scripts/liquidations.mjs),
 # published on the "liquidations" branch, read by the charts
 # needs the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)
+#
+# GitHub's timed runs are late or skipped when it is busy: a run updates the
+# data every 5 minutes for almost 6 hours (the longest a run can last), then
+# starts the next one. The hourly schedule only restarts that chain if it ever
+# stops (a failed run)
 on:
   schedule:
-    # off the hour marks (GitHub drops scheduled runs when busy)
-    - cron: '2-57/5 * * * *'
+    - cron: '17 * * * *'
   workflow_dispatch:
+    inputs:
+      previous:
+        description: Run that started this one (empty when started by hand)
+        required: false
 
 permissions:
   contents: write
-
-concurrency:
-  group: liquidations
-  cancel-in-progress: false
+  actions: write
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 360
     env:
       COINALYZE_API_KEY: ${{ secrets.COINALYZE_API_KEY }}
+      GH_TOKEN: ${{ github.token }}
+      PREVIOUS: ${{ inputs.previous }}
     steps:
-      # no key yet: nothing to do (no failing run every 5 minutes)
+      # no key yet: nothing to do (no failing run every hour)
       - if: env.COINALYZE_API_KEY == ''
         run: echo "::warning::Add the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)"
 
+      # one chain only: stops if an older run is already updating (the run
+      # that started this one is about to end)
       - if: env.COINALYZE_API_KEY != ''
+        id: chain
+        run: |
+          older=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow liquidations.yml --status in_progress --json databaseId \
+            -q "[.[].databaseId | select(. < $GITHUB_RUN_ID and . != ${PREVIOUS:-0})] | length")
+          if [ "$older" -gt 0 ]; then
+            echo "already updating (older run in progress)"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.chain.outputs.run
         uses: actions/checkout@v7
         with:
           sparse-checkout: scripts
 
-      - if: env.COINALYZE_API_KEY != ''
+      - if: steps.chain.outputs.run
         uses: actions/setup-node@v7
         with:
           node-version: 22
 
       # previous data (kept and completed)
-      - if: env.COINALYZE_API_KEY != ''
+      - if: steps.chain.outputs.run
         run: git clone --quiet --depth 1 --branch liquidations "https://github.com/${{ github.repository }}.git" data || mkdir data
 
-      - if: env.COINALYZE_API_KEY != ''
-        run: node scripts/liquidations.mjs data
-
-      # one commit only (replaced each time): the branch doesn't grow
-      - if: env.COINALYZE_API_KEY != ''
-        name: Publish
-        working-directory: data
+      # every 5 minutes (2, 7, 12... past the hour) for 5h40, then the next run
+      # one commit only on the branch (replaced each time): it doesn't grow
+      - if: steps.chain.outputs.run
+        name: Update every 5 minutes
         run: |
-          rm -rf .git
-          git init --quiet --initial-branch liquidations
-          git add -A
-          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'Liquidations data'
-          git push --quiet --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" liquidations
+          end=$((SECONDS + 340 * 60))
+
+          while :; do
+            if node scripts/liquidations.mjs data; then
+              (
+                cd data &&
+                rm -rf .git &&
+                git init --quiet --initial-branch liquidations &&
+                git add -A &&
+                git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit --quiet -m 'Liquidations data' &&
+                git push --quiet --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" liquidations
+              ) || echo "::warning::publish failed"
+            else
+              echo "::warning::update failed"
+            fi
+
+            [ "$SECONDS" -ge "$end" ] && break
+            sleep $((300 - ($(date +%s) - 120) % 300))
+          done
+
+          gh workflow run liquidations.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME" -f previous="$GITHUB_RUN_ID"
