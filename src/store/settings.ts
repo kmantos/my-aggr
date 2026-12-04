@@ -40,6 +40,8 @@ export interface SettingsState {
   pauseTradesOnHover: boolean
   chartRefreshRate: number
   showCountdown: boolean
+  // dashed lines at the highest and lowest price on screen (charts)
+  showHighLow: boolean
   // candle info line on charts, coin stats in the chart headers
   showCandleInfo: boolean
   showMarketStats: boolean
@@ -372,6 +374,9 @@ const mutations = {
   },
   TOGGLE_COUNTDOWN(state) {
     state.showCountdown = !state.showCountdown
+  },
+  TOGGLE_HIGH_LOW(state) {
+    state.showHighLow = !state.showHighLow
   },
   TOGGLE_CANDLE_INFO(state) {
     state.showCandleInfo = !state.showCandleInfo

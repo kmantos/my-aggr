@@ -77,6 +77,23 @@
           <input
             type="checkbox"
             class="form-control"
+            :checked="showHighLow"
+            @change="$store.commit('settings/TOGGLE_HIGH_LOW')"
+          />
+          <div></div>
+          <span
+            class="-inline"
+            title="Dashed lines at the highest and lowest price of the candles on screen, with both prices on the price scale"
+            v-tippy
+            >Show high &amp; low lines</span
+          >
+        </label>
+      </div>
+      <div class="form-group mb8">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
             :checked="showPriceWatermark"
             @change="$store.commit('settings/TOGGLE_PRICE_WATERMARK')"
           />
@@ -233,6 +250,10 @@ export default class ChartsSettings extends Vue {
 
   get showCountdown() {
     return this.$store.state.settings.showCountdown
+  }
+
+  get showHighLow() {
+    return this.$store.state.settings.showHighLow
   }
 
   get showPriceWatermark() {

@@ -145,6 +145,7 @@
   "showAlertsLabel": true,
   "chartRefreshRate": 1000,
   "showCountdown": true,
+  "showHighLow": true,
   "flipCharts": false,
   "showPriceWatermark": true,
   "smartPriceWatermark": true,

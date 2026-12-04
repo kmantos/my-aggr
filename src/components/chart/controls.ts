@@ -98,6 +98,7 @@ export default class ChartControl {
           )
           // custom colors options include the (hidden) default watermark
           this.chart.updatePriceWatermark(true)
+          this.chart.highLowLines.refreshColors()
           break
         case 'settings/SET_TIMEZONE_OFFSET':
           this.chart.setTimezoneOffset(store.state.settings.timezoneOffset)

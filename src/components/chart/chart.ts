@@ -75,6 +75,7 @@ import { Trade } from '@/types/types'
 import ChartControl from './controls'
 import grouping from './grouping'
 import PriceLabel from './priceLabel'
+import HighLowLines from './highLowLines'
 import {
   build,
   getBuildedIndicator,
@@ -138,6 +139,7 @@ export default class Chart {
   chartCache: ChartCache
   chartControl: ChartControl
   priceLabel: PriceLabel
+  highLowLines: HighLowLines
   chartInstance: IChartApi
   chartElement: HTMLElement
   loadedIndicators: LoadedIndicator[] = []
@@ -366,6 +368,11 @@ export default class Chart {
       this.priceLabel = new PriceLabel(this)
     }
     this.priceLabel.attach()
+
+    if (!this.highLowLines) {
+      this.highLowLines = new HighLowLines(this)
+    }
+    this.highLowLines.attach()
   }
 
   /**
@@ -376,6 +383,10 @@ export default class Chart {
 
     if (this.priceLabel) {
       this.priceLabel.detach()
+    }
+
+    if (this.highLowLines) {
+      this.highLowLines.detach()
     }
 
     this.chartControl.unbindEvents()
@@ -1249,6 +1260,7 @@ export default class Chart {
 
       if (this._priceIndicatorId === this.loadedIndicators[i].id) {
         this._alertsRendered = false
+        this.highLowLines && this.highLowLines.forget()
       }
 
       for (let j = 0; j < this.loadedIndicators[i].apis.length; j++) {
@@ -1319,6 +1331,7 @@ export default class Chart {
     if (indicator.id === this._priceIndicatorId) {
       this._priceIndicatorId = null
       this._priceApi = null
+      this.highLowLines && this.highLowLines.forget()
     }
 
     for (let i = 0; i < indicator.apis.length; i++) {
