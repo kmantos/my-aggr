@@ -373,6 +373,8 @@ export default class ChartAlerts extends Vue {
 
   &__save {
     text-align: right;
+    // room between the status ("Triggered 05:15 PM") and the button
+    padding-left: 0.75rem;
   }
 
   &__status {

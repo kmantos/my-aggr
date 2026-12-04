@@ -129,7 +129,8 @@
   font-size: 1rem;
   font-weight: 600;
   line-height: 1;
-  cursor: default;
+  // opens the chart's Alerts tab
+  cursor: pointer;
 
   &__bell {
     width: 1.25rem;
@@ -155,6 +156,15 @@
 
     &:hover {
       background-color: rgba(0, 0, 0, 0.25);
+    }
+
+    // left of the close button
+    &.-reactivate {
+      font-size: 0.875rem;
+
+      + .notice-alert__close {
+        margin-left: -0.25rem;
+      }
     }
   }
 }

@@ -6,8 +6,14 @@
       class="notice"
       :class="'-' + notice.type"
     >
-      <!-- price alert: bell, coin, price, close button (stays until closed) -->
-      <div v-if="notice.alert" class="notice__wrapper notice-alert">
+      <!-- price alert: bell, coin, price, close button (stays until closed);
+      a click anywhere else opens the chart's Alerts tab -->
+      <div
+        v-if="notice.alert"
+        class="notice__wrapper notice-alert"
+        title="Open the alerts"
+        @click="openAlerts(notice.alert.market)"
+      >
         <svg
           class="notice-alert__bell"
           viewBox="0 0 24 24"
@@ -25,10 +31,19 @@
           {{ notice.alert.above ? '▲' : '▼' }} {{ notice.alert.price }}
         </span>
         <button
+          v-if="typeof notice.alert.value === 'number'"
+          type="button"
+          class="notice-alert__close -reactivate"
+          title="Reactivate"
+          @click.stop="reactivateAlert(notice)"
+        >
+          🔄
+        </button>
+        <button
           type="button"
           class="notice-alert__close"
           title="Dismiss"
-          @click="$store.dispatch('app/hideNotice', notice.id)"
+          @click.stop="$store.dispatch('app/hideNotice', notice.id)"
         >
           <i class="icon-cross"></i>
         </button>
@@ -50,6 +65,8 @@
 import { Notice } from '@/store/app'
 import { Component, Vue } from 'vue-property-decorator'
 import TransitionHeight from './TransitionHeight.vue'
+import dialogService from '@/services/dialogService'
+import alertService from '@/services/alertService'
 
 @Component({
   components: { TransitionHeight },
@@ -58,6 +75,47 @@ import TransitionHeight from './TransitionHeight.vue'
 export default class Notices extends Vue {
   get notices(): Notice[] {
     return this.$store.state.app.notices
+  }
+
+  // the chart showing that coin (its first market), else one listening to it
+  findChartPane(market: string) {
+    const panes = this.$store.state.panes.panes
+    const listeners = this.$store.state.panes.marketsListeners
+    const charts = Object.keys(panes).filter(id => panes[id].type === 'chart')
+    const local = (id: string) =>
+      panes[id].markets.map(m => listeners[m] && listeners[m].local)
+
+    return (
+      charts.find(id => local(id)[0] === market) ||
+      charts.find(id => local(id).indexOf(market) !== -1) ||
+      null
+    )
+  }
+
+  async openAlerts(market: string) {
+    const paneId = this.findChartPane(market)
+
+    if (!paneId) {
+      return
+    }
+
+    dialogService.open(
+      (await import('@/components/chart/ChartDialog.vue')).default,
+      { paneId, initialTab: 'alerts' }
+    )
+  }
+
+  // back on (like the Reactivate button of the Alerts tab), toast closed
+  async reactivateAlert(notice) {
+    const { market, value } = notice.alert
+    const alerts = alertService.alerts[market] || []
+    const alert = alerts.find(a => a.price === value)
+
+    if (alert) {
+      await alertService.reactivateAlert(alert)
+    }
+
+    this.$store.dispatch('app/hideNotice', notice.id)
   }
 
   onClick(notice) {

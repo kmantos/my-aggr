@@ -416,7 +416,9 @@ class AlertService {
       alert: {
         market: alert.market,
         above: alert.above,
-        price: formatMarketPrice(alert.price, alert.market)
+        price: formatMarketPrice(alert.price, alert.market),
+        // to find the alert again (toast's reactivate button)
+        value: alert.price
       },
       timeout: 0
     })
