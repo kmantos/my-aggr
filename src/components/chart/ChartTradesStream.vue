@@ -307,14 +307,27 @@ export default class ChartTradesStream extends Vue {
       return
     }
 
-    const top = live.getBoundingClientRect().top - 1
+    // the list is as tall as its pills: pills get cut off only once it
+    // fills the whole stream area
+    const zone = this.$el as HTMLElement
+    const zoneTop =
+      zone.getBoundingClientRect().top +
+      parseFloat(getComputedStyle(zone).paddingTop || '0')
+    const top = live.getBoundingClientRect().top
+
+    if (top > zoneTop + 1) {
+      return
+    }
+
     const ids = []
 
     for (const child of Array.from(live.children) as HTMLElement[]) {
       if (
         child.dataset.id &&
         !child.classList.contains('-dusting') &&
-        child.getBoundingClientRect().top < top
+        // still growing in: checked again once full size
+        !child.classList.contains('stream-enter-active') &&
+        child.getBoundingClientRect().top < top - 1
       ) {
         ids.push(+child.dataset.id)
       }
