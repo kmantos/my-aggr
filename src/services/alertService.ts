@@ -4,6 +4,7 @@ import dialogService from './dialogService'
 import audioService from './audioService'
 import { formatMarketPrice, stripStablePair } from './productsService'
 import workspacesService from './workspacesService'
+import MissedAlertsDialog from '@/components/alerts/MissedAlertsDialog.vue'
 
 // site icon in browser notifications
 const NOTIFICATION_ICON =
@@ -230,24 +231,8 @@ class AlertService {
 
     await this.waitForBoot()
 
-    const lines = hits
-      .sort((a, b) => a.time - b.time)
-      .map(
-        ({ alert, time }) =>
-          `${alert.market} ${formatMarketPrice(
-            alert.price,
-            alert.market
-          )} reached ${new Date(time).toLocaleString(undefined, {
-            dateStyle: 'medium',
-            timeStyle: 'short'
-          })}` + (alert.message ? ` · ${alert.message}` : '')
-      )
-
-    dialogService.confirm({
-      title: `Alert${hits.length > 1 ? 's' : ''} hit while you were away`,
-      message: lines.join('\n'),
-      ok: 'OK',
-      cancel: null
+    dialogService.open(MissedAlertsDialog, {
+      hits: hits.sort((a, b) => a.time - b.time)
     })
   }
 
