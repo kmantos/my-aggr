@@ -55,7 +55,7 @@ button {
   }
   
   &:focus {
-    box-shadow: 0 0 0 6px rgba($green, 0.1);
+    box-shadow: 0 0 0 6px rgba($brand, 0.1);
 
     &.-text {
       box-shadow: none;
@@ -196,32 +196,34 @@ button {
     }
   }
   
-  &.-green {
-    background-color: var(--theme-buy-50);
-    border: 1px solid var(--theme-buy-100);
-    color: var(--theme-buy-color);
+  // main actions (Create, Save, OK, Import…): the app's teal, green is
+  // for buys only
+  &.-accent {
+    background-color: var(--theme-accent-base);
+    border: 1px solid var(--theme-accent-base);
+    color: var(--theme-accent-color);
 
     &.-text {
-      color: var(--theme-buy-100);
+      color: var(--theme-accent-base);
     }
 
     &.-outline {
-      color: var(--theme-buy-base);
+      color: var(--theme-accent-base);
       background: 0;
 
       &:hover {
-        color: var(--theme-buy-color);
-        border-color: var(--theme-buy-100);
+        color: var(--theme-accent-color);
+        border-color: var(--theme-accent-100);
       }
     }
 
     &:hover {
-      background-color: var(--theme-buy-base);
-      border-color: var(--theme-buy-200);
+      background-color: var(--theme-accent-100);
+      border-color: var(--theme-accent-100);
 
       &.-text {
         background: 0;
-        color: var(--theme-buy-200);
+        color: var(--theme-accent-100);
         border-color: transparent;
       }
     }

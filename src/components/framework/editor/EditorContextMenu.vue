@@ -3,14 +3,14 @@
     <div class="d-flex btn-group" style="width: 135px">
       <button
         type="button"
-        class="btn -green"
+        class="btn -accent"
         @click.stop="$emit('cmd', ['zoom', -1])"
       >
         <i class="icon-minus"></i>
       </button>
       <button
         type="button"
-        class="btn -green text-monospace flex-grow-1 text-center -cases"
+        class="btn -accent text-monospace flex-grow-1 text-center -cases"
         @click.stop="$emit('cmd', ['zoom', 14, true])"
       >
         <div class="text-center w-100">
@@ -19,7 +19,7 @@
       </button>
       <button
         type="button"
-        class="btn -green"
+        class="btn -accent"
         @click.stop="$emit('cmd', ['zoom', 1])"
       >
         <i class="icon-plus"></i>

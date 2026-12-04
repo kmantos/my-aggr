@@ -69,7 +69,7 @@ export default {
     },
     okClass: {
       type: String,
-      default: '-green'
+      default: '-accent'
     },
     cancel: {
       type: String,

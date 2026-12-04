@@ -11,7 +11,8 @@ import { ListenedProduct } from './app'
 import {
   getMarketProduct,
   isExcludedMarket,
-  parseMarket
+  parseMarket,
+  resolveAutoMarkets
 } from '../services/productsService'
 import {
   GridItem,
@@ -174,7 +175,18 @@ const actions = {
       type: options.type,
       zoom: options.zoom,
       settings: options.settings,
-      markets: options.markets || Object.keys(state.marketsListeners)
+      markets: options.markets
+    }
+
+    // + Chart: the default BTC sources (expanded to the BTC markets of all
+    // the enabled exchanges once added, see resolveAutoMarkets)
+    if (!pane.markets) {
+      const defaultChart: Pane = JSON.parse(
+        JSON.stringify(defaultPanes.panes.chart)
+      )
+
+      pane.markets = defaultChart.markets
+      pane.autoMarkets = defaultChart.autoMarkets
     }
 
     const item = { pane, space: null }
@@ -199,6 +211,12 @@ const actions = {
     commit('ADD_GRID_ITEM', item)
 
     dispatch('refreshMarketsListeners')
+
+    if (pane.autoMarkets) {
+      resolveAutoMarkets().catch(error => {
+        console.error(`[panes/${id}] could not resolve default markets`, error)
+      })
+    }
   },
   async removePane({ commit, state, dispatch, rootState }, id: string) {
     const item = state.panes[id]

@@ -51,7 +51,7 @@
         <button type="button" class="btn -text" @click="close(false)">
           Cancel
         </button>
-        <button type="button" class="btn -green ml8" @click="create">
+        <button type="button" class="btn -accent ml8" @click="create">
           {{ submitLabel }}
         </button>
       </template>

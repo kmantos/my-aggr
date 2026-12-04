@@ -43,7 +43,7 @@
         title="Save changes"
         v-tippy
         class="btn ml8 indicator-dialog__action"
-        :class="[!unsavedChanges && '-text', unsavedChanges && '-green']"
+        :class="[!unsavedChanges && '-text', unsavedChanges && '-accent']"
         @click="saveIndicator"
       >
         <i class="icon-save"></i><span class="ml8">Save</span>

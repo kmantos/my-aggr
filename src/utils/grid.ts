@@ -152,10 +152,11 @@ function overlapsAlong(a: GridItem, b: GridItem, vertical: boolean) {
 }
 
 /**
- * the borders inside the grid (not the screen edges): on a line, the charts
- * touching each other across it (chained) move together, like a divider.
- * A chart with free space across the line has a border too (it grows into
- * the free space)
+ * the borders of the charts: on a line, the charts touching each other
+ * across it (chained) move together, like a divider. A chart with free
+ * space across the line, or on the left, right or bottom edge of the
+ * screen, has a border too (it shrinks / grows alone). Not the top edge of
+ * the screen: the grid packs the charts upwards
  */
 export function getGridBorders(layout: GridItem[]) {
   const borders: GridBorder[] = []
@@ -169,7 +170,7 @@ export function getGridBorders(layout: GridItem[]) {
     }
 
     for (const line of lines) {
-      if (line <= 0 || line >= GRID_COLS) {
+      if (!vertical && line === 0) {
         continue
       }
 

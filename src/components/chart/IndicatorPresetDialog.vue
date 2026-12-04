@@ -64,7 +64,7 @@
         <button
           type="button"
           class="btn indicator-preset-dialog__item -small"
-          :class="[selection[key] ? '-green' : '-text']"
+          :class="[selection[key] ? '-accent' : '-text']"
           @click="toggleOption(key)"
           v-for="(key, index) in keys"
           :key="index"
@@ -74,7 +74,7 @@
         <button
           type="button"
           class="btn indicator-preset-dialog__item -small"
-          :class="[form.script ? '-green' : '-text']"
+          :class="[form.script ? '-accent' : '-text']"
           @click="form.script = !form.script"
         >
           Script
@@ -87,7 +87,7 @@
         Cancel
       </a>
 
-      <button type="button" @click="submit" class="btn -green">
+      <button type="button" @click="submit" class="btn -accent">
         <span
           v-if="count > 0"
           class="badge -red ml8"

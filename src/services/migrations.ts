@@ -1183,6 +1183,21 @@ export const workspaceUpgrades = {
         delete settings[key]
       }
     }
+  },
+  48: (workspace: Workspace) => {
+    // new defaults: charts refresh every 200ms (was 1s), fills within 10ms
+    // are one trade (was 1ms); values changed by hand stay
+    const settings = workspace.states.settings
+
+    if (settings) {
+      if (settings.chartRefreshRate === 1000) {
+        settings.chartRefreshRate = 200
+      }
+
+      if (settings.aggregationLength === 1) {
+        settings.aggregationLength = 10
+      }
+    }
   }
 }
 

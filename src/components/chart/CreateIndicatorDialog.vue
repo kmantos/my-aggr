@@ -21,7 +21,7 @@
 
     <template v-slot:footer>
       <button class="btn -text mr8" @click="close(false)">Cancel</button>
-      <button type="button" @click="submit" class="btn -green">Create</button>
+      <button type="button" @click="submit" class="btn -accent">Create</button>
     </template>
   </Dialog>
 </template>

@@ -56,7 +56,7 @@
           <td v-if="isEdited(alert)" class="chart-alerts__save">
             <button
               type="button"
-              class="btn -green -small"
+              class="btn -accent -small"
               @click="saveAlert(alert)"
             >
               Save

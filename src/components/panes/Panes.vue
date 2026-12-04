@@ -166,6 +166,9 @@ export default class Panes extends Vue {
 
     return [
       border && border.vertical ? '-vertical' : '-horizontal',
+      // on the edge of the screen: fully inside it
+      border && border.line === 0 && '-start',
+      border && border.line === GRID_COLS && '-end',
       this.highlightVisible && '-visible'
     ]
   }

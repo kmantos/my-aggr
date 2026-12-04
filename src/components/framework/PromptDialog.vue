@@ -44,7 +44,7 @@
       </a>
       <button
         type="button"
-        class="btn -green ml8"
+        class="btn -accent ml8"
         :disabled="required && !value.trim()"
         @click="submit"
       >

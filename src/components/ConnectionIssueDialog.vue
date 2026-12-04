@@ -76,7 +76,7 @@
 
                 <button
                   type="button"
-                  class="btn -green -cases"
+                  class="btn -accent -cases"
                   @click="refreshExchange"
                   :disable="selectedAction"
                   title="Retry connection with exchange"

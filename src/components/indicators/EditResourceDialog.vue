@@ -92,7 +92,7 @@
 
         <template v-slot:footer>
           <Btn type="button" class="btn -text" @click="hide">Cancel</Btn>
-          <Btn type="submit" class="btn -green ml8"> Save </Btn>
+          <Btn type="submit" class="btn -accent ml8"> Save </Btn>
         </template>
       </Dialog>
     </transition>

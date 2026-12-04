@@ -10,7 +10,7 @@
   >
     <!-- under the pane header (it would cover them) -->
     <div class="chart-layout__controls">
-      <button type="button" class="btn -green -small" @click="close">
+      <button type="button" class="btn -accent -small" @click="close">
         Save
       </button>
     </div>

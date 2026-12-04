@@ -24,7 +24,7 @@
     </form>
 
     <template v-slot:footer>
-      <button type="button" class="btn -green ml8" @click="submit">Go</button>
+      <button type="button" class="btn -accent ml8" @click="submit">Go</button>
     </template>
   </Dialog>
 </template>
