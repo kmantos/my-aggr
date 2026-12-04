@@ -2,7 +2,11 @@
   <div
     id="menu"
     class="menu"
-    :class="{ '-idle': idle && !menuOpened, '-waking': waking }"
+    :class="{
+      '-idle': idle && !menuOpened,
+      '-waking': waking,
+      '-top': $store.state.settings.chartHeaderAtBottom
+    }"
   >
     <div class="action-bar" @click.capture="releaseTooltips">
       <button
@@ -227,6 +231,15 @@ export default class Menu extends Vue {
   bottom: 1.25rem;
   right: 1.25rem;
   z-index: 10;
+
+  // "Chart header at the bottom": the charts' header buttons are at the
+  // bottom right, the bar goes top left (only candles there)
+  &.-top {
+    top: 1.25rem;
+    left: 1.25rem;
+    bottom: auto;
+    right: auto;
+  }
   // only the bar takes taps (not the space around it)
   pointer-events: none;
 
