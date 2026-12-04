@@ -324,7 +324,11 @@ const actions = {
 
 const mutations = {
   SET_AGGREGATION_LENGTH(state, value: AggregationLength) {
-    state.aggregationLength = value
+    // none to 100ms
+    state.aggregationLength = Math.min(
+      100,
+      Math.max(0, +value || 0)
+    ) as AggregationLength
 
     aggregatorService.dispatch({
       op: 'configureAggregator',

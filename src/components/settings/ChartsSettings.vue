@@ -140,7 +140,7 @@
         <i class="icon-warning"></i> Low refresh rate can be <u>very</u> CPU
         intensive
       </p>
-      <!-- trades: fills grouped into one trade (RAW, none, 1 to 1000 ms) -->
+      <!-- trades: fills grouped into one trade (none, 1 to 100 ms) -->
       <div class="form-group mt16">
         <label>
           Trades aggregation
@@ -163,9 +163,6 @@
           @reset="setAggregation(aggregationSteps.indexOf(10))"
         ></slider>
       </div>
-      <p v-if="aggregationLength < 0" class="form-feedback">
-        <i class="icon-warning"></i> Processing raw data eats up CPU power
-      </p>
     </div>
   </div>
 </template>
@@ -189,26 +186,18 @@ export default class ChartsSettings extends Vue {
     return this.$store.state.settings.aggregationLength
   }
 
-  // slider positions: RAW, none, 1ms, 10ms, 100ms, 1000ms
-  aggregationSteps = [-1, 0, 1, 10, 100, 1000]
+  // slider positions: none, 1ms, 10ms, 100ms
+  aggregationSteps = [0, 1, 10, 100]
 
   get aggregationIndex() {
     return Math.max(0, this.aggregationSteps.indexOf(this.aggregationLength))
   }
 
   get aggregationLengthLabel() {
-    if (this.aggregationLength < 0) {
-      return 'RAW'
-    }
-
     return this.aggregationLength ? this.aggregationLength + 'ms' : 'none'
   }
 
   get aggregationHelp() {
-    if (this.aggregationLength < 0) {
-      return 'Every fill as sent by the exchanges (Binance tick data)'
-    }
-
     if (!this.aggregationLength) {
       return 'Trades as sent by the exchanges (Binance already groups fills of one order)'
     }

@@ -1222,6 +1222,17 @@ export const workspaceUpgrades = {
         Math.max(100, settings.chartRefreshRate)
       )
     }
+  },
+  51: (workspace: Workspace) => {
+    // trades aggregation from none to 100ms (RAW and 1s removed)
+    const settings = workspace.states.settings
+
+    if (settings && typeof settings.aggregationLength === 'number') {
+      settings.aggregationLength = Math.min(
+        100,
+        Math.max(0, settings.aggregationLength)
+      )
+    }
   }
 }
 
