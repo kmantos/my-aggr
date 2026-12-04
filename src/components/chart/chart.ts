@@ -3031,11 +3031,15 @@ export default class Chart {
     }
 
     const paneElement = this.chartElement.parentElement
+    const width = paneElement.clientWidth
+    const height = paneElement.clientHeight - headerHeight
 
-    this.chartInstance.resize(
-      paneElement.clientWidth,
-      paneElement.clientHeight - headerHeight
-    )
+    // hidden (another chart is maximized): keeps its size
+    if (width <= 0 || height <= 0) {
+      return
+    }
+
+    this.chartInstance.resize(width, height)
 
     // the header's share of the chart changed (header moved, resize)
     this.refreshAllPriceScales()

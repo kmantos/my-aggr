@@ -572,7 +572,9 @@ export default class ChartTradesStream extends Vue {
 <style lang="scss" scoped>
 .trades-stream {
   position: absolute;
-  left: 0;
+  // the chart's left edge stays free (layout unlocked: drag the border
+  // there to resize the charts)
+  left: 0.75em;
   bottom: 2.5em;
   top: 2.5em;
   z-index: 4;
@@ -581,7 +583,6 @@ export default class ChartTradesStream extends Vue {
   justify-content: flex-end;
   align-items: flex-start;
   max-width: 100%;
-  padding-left: 0.75em;
   pointer-events: none;
 
   // trades to look back at: the stream's column opens the history

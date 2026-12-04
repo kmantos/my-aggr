@@ -119,6 +119,180 @@ export function growIntoFreeSpace(layout: GridItem[]) {
   return layout
 }
 
+// a line between charts that can be dragged (layout unlocked, see Panes.vue)
+export interface GridBorder {
+  // vertical: charts on its left / right, horizontal: charts above / under
+  vertical: boolean
+  // grid column (vertical) or row (horizontal) of the line
+  line: number
+  // where it starts and ends along the line (rows or columns)
+  start: number
+  end: number
+  // the charts ending on the line (left / above) and starting on it
+  before: string[]
+  after: string[]
+}
+
+// smallest size a dragged border leaves to a chart (columns / rows)
+const BORDER_MIN_SIZE = 2
+
+function getStart(item: GridItem, vertical: boolean) {
+  return vertical ? item.x : item.y
+}
+
+function getEnd(item: GridItem, vertical: boolean) {
+  return vertical ? item.x + item.w : item.y + item.h
+}
+
+// do the 2 items share rows (vertical border) / columns (horizontal one)?
+function overlapsAlong(a: GridItem, b: GridItem, vertical: boolean) {
+  return vertical
+    ? a.y < b.y + b.h && b.y < a.y + a.h
+    : a.x < b.x + b.w && b.x < a.x + a.w
+}
+
+/**
+ * the borders inside the grid (not the screen edges): on a line, the charts
+ * touching each other across it (chained) move together, like a divider.
+ * A chart with free space across the line has a border too (it grows into
+ * the free space)
+ */
+export function getGridBorders(layout: GridItem[]) {
+  const borders: GridBorder[] = []
+
+  for (const vertical of [true, false]) {
+    const lines = new Set<number>()
+
+    for (const item of layout) {
+      lines.add(getStart(item, vertical))
+      lines.add(getEnd(item, vertical))
+    }
+
+    for (const line of lines) {
+      if (line <= 0 || line >= GRID_COLS) {
+        continue
+      }
+
+      const before = layout.filter(item => getEnd(item, vertical) === line)
+      const after = layout.filter(item => getStart(item, vertical) === line)
+      const grouped = new Set<GridItem>()
+
+      for (const first of before.concat(after)) {
+        if (grouped.has(first)) {
+          continue
+        }
+
+        const group = [first]
+        grouped.add(first)
+
+        for (let index = 0; index < group.length; index++) {
+          const item = group[index]
+          const across = before.indexOf(item) !== -1 ? after : before
+
+          for (const other of across) {
+            if (!grouped.has(other) && overlapsAlong(item, other, vertical)) {
+              grouped.add(other)
+              group.push(other)
+            }
+          }
+        }
+
+        borders.push({
+          vertical,
+          line,
+          start: Math.min(...group.map(item => getStart(item, !vertical))),
+          end: Math.max(...group.map(item => getEnd(item, !vertical))),
+          before: group
+            .filter(item => before.indexOf(item) !== -1)
+            .map(item => item.i),
+          after: group
+            .filter(item => after.indexOf(item) !== -1)
+            .map(item => item.i)
+        })
+      }
+    }
+  }
+
+  return borders
+}
+
+/**
+ * how far the border can go: the charts that shrink keep 2 columns / rows,
+ * the ones that grow stop at the next chart
+ */
+export function getGridBorderLimits(layout: GridItem[], border: GridBorder) {
+  const { vertical, line } = border
+  const others = layout.filter(
+    item =>
+      border.before.indexOf(item.i) === -1 &&
+      border.after.indexOf(item.i) === -1
+  )
+  // (as many rows as columns, see Panes.vue max-rows)
+  let min = 0
+  let max = GRID_COLS
+
+  for (const item of layout) {
+    const start = getStart(item, vertical)
+    const end = getEnd(item, vertical)
+    const minSize = Math.min(BORDER_MIN_SIZE, end - start)
+
+    if (border.before.indexOf(item.i) !== -1) {
+      min = Math.max(min, start + minSize)
+
+      for (const other of others) {
+        if (
+          getStart(other, vertical) >= line &&
+          overlapsAlong(item, other, vertical)
+        ) {
+          max = Math.min(max, getStart(other, vertical))
+        }
+      }
+    } else if (border.after.indexOf(item.i) !== -1) {
+      max = Math.min(max, end - minSize)
+
+      for (const other of others) {
+        if (
+          getEnd(other, vertical) <= line &&
+          overlapsAlong(item, other, vertical)
+        ) {
+          min = Math.max(min, getEnd(other, vertical))
+        }
+      }
+    }
+  }
+
+  return {
+    min: Math.min(min, line),
+    max: Math.max(max, line)
+  }
+}
+
+/**
+ * the layout with the border on that line (new items for the charts it
+ * resizes)
+ */
+export function moveGridBorder(
+  layout: GridItem[],
+  border: GridBorder,
+  line: number
+) {
+  return layout.map(item => {
+    if (border.before.indexOf(item.i) !== -1) {
+      return border.vertical
+        ? { ...item, w: line - item.x }
+        : { ...item, h: line - item.y }
+    }
+
+    if (border.after.indexOf(item.i) !== -1) {
+      return border.vertical
+        ? { ...item, x: line, w: item.x + item.w - line }
+        : { ...item, y: line, h: item.y + item.h - line }
+    }
+
+    return item
+  })
+}
+
 export async function findOrCreateSpace(
   layout: GridItem[],
   originalItem?: GridItem

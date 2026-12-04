@@ -1,5 +1,49 @@
 .vue-grid-layout {
   flex-grow: 1;
+  // the zones along the borders between charts (layout unlocked)
+  --pane-edge-size: 6px;
+
+  @media (pointer: coarse) {
+    --pane-edge-size: 14px;
+  }
+
+  // the hovered / dragged border (Panes.vue), fades in
+  > .panes-border {
+    position: absolute;
+    z-index: 2;
+    pointer-events: none;
+    border-radius: 2px;
+    background-color: var(--theme-accent-base);
+    box-shadow: 0 0 0.5rem var(--theme-accent-base);
+    opacity: 0;
+    transition: opacity 0.2s ease-out;
+
+    &.-vertical {
+      width: 3px;
+      margin-left: -1.5px;
+    }
+
+    &.-horizontal {
+      height: 3px;
+      margin-top: -1.5px;
+    }
+
+    &.-visible {
+      opacity: 1;
+      // passing over a border doesn't light it up
+      transition-delay: 0.06s;
+    }
+  }
+
+  // dragging a border: the charts follow it at once, without reacting to
+  // the pointer
+  &.-resizing > .vue-grid-item {
+    transition: none;
+
+    > .pane {
+      pointer-events: none;
+    }
+  }
 
   .vue-grid-item {
     -webkit-user-select: none;
@@ -10,8 +54,7 @@
     touch-action: none;
     overflow: hidden;
 
-    &.vue-draggable-dragging,
-    &.resizing {
+    &.vue-draggable-dragging {
       > div {
         pointer-events: none;
       }
@@ -26,32 +69,49 @@
       height: 100%;
     }
 
-    > .vue-resizable-handle {
-      display: none;
-      font-size: 1.5rem;
-      width: 3rem;
-      height: 3rem;
-      text-align: center;
+    // layout unlocked: drag a border between charts to resize them (see
+    // Panes.vue startBorderDrag). Over the chart, under its header and
+    // buttons
+    > .pane-edge {
+      position: absolute;
       z-index: 2;
-      background: 0;
-      padding: 0;
-      line-height: 0;
-      margin: 0;
+      touch-action: none;
 
-      &:before {
-        font-family: 'icon';
-        content: $icon-up-thin;
-        transform: rotateZ(-225deg) scale(1);
-        display: block;
-        width: 2rem;
-        height: 2rem;
+      &.-left,
+      &.-right {
+        top: 0;
+        width: var(--pane-edge-size);
+        height: 100%;
+        cursor: col-resize;
+      }
+
+      &.-top,
+      &.-bottom {
+        left: 0;
+        width: 100%;
+        height: var(--pane-edge-size);
+        cursor: row-resize;
+      }
+
+      &.-left {
+        left: 0;
+      }
+
+      &.-right {
+        right: 0;
+      }
+
+      &.-top {
+        top: 0;
+      }
+
+      &.-bottom {
+        bottom: 0;
       }
     }
 
-    &:hover {
-      > .vue-resizable-handle {
-        display: block;
-      }
+    &.-maximized > .pane-edge {
+      display: none;
     }
 
     // thin, discreet line where panes touch (pane titles can be hidden)

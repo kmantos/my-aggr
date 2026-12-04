@@ -1,12 +1,13 @@
 <template>
   <grid-layout
     ref="grid"
+    :class="{ '-resizing': !!borderDrag }"
     :layout="layout"
     :col-num="cols"
     :max-rows="cols"
     :row-height="rowHeight"
     :margin="[0, 0]"
-    :is-resizable="unlocked"
+    :is-resizable="false"
     :is-draggable="unlocked"
     :use-css-transforms="true"
     :use-style-cursor="false"
@@ -42,7 +43,26 @@
         @touchstart.native.capture="onPaneTouchStart"
         @touchend.native.capture="onPaneTouchEnd"
       ></component>
+      <!-- layout unlocked: drag a border between charts to resize them -->
+      <template v-if="unlocked && layoutReady">
+        <div
+          v-for="edge of edges[gridItem.i]"
+          :key="edge.side"
+          class="pane-edge"
+          :class="'-' + edge.side"
+          @pointerenter="hoverBorder(edge.border)"
+          @pointerleave="hoverBorder(null)"
+          @pointerdown="startBorderDrag($event, edge.border)"
+        ></div>
+      </template>
     </grid-item>
+    <!-- the hovered / dragged border, teal -->
+    <div
+      v-if="unlocked && layoutReady"
+      class="panes-border"
+      :class="borderClasses"
+      :style="borderStyle"
+    ></div>
   </grid-layout>
 </template>
 
@@ -54,7 +74,13 @@ import VueGridLayout from 'vue-grid-layout'
 import PaneMixin from '@/mixins/paneMixin'
 
 import { GRID_COLS } from '@/utils/constants'
-import { GridItem } from '@/utils/grid'
+import {
+  GridBorder,
+  GridItem,
+  getGridBorderLimits,
+  getGridBorders,
+  moveGridBorder
+} from '@/utils/grid'
 import { getSiblings } from '@/utils/helpers'
 
 @Component({
@@ -68,6 +94,15 @@ export default class Panes extends Vue {
   rowHeight = 80
   cols = null
   layoutReady = false
+  // the border shown in teal (kept while it fades out) and the one dragged
+  highlightedBorder: GridBorder = null
+  highlightVisible = false
+  borderDrag: {
+    border: GridBorder
+    pointerId: number
+    min: number
+    max: number
+  } = null
 
   private _resizeTimeout: number
   // fixed element as tall as the visible screen (see getViewportHeight)
@@ -97,6 +132,67 @@ export default class Panes extends Vue {
     return this.$store.state.panes.layout
   }
 
+  protected get borders() {
+    return getGridBorders(this.layout)
+  }
+
+  // the borders along each chart's sides
+  protected get edges() {
+    const edges: {
+      [id: string]: { side: string; border: GridBorder }[]
+    } = {}
+
+    for (const border of this.borders) {
+      for (const id of border.before) {
+        ;(edges[id] || (edges[id] = [])).push({
+          side: border.vertical ? 'right' : 'bottom',
+          border
+        })
+      }
+
+      for (const id of border.after) {
+        ;(edges[id] || (edges[id] = [])).push({
+          side: border.vertical ? 'left' : 'top',
+          border
+        })
+      }
+    }
+
+    return edges
+  }
+
+  protected get borderClasses() {
+    const border = this.highlightedBorder
+
+    return [
+      border && border.vertical ? '-vertical' : '-horizontal',
+      this.highlightVisible && '-visible'
+    ]
+  }
+
+  protected get borderStyle() {
+    const border = this.highlightedBorder
+
+    if (!border) {
+      return { display: 'none' }
+    }
+
+    const toPercent = (columns: number) => (columns / GRID_COLS) * 100 + '%'
+    const toPx = (rows: number) => rows * this.rowHeight + 'px'
+
+    return border.vertical
+      ? {
+          left: toPercent(border.line),
+          top: toPx(border.start),
+          height: toPx(border.end - border.start)
+        }
+      : {
+          top: toPx(border.line),
+          left: toPercent(border.start),
+          width: toPercent(border.end - border.start)
+        }
+  }
+
   created() {
     this.cols = GRID_COLS
 
@@ -124,6 +220,7 @@ export default class Panes extends Vue {
 
   beforeDestroy() {
     window.removeEventListener('resize', this.updateRowHeight)
+    this.stopBorderDrag()
 
     if (this._viewportObserver) {
       this._viewportObserver.disconnect()
@@ -325,6 +422,121 @@ export default class Panes extends Vue {
     }
   }
 
+  hoverBorder(border: GridBorder) {
+    if (this.borderDrag) {
+      return
+    }
+
+    if (border) {
+      this.highlightedBorder = border
+    }
+
+    this.highlightVisible = !!border
+  }
+
+  /**
+   * layout unlocked: a border between charts follows the pointer (by grid
+   * columns / rows), the charts on both sides resize with it
+   */
+  startBorderDrag(event: PointerEvent, border: GridBorder) {
+    if (event.button !== 0 || this.borderDrag) {
+      return
+    }
+
+    // no text selection, no chart panning / page scrolling
+    event.preventDefault()
+    event.stopPropagation()
+
+    try {
+      ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
+    } catch (error) {
+      // the window listeners follow the pointer anyway
+    }
+
+    this.borderDrag = {
+      border,
+      pointerId: event.pointerId,
+      ...getGridBorderLimits(this.layout, border)
+    }
+    this.highlightedBorder = border
+    this.highlightVisible = true
+
+    document.documentElement.classList.add(
+      border.vertical ? '-resizing-columns' : '-resizing-rows'
+    )
+    window.addEventListener('pointermove', this.onBorderDrag)
+    window.addEventListener('pointerup', this.stopBorderDrag)
+    window.addEventListener('pointercancel', this.stopBorderDrag)
+  }
+
+  onBorderDrag(event: PointerEvent) {
+    const drag = this.borderDrag
+
+    if (!drag || event.pointerId !== drag.pointerId) {
+      return
+    }
+
+    const { border } = drag
+    const rect = (this.$el as HTMLElement).getBoundingClientRect()
+    const line = Math.min(
+      drag.max,
+      Math.max(
+        drag.min,
+        Math.round(
+          border.vertical
+            ? ((event.clientX - rect.left) / rect.width) * GRID_COLS
+            : (event.clientY - rect.top) / this.rowHeight
+        )
+      )
+    )
+
+    if (line === border.line) {
+      return
+    }
+
+    this.$store.commit(
+      'panes/UPDATE_LAYOUT',
+      moveGridBorder(this.layout, border, line)
+    )
+
+    drag.border = this.highlightedBorder = { ...border, line }
+
+    // the charts measure their new size once the grid has updated
+    this.$nextTick(() => {
+      for (const id of border.before.concat(border.after)) {
+        this.resizePane(id, 0, 0)
+      }
+    })
+  }
+
+  stopBorderDrag(event?: PointerEvent) {
+    const drag = this.borderDrag
+
+    if (event && drag && event.pointerId !== drag.pointerId) {
+      return
+    }
+
+    window.removeEventListener('pointermove', this.onBorderDrag)
+    window.removeEventListener('pointerup', this.stopBorderDrag)
+    window.removeEventListener('pointercancel', this.stopBorderDrag)
+    document.documentElement.classList.remove(
+      '-resizing-columns',
+      '-resizing-rows'
+    )
+
+    this.borderDrag = null
+
+    // stays teal while the mouse is still on it (until it leaves)
+    const under =
+      event &&
+      event.pointerType === 'mouse' &&
+      document.elementFromPoint(event.clientX, event.clientY)
+
+    if (!under || !under.classList.contains('pane-edge')) {
+      this.highlightVisible = false
+    }
+  }
+
   onItemResized(id, h, w, hPx, wPx) {
     this.resizePane(id, +hPx, +wPx)
     // this.$store.commit('panes/UPDATE_LAYOUT', this.layout)
@@ -368,6 +580,16 @@ export default class Panes extends Vue {
 </script>
 
 <style lang="scss">
+// dragging a border between charts (see startBorderDrag): its cursor
+// everywhere
+html.-resizing-columns * {
+  cursor: col-resize !important;
+}
+
+html.-resizing-rows * {
+  cursor: row-resize !important;
+}
+
 // see Panes.vue getViewportHeight
 .panes-viewport-probe {
   position: fixed;

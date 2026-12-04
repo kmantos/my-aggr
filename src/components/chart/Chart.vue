@@ -776,7 +776,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   position: absolute;
   right: 0;
   bottom: 0;
-  // above the pane resize handle
+  // above the zones along the chart borders (layout unlocked)
   z-index: 3;
   display: flex;
   align-items: center;
