@@ -122,6 +122,7 @@ export default class Menu extends Vue {
 
     clearTimeout(this.idleTimeout)
     clearTimeout(this.wakingTimeout)
+    this.setCalm(false)
 
     if (this.barObserver) {
       this.barObserver.disconnect()
@@ -159,12 +160,14 @@ export default class Menu extends Vue {
     }
 
     this.idle = false
+    this.setCalm(false)
 
     clearTimeout(this.idleTimeout)
 
     this.idleTimeout = window.setTimeout(() => {
       this.idle = true
       this.releaseTooltips()
+      this.setCalm(this.isFullscreen && this.isSingleChart())
     }, 5000)
   }
 
@@ -219,6 +222,23 @@ export default class Menu extends Vue {
     }
   }
 
+  // one chart on screen: the only chart of the layout, or a maximized one
+  isSingleChart() {
+    const panes = this.$store.state.panes.panes
+    const charts = Object.keys(panes).filter(id => panes[id].type === 'chart')
+
+    return (
+      charts.length === 1 ||
+      !!document.querySelector('.vue-grid-item.-maximized')
+    )
+  }
+
+  // fullscreen with one chart, no activity for 5s: its header fades out and
+  // both axes dim (html.-calm), any move / tap brings them back
+  setCalm(calm: boolean) {
+    document.documentElement.classList.toggle('-calm', calm)
+  }
+
   handleFullScreenChange() {
     if (
       document.fullscreenElement ||
@@ -228,6 +248,8 @@ export default class Menu extends Vue {
     } else {
       this.isFullscreen = false
     }
+
+    this.wakeUp()
   }
 
   // as many charts as the screen takes (the button says why on click)
@@ -242,6 +264,27 @@ export default class Menu extends Vue {
 </script>
 
 <style lang="scss">
+// fullscreen, one chart, 5s without activity: header out, axes dimmed
+.pane-header,
+.tv-lightweight-charts td:first-child,
+.tv-lightweight-charts td:last-child,
+.tv-lightweight-charts tr:last-child td {
+  transition: opacity 0.6s ease;
+}
+
+html.-calm {
+  .pane-header {
+    opacity: 0;
+    pointer-events: none;
+  }
+
+  .tv-lightweight-charts td:first-child,
+  .tv-lightweight-charts td:last-child,
+  .tv-lightweight-charts tr:last-child td {
+    opacity: 0.3;
+  }
+}
+
 // floating action bar (bottom right), fades out after 5s without activity
 .menu {
   position: fixed;
