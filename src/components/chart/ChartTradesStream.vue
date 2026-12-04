@@ -700,7 +700,7 @@ export default class ChartTradesStream extends Vue {
       color: #1a1204;
     }
 
-    font-size: 8px;
+    font-size: 10px;
     font-weight: 800;
     letter-spacing: 0.05em;
     line-height: 1.2;
