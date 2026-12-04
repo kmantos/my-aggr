@@ -16,6 +16,10 @@ const LABEL_PADDING_RATIO = 2.5 / 12
 const LABEL_HORIZONTAL_PADDING_RATIO = 5 / 12
 const LABEL_TICK_LENGTH = 5
 
+// labels drawn here: bigger text than the price scale (readable from afar),
+// wider than the scale when needed (over the chart)
+const LABEL_FONT_SCALE = 1.3
+
 export interface PriceLabelBox {
   text: string
   top: number
@@ -43,8 +47,8 @@ export function formatLabelPrice(api: ISeriesApi<SeriesType>, price: number) {
 
 /**
  * position and size of a label on the right price axis, one row per text, the
- * first row centered on the coordinate (null when off screen). The axis is
- * sized for its own (rounded) prices: smaller text when a text wouldn't fit
+ * first row centered on the coordinate (null when off screen). Bigger text
+ * than the axis: the label grows over the chart when wider than the axis
  * @param pinned always fully visible: kept in the candles area (out of the
  * pane header and the time axis), at its edge when the price is off screen
  */
@@ -57,12 +61,7 @@ export function getAxisLabelGeometry(
   const chartInstance = chart.chartInstance
   const layout = chartInstance.options().layout
   const scaleWidth = chartInstance.priceScale('right').width()
-  const fontSize = getFittingFontSize(
-    texts,
-    layout.fontSize,
-    layout.fontFamily,
-    scaleWidth + 1
-  )
+  const fontSize = Math.round(layout.fontSize * LABEL_FONT_SCALE * 2) / 2
   const rowHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
   const rows = texts.filter(Boolean)
   const height = rowHeight * rows.length
@@ -85,15 +84,17 @@ export function getAxisLabelGeometry(
   }
 
   const font = `${fontSize}px ${layout.fontFamily}`
-  const textWidth = Math.max(
-    ...rows.map(text => getLabelWidth(text, font, fontSize))
-  )
+  const width =
+    Math.max(...rows.map(text => getLabelWidth(text, font, fontSize))) + 2
+  const chartWidth = chart.chartElement.clientWidth
 
   return {
     top: Math.round(top),
-    // labels are drawn from the chart side of the price scale
-    left: chart.chartElement.clientWidth - scaleWidth - 1,
-    width: Math.min(scaleWidth + 1, textWidth + 2),
+    // drawn from the chart side of the price scale, over the chart when wider
+    // than the scale (right edges aligned)
+    left:
+      width > scaleWidth + 1 ? chartWidth - width : chartWidth - scaleWidth - 1,
+    width,
     height,
     coordinate,
     fontSize,
@@ -155,28 +156,6 @@ export function drawAxisLabel(element: HTMLElement, box: PriceLabelBox) {
   style.backgroundColor = box.background
   style.color = box.color
   element.textContent = box.text
-}
-
-function getFittingFontSize(
-  texts: string[],
-  fontSize: number,
-  fontFamily: string,
-  maxWidth: number
-) {
-  const widest = (size: number) =>
-    Math.max(
-      ...texts
-        .filter(Boolean)
-        .map(text => getLabelWidth(text, `${size}px ${fontFamily}`, size))
-    ) + 2
-
-  let size = fontSize
-
-  while (size > 8 && widest(size) > maxWidth) {
-    size -= 0.5
-  }
-
-  return size
 }
 
 function getLabelWidth(text: string, font: string, fontSize: number) {
