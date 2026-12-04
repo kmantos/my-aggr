@@ -182,7 +182,8 @@ export function getChartFontSize(paneId) {
     const zoomMultiplier = store.state.panes.panes[paneId].zoom || 1
     const typeMultipler =
       store.state.panes.panes[paneId].type === 'chart' ? 1 : 0.75
-    fontSize = 14 * zoomMultiplier * typeMultipler
+    // 12px axes (was 14): shorter time axis, narrower price axis
+    fontSize = 12 * zoomMultiplier * typeMultipler
   }
   return fontSize
 }

@@ -312,7 +312,8 @@ export default class ChartTradesStream extends Vue {
     dust.style.top = rect.top - hostRect.top + host.scrollTop + 'px'
     dust.style.width = rect.width + 'px'
     dust.style.height = rect.height + 'px'
-    dust.style.fontSize = getComputedStyle(el).fontSize
+    // the pills' own size is relative to their list (smaller on phones)
+    dust.style.fontSize = getComputedStyle(el.parentElement).fontSize
 
     for (let i = 0; i < DUST_LAYERS; i++) {
       const layer = el.cloneNode(true) as HTMLElement
@@ -1002,6 +1003,7 @@ export default class ChartTradesStream extends Vue {
     top: 0;
     width: 100%;
     height: 100%;
+    box-sizing: border-box;
     margin: 0;
     visibility: visible;
     animation: none;
