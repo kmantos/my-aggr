@@ -10,23 +10,41 @@ import {
   ALERT_LINE_STYLE,
   ALERT_LINE_WIDTH
 } from '@/utils/constants'
+import {
+  drawAxisLabel,
+  formatLabelPrice,
+  getAxisLabelGeometry,
+  PriceLabelBox
+} from './priceLabel'
 import type Chart from './chart'
 
 // the candles on screen are scanned again at least this often (live candle,
 // loaded history), and right away when scrolling or zooming
 const REFRESH_INTERVAL = 250
 
+// dark text on the light alerts gray
+const LABEL_TEXT_COLOR = 'black'
+
+type Side = 'high' | 'low'
+
+const SIDES: Side[] = ['high', 'low']
+
 /**
  * Dashed lines at the highest and lowest price of the candles on screen, with
  * both prices on the price scale (like TradingView's high and low lines),
  * same gray as the alerts lines.
  * They follow scrolling, zooming and the live candle.
+ * The prices are drawn here like the live price (2 decimals, text fitting
+ * the price scale), the lines by the chart.
  * Settings > Data turns them on or off for every chart.
  */
 export default class HighLowLines {
   private frame: number
   private api: ISeriesApi<SeriesType>
-  private lines: { high: IPriceLine; low: IPriceLine }
+  private extremes: { [side in Side]: number }
+  private lines: { [side in Side]: IPriceLine }
+  private labels: { [side in Side]: HTMLDivElement }
+  private rendered: { [side in Side]: string }
   private rangeKey: string
   private scannedAt = 0
 
@@ -34,6 +52,18 @@ export default class HighLowLines {
 
   attach() {
     this.detach()
+
+    this.labels = { high: null, low: null }
+    this.rendered = { high: null, low: null }
+
+    for (const side of SIDES) {
+      const label = document.createElement('div')
+      label.className = 'chart-price-label -high-low'
+      label.style.display = 'none'
+      this.chart.chartElement.appendChild(label)
+      this.labels[side] = label
+    }
+
     this.loop()
   }
 
@@ -45,6 +75,14 @@ export default class HighLowLines {
 
     this.remove()
     this.api = null
+
+    if (this.labels) {
+      for (const side of SIDES) {
+        this.labels[side].remove()
+      }
+
+      this.labels = null
+    }
   }
 
   /**
@@ -58,6 +96,7 @@ export default class HighLowLines {
 
   private loop = () => {
     this.update()
+    this.renderLabels()
     this.frame = requestAnimationFrame(this.loop)
   }
 
@@ -82,7 +121,11 @@ export default class HighLowLines {
     const rangeKey = Math.ceil(range.from) + ',' + Math.floor(range.to)
     const now = performance.now()
 
-    if (rangeKey === this.rangeKey && now - this.scannedAt < REFRESH_INTERVAL) {
+    if (
+      this.lines &&
+      rangeKey === this.rangeKey &&
+      now - this.scannedAt < REFRESH_INTERVAL
+    ) {
       return
     }
 
@@ -96,6 +139,8 @@ export default class HighLowLines {
       return
     }
 
+    this.extremes = extremes
+
     if (!this.lines) {
       this.lines = {
         high: this.createLine(extremes.high),
@@ -104,7 +149,7 @@ export default class HighLowLines {
       return
     }
 
-    for (const side of ['high', 'low']) {
+    for (const side of SIDES) {
       if (this.lines[side].options().price !== extremes[side]) {
         this.lines[side].applyOptions({ price: extremes[side] })
       }
@@ -147,9 +192,60 @@ export default class HighLowLines {
       color: ALERT_LINE_COLOR,
       lineWidth: ALERT_LINE_WIDTH,
       lineStyle: ALERT_LINE_STYLE,
-      axisLabelVisible: true,
+      // drawn here (more decimals than the price scale)
+      axisLabelVisible: false,
       title: ''
     })
+  }
+
+  /**
+   * every frame: the labels follow the price scale (zoom, autoscale)
+   */
+  private renderLabels() {
+    if (!this.labels) {
+      return
+    }
+
+    for (const side of SIDES) {
+      const box = this.getLabelBox(side)
+      const key = box ? JSON.stringify(box) : ''
+
+      if (key !== this.rendered[side]) {
+        this.rendered[side] = key
+        drawAxisLabel(this.labels[side], box)
+      }
+    }
+  }
+
+  private getLabelBox(side: Side): PriceLabelBox {
+    if (!this.lines || !this.extremes) {
+      return null
+    }
+
+    const price = this.extremes[side]
+    const coordinate = this.api.priceToCoordinate(price)
+
+    // charts only have the right price scale (plus the time scale)
+    if (
+      coordinate === null ||
+      (this.api.options() as any).priceScaleId !== 'right'
+    ) {
+      return null
+    }
+
+    const text = formatLabelPrice(this.api, price)
+    const geometry = getAxisLabelGeometry(this.chart, coordinate, [text])
+
+    if (!geometry) {
+      return null
+    }
+
+    return {
+      ...geometry,
+      text,
+      background: ALERT_LINE_COLOR,
+      color: LABEL_TEXT_COLOR
+    }
   }
 
   private remove() {
@@ -159,6 +255,7 @@ export default class HighLowLines {
     }
 
     this.lines = null
+    this.extremes = null
     this.rangeKey = null
   }
 }

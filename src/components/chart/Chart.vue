@@ -694,6 +694,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   overflow: hidden;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+
+  // high / low prices (highLowLines.ts): under the live price
+  &.-high-low {
+    z-index: 2;
+  }
 }
 
 // grid like the chart: plot | price axis, time axis under the plot (the

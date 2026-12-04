@@ -1,4 +1,4 @@
-import { MismatchDirection } from 'lightweight-charts'
+import { ISeriesApi, MismatchDirection, SeriesType } from 'lightweight-charts'
 import store from '@/store'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 import { floorTimestampToTimeframe } from '@/utils/helpers'
@@ -16,7 +16,7 @@ const LABEL_PADDING_RATIO = 2.5 / 12
 const LABEL_HORIZONTAL_PADDING_RATIO = 5 / 12
 const LABEL_TICK_LENGTH = 5
 
-interface PriceLabelBox {
+export interface PriceLabelBox {
   text: string
   top: number
   left: number
@@ -25,6 +25,120 @@ interface PriceLabelBox {
   fontFamily: string
   background: string
   color: string
+}
+
+let measureContext: CanvasRenderingContext2D
+
+/**
+ * price of a label drawn here: 2 decimals (the axis keeps its own rounding),
+ * more for prices below 1
+ */
+export function formatLabelPrice(api: ISeriesApi<SeriesType>, price: number) {
+  return price >= 1 ? price.toFixed(2) : api.priceFormatter().format(price)
+}
+
+/**
+ * position and size of a label on the right price axis, one row per text, the
+ * first row centered on the coordinate (null when off screen). The axis is
+ * sized for its own (rounded) prices: smaller text when a text wouldn't fit
+ */
+export function getAxisLabelGeometry(
+  chart: Chart,
+  coordinate: number,
+  texts: string[]
+) {
+  const chartInstance = chart.chartInstance
+  const layout = chartInstance.options().layout
+  const scaleWidth = chartInstance.priceScale('right').width()
+  const fontSize = getFittingFontSize(
+    texts,
+    layout.fontSize,
+    layout.fontFamily,
+    scaleWidth + 1
+  )
+  const rowHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
+  const paneHeight =
+    chart.chartElement.clientHeight - chartInstance.timeScale().height()
+
+  if (!scaleWidth || coordinate < 0 || coordinate > paneHeight) {
+    return null
+  }
+
+  const font = `${fontSize}px ${layout.fontFamily}`
+  const textWidth = Math.max(
+    ...texts.filter(Boolean).map(text => getLabelWidth(text, font, fontSize))
+  )
+
+  return {
+    top: Math.round(coordinate - rowHeight / 2),
+    // labels are drawn from the chart side of the price scale
+    left: chart.chartElement.clientWidth - scaleWidth - 1,
+    width: Math.min(scaleWidth + 1, textWidth + 2),
+    fontSize,
+    fontFamily: layout.fontFamily
+  }
+}
+
+/**
+ * show a label element (class chart-price-label) as the box, hide it if null
+ */
+export function drawAxisLabel(element: HTMLElement, box: PriceLabelBox) {
+  const style = element.style
+
+  if (!box) {
+    style.display = 'none'
+    return
+  }
+
+  style.display = 'block'
+  style.top = box.top + 'px'
+  style.left = box.left + 'px'
+  style.width = box.width + 'px'
+  style.fontSize = box.fontSize + 'px'
+  // one row per line (price, countdown), same height as a price label
+  style.lineHeight = box.fontSize * (1 + LABEL_PADDING_RATIO * 2) + 'px'
+  style.padding = '0'
+  style.fontFamily = box.fontFamily
+  style.backgroundColor = box.background
+  style.color = box.color
+  element.textContent = box.text
+}
+
+function getFittingFontSize(
+  texts: string[],
+  fontSize: number,
+  fontFamily: string,
+  maxWidth: number
+) {
+  const widest = (size: number) =>
+    Math.max(
+      ...texts
+        .filter(Boolean)
+        .map(text => getLabelWidth(text, `${size}px ${fontFamily}`, size))
+    ) + 2
+
+  let size = fontSize
+
+  while (size > 8 && widest(size) > maxWidth) {
+    size -= 0.5
+  }
+
+  return size
+}
+
+function getLabelWidth(text: string, font: string, fontSize: number) {
+  if (!measureContext) {
+    measureContext = document.createElement('canvas').getContext('2d')
+  }
+
+  measureContext.font = font
+
+  return Math.round(
+    fontSize * LABEL_HORIZONTAL_PADDING_RATIO * 2 +
+      // lightweight-charts measures digits 2-9 as 0 (widest) for stable labels
+      Math.ceil(measureContext.measureText(text.replace(/[2-9]/g, '0')).width) +
+      LABEL_TICK_LENGTH
+  )
 }
 
 /**
@@ -40,7 +154,6 @@ export default class PriceLabel {
   private frame: number
   private rendered: string
   private colorsCache: { [color: string]: string } = {}
-  private measureContext: CanvasRenderingContext2D
 
   constructor(private chart: Chart) {}
 
@@ -82,25 +195,7 @@ export default class PriceLabel {
     }
 
     this.rendered = key
-
-    if (!box) {
-      this.element.style.display = 'none'
-      return
-    }
-
-    const style = this.element.style
-    style.display = 'block'
-    style.top = box.top + 'px'
-    style.left = box.left + 'px'
-    style.width = box.width + 'px'
-    style.fontSize = box.fontSize + 'px'
-    // one row per line (price, countdown), same height as a price label
-    style.lineHeight = box.fontSize * (1 + LABEL_PADDING_RATIO * 2) + 'px'
-    style.padding = '0'
-    style.fontFamily = box.fontFamily
-    style.backgroundColor = box.background
-    style.color = box.color
-    this.element.textContent = box.text
+    drawAxisLabel(this.element, box)
   }
 
   private compute(): PriceLabelBox | null {
@@ -124,9 +219,7 @@ export default class PriceLabel {
     }
 
     // charts only have the right price scale (plus the time scale)
-    const side = options.priceScaleId
-
-    if (side !== 'right') {
+    if (options.priceScaleId !== 'right') {
       return null
     }
 
@@ -151,101 +244,28 @@ export default class PriceLabel {
       return null
     }
 
-    // the live price: 2 decimals (the axis keeps its own rounding), more for
-    // prices below 1
-    const priceText =
-      price >= 1 ? price.toFixed(2) : api.priceFormatter().format(price)
+    const priceText = formatLabelPrice(api, price)
     // countdown under the price (unless disabled in settings)
     const countdownText =
       store.state.settings.showCountdown === false ? null : this.getText()
+    // hidden when the price is off screen
+    const geometry = getAxisLabelGeometry(this.chart, coordinate, [
+      priceText,
+      countdownText
+    ])
 
-    const layout = chartInstance.options().layout
-    const scaleWidth = chartInstance.priceScale(side).width()
-    // the axis is sized for its own (rounded) prices: smaller text when the
-    // live price (2 decimals) wouldn't fit in it
-    const fontSize = this.getFittingFontSize(
-      [priceText, countdownText],
-      layout.fontSize,
-      layout.fontFamily,
-      scaleWidth + 1
-    )
-    const labelHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
-    const paneHeight =
-      this.chart.chartElement.clientHeight - chartInstance.timeScale().height()
-    // price row centered on the price line
-    const top = Math.round(coordinate - labelHeight / 2)
-
-    // hide when the price is off screen
-    if (!scaleWidth || coordinate < 0 || coordinate > paneHeight) {
+    if (!geometry) {
       return null
     }
 
     const background = this.getLabelColor(options, bar)
-    const font = `${fontSize}px ${layout.fontFamily}`
-    const textBoxWidth = Math.max(
-      this.getLabelWidth(priceText, font, fontSize),
-      countdownText ? this.getLabelWidth(countdownText, font, fontSize) : 0
-    )
-    const labelWidth = Math.min(scaleWidth + 1, textBoxWidth + 2)
-    const text = countdownText ? priceText + '\n' + countdownText : priceText
-
-    // labels are drawn from the chart side of the price scale
-    const left =
-      side === 'right'
-        ? this.chart.chartElement.clientWidth - scaleWidth - 1
-        : scaleWidth - labelWidth - 1 // left scale border
 
     return {
-      text,
-      top,
-      left,
-      width: labelWidth,
-      fontSize,
-      fontFamily: layout.fontFamily,
+      ...geometry,
+      text: countdownText ? priceText + '\n' + countdownText : priceText,
       background,
       color: this.getContrastColor(background)
     }
-  }
-
-  private getFittingFontSize(
-    texts: string[],
-    fontSize: number,
-    fontFamily: string,
-    maxWidth: number
-  ) {
-    const widest = (size: number) =>
-      Math.max(
-        ...texts
-          .filter(Boolean)
-          .map(text =>
-            this.getLabelWidth(text, `${size}px ${fontFamily}`, size)
-          )
-      ) + 2
-
-    let size = fontSize
-
-    while (size > 8 && widest(size) > maxWidth) {
-      size -= 0.5
-    }
-
-    return size
-  }
-
-  private getLabelWidth(text: string, font: string, fontSize: number) {
-    if (!this.measureContext) {
-      this.measureContext = document.createElement('canvas').getContext('2d')
-    }
-
-    this.measureContext.font = font
-
-    return Math.round(
-      fontSize * LABEL_HORIZONTAL_PADDING_RATIO * 2 +
-        // lightweight-charts measures digits 2-9 as 0 (widest) for stable labels
-        Math.ceil(
-          this.measureContext.measureText(text.replace(/[2-9]/g, '0')).width
-        ) +
-        LABEL_TICK_LENGTH
-    )
   }
 
   private getText(): string {
