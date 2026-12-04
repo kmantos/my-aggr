@@ -67,6 +67,9 @@ export default class ChartStats extends Vue {
 
   private unsubscribe: () => void
   private clock: number
+  private observer: ResizeObserver
+  private observed: Element
+  private fitFrame: number
 
   get coin(): string {
     const pane = this.$store.state.panes.panes[this.paneId]
@@ -125,8 +128,76 @@ export default class ChartStats extends Vue {
     this.clock = window.setInterval(() => (this.now = Date.now()), 30000)
   }
 
+  updated() {
+    this.observe()
+    this.scheduleFit()
+  }
+
+  // the header's free space changes (pane size, favorite timeframes...)
+  observe() {
+    const el = this.$el
+
+    if (
+      el === this.observed ||
+      !(el instanceof HTMLElement) ||
+      typeof ResizeObserver === 'undefined'
+    ) {
+      return
+    }
+
+    if (this.observer) {
+      this.observer.disconnect()
+    }
+
+    this.observed = el
+    this.observer = new ResizeObserver(() => this.scheduleFit())
+    this.observer.observe(el)
+    this.observer.observe(el.parentElement)
+
+    // the other parts of the header (coin, timeframes...): the room left
+    for (const sibling of Array.from(el.parentElement.children)) {
+      if (sibling !== el) {
+        this.observer.observe(sibling)
+      }
+    }
+  }
+
+  @Watch('$store.state.settings.favoriteTimeframes', { deep: true })
+  onFavoritesChange() {
+    this.scheduleFit()
+  }
+
+  scheduleFit() {
+    cancelAnimationFrame(this.fitFrame)
+    this.fitFrame = requestAnimationFrame(() => this.fit())
+  }
+
+  // not enough room: values only (labels in the tooltips), then without
+  // the funding countdown
+  fit() {
+    const el = this.$el
+
+    if (!(el instanceof HTMLElement)) {
+      return
+    }
+
+    for (let level = 0; level <= 2; level++) {
+      el.classList.toggle('-values', level >= 1)
+      el.classList.toggle('-no-countdown', level >= 2)
+
+      if (el.scrollWidth <= el.clientWidth + 1) {
+        break
+      }
+    }
+  }
+
   beforeDestroy() {
     clearInterval(this.clock)
+    cancelAnimationFrame(this.fitFrame)
+
+    if (this.observer) {
+      this.observer.disconnect()
+    }
 
     if (this.unsubscribe) {
       this.unsubscribe()
@@ -186,6 +257,11 @@ export default class ChartStats extends Vue {
 
   .pane.-small & {
     display: none;
+  }
+
+  &.-values em,
+  &.-no-countdown &__countdown {
+    display: none !important;
   }
 
   &__item {
