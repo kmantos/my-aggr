@@ -26,7 +26,8 @@
       :i="gridItem.i"
       :class="{
         '-edge-left': gridItem.x > 0,
-        '-edge-top': gridItem.y > 0
+        '-edge-top': gridItem.y > 0,
+        '-edge-right': gridItem.x + gridItem.w < cols
       }"
       @container-resized="onContainerResized"
       @resized="onItemResized"

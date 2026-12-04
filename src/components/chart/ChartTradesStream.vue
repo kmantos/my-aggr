@@ -604,10 +604,13 @@ export default class ChartTradesStream extends Vue {
     bottom: calc(var(--chart-time-axis, 0px) + 2.0625em + 0.5em);
   }
 
-  // top left chart: the action bar is there
-  #app.-chart-footer .vue-grid-item:not(.-edge-left):not(.-edge-top) &,
-  #app.-chart-footer .vue-grid-item.-maximized & {
-    top: calc(var(--action-bar-bottom, 0px) + 0.5em);
+  // top right chart: the action bar is there, small screens: the stream
+  // (and its history) could reach it, they start below it
+  @media screen and (max-width: 640px) {
+    #app.-chart-footer .vue-grid-item:not(.-edge-right):not(.-edge-top) &,
+    #app.-chart-footer .vue-grid-item.-maximized & {
+      top: calc(var(--action-bar-bottom, 0px) + 0.5em);
+    }
   }
 
   &__live {

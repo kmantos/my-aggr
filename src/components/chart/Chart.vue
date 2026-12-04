@@ -9,7 +9,7 @@
       <button
         v-for="favorite of favoriteList"
         :key="favorite.value"
-        @click="selectTimeframe($event, favorite.value)"
+        @click="selectTimeframe(favorite.value)"
         title="Maintain shift key to change timeframe on all charts"
         class="btn pane-chart__timeframe pane-header__highlight -text -cases"
         :class="{ '-current': favorite.value == timeframe }"
@@ -593,12 +593,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.chart.restart()
   }
 
-  selectTimeframe(event, timeframe) {
-    if (timeframe === this.timeframe) {
-      this.toggleTimeframeDropdown(event, this.$refs.timeframeButton)
-      return
+  // favorite timeframes only select (the arrow opens the timeframes list)
+  selectTimeframe(timeframe) {
+    if (timeframe !== this.timeframe) {
+      this.$store.dispatch(`${this.paneId}/setTimeframe`, timeframe)
     }
-    this.$store.dispatch(`${this.paneId}/setTimeframe`, timeframe)
   }
 }
 </script>
@@ -847,12 +846,18 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     top: 0.5rem;
   }
 
-  // ... but the action bar is at the top left of the screen: the candle
-  // info of the chart under it starts after the bar
-  #app.-chart-footer .vue-grid-item:not(.-edge-left):not(.-edge-top) &,
+  // ... but the action bar is at the top right of the screen: the candle
+  // info of the chart under it stops before the bar, below it on small
+  // screens
+  #app.-chart-footer .vue-grid-item:not(.-edge-right):not(.-edge-top) &,
   #app.-chart-footer .vue-grid-item.-maximized & {
-    left: calc(var(--action-bar-right, 0px) + 0.5rem);
-    max-width: calc(100% - 6rem - var(--action-bar-right, 0px));
+    @media screen and (min-width: 641px) {
+      max-width: calc(100% - 1rem - var(--action-bar-inset-right, 5rem));
+    }
+
+    @media screen and (max-width: 640px) {
+      top: calc(var(--action-bar-bottom, 0px) + 0.5rem);
+    }
   }
 
   em {

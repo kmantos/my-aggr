@@ -56,9 +56,10 @@ export default class Menu extends Vue {
   // the button hides after 5s without mouse / touch activity
   idle = false
   private idleTimeout: number
-  // the bar's right and bottom edges: with the header at the bottom, the
-  // candle info of the chart under the bar starts after it, its trades
-  // stream under it (--action-bar-right / --action-bar-bottom)
+  // the space the bar takes from the right and its bottom edge: with the
+  // header at the bottom (bar at the top right), the candle info and trades
+  // stream of the chart under the bar keep clear of it
+  // (--action-bar-inset-right / --action-bar-bottom)
   private barObserver: ResizeObserver
 
   // a hidden bar shows up on any activity, but the tap that wakes it must not
@@ -101,8 +102,9 @@ export default class Menu extends Vue {
     if (bar) {
       const rect = bar.getBoundingClientRect()
       const style = document.documentElement.style
+      const inset = document.documentElement.clientWidth - rect.left
 
-      style.setProperty('--action-bar-right', Math.ceil(rect.right) + 'px')
+      style.setProperty('--action-bar-inset-right', Math.ceil(inset) + 'px')
       style.setProperty('--action-bar-bottom', Math.ceil(rect.bottom) + 'px')
     }
   }
@@ -241,12 +243,10 @@ export default class Menu extends Vue {
   z-index: 10;
 
   // "Move header to bottom": the charts' header buttons are at the bottom
-  // right, the bar goes top left (the candle info under it moves right)
+  // right, the bar goes top right
   &.-top {
     top: 1.25rem;
-    left: 1.25rem;
     bottom: auto;
-    right: auto;
   }
   // only the bar takes taps (not the space around it)
   pointer-events: none;
