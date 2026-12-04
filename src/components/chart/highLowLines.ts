@@ -14,6 +14,7 @@ import {
   drawAxisLabel,
   formatLabelPrice,
   getAxisLabelGeometry,
+  getLabelsArea,
   PriceLabelBox
 } from './priceLabel'
 import type Chart from './chart'
@@ -35,7 +36,8 @@ const SIDES: Side[] = ['high', 'low']
  * same gray as the alerts lines.
  * They follow scrolling, zooming and the live candle.
  * The prices are drawn here like the live price (2 decimals, text fitting
- * the price scale), the lines by the chart.
+ * the price scale), always fully visible and clear of the live price, the
+ * lines by the chart.
  * Settings > Data turns them on or off for every chart.
  */
 export default class HighLowLines {
@@ -206,8 +208,24 @@ export default class HighLowLines {
       return
     }
 
+    const boxes = {
+      high: this.getLabelBox('high'),
+      low: this.getLabelBox('low')
+    }
+
+    if (boxes.high && boxes.low) {
+      const highFirst = boxes.high.coordinate <= boxes.low.coordinate
+
+      this.separateLabels(
+        highFirst ? boxes.high : boxes.low,
+        highFirst ? boxes.low : boxes.high
+      )
+    }
+
+    this.avoidLivePrice(boxes)
+
     for (const side of SIDES) {
-      const box = this.getLabelBox(side)
+      const box = boxes[side]
       const key = box ? JSON.stringify(box) : ''
 
       if (key !== this.rendered[side]) {
@@ -234,7 +252,8 @@ export default class HighLowLines {
     }
 
     const text = formatLabelPrice(this.api, price)
-    const geometry = getAxisLabelGeometry(this.chart, coordinate, [text])
+    // always fully visible, at the edge of the chart when off screen
+    const geometry = getAxisLabelGeometry(this.chart, coordinate, [text], true)
 
     if (!geometry) {
       return null
@@ -245,6 +264,72 @@ export default class HighLowLines {
       text,
       background: ALERT_LINE_COLOR,
       color: LABEL_TEXT_COLOR
+    }
+  }
+
+  /**
+   * both labels at the same edge (prices off screen) or close prices: one
+   * under the other, in the order of their lines, away from the nearest edge
+   * @param upper label of the upper line
+   * @param lower label of the lower line
+   */
+  private separateLabels(upper: PriceLabelBox, lower: PriceLabelBox) {
+    if (upper.top + upper.height <= lower.top) {
+      return
+    }
+
+    if (upper.top < this.chart.chartElement.clientHeight / 2) {
+      lower.top = upper.top + upper.height
+    } else {
+      upper.top = lower.top - upper.height
+    }
+  }
+
+  /**
+   * the live price label stays at the price: a label it would cover goes
+   * next to it, on the side of its line (the other side when there is no
+   * room)
+   */
+  private avoidLivePrice(boxes: { [side in Side]: PriceLabelBox }) {
+    const live = this.chart.priceLabel && this.chart.priceLabel.box
+
+    if (!live) {
+      return
+    }
+
+    const area = getLabelsArea(this.chart)
+
+    for (const side of SIDES) {
+      const box = boxes[side]
+
+      if (
+        !box ||
+        box.top + box.height <= live.top ||
+        box.top >= live.top + live.height
+      ) {
+        continue
+      }
+
+      const other = boxes[side === 'high' ? 'low' : 'high']
+      // upper line of the two (the high one unless the chart is flipped)
+      const upper = other
+        ? box.coordinate < other.coordinate ||
+          (box.coordinate === other.coordinate && side === 'high')
+        : side === 'high'
+      // line at the live price: the upper line goes above
+      const above =
+        box.coordinate < live.coordinate ||
+        (box.coordinate === live.coordinate && upper)
+      const aboveTop = live.top - box.height
+      const belowTop = live.top + live.height
+      const fitsAbove = aboveTop >= area.top
+      const fitsBelow = belowTop + box.height <= area.bottom
+
+      box.top =
+        (above && (fitsAbove || !fitsBelow)) ||
+        (!above && !fitsBelow && fitsAbove)
+          ? aboveTop
+          : belowTop
     }
   }
 

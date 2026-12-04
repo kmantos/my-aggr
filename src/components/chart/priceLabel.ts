@@ -21,6 +21,10 @@ export interface PriceLabelBox {
   top: number
   left: number
   width: number
+  // all rows
+  height: number
+  // y of the price (the first row is centered on it, unless moved)
+  coordinate: number
   fontSize: number
   fontFamily: string
   background: string
@@ -41,11 +45,14 @@ export function formatLabelPrice(api: ISeriesApi<SeriesType>, price: number) {
  * position and size of a label on the right price axis, one row per text, the
  * first row centered on the coordinate (null when off screen). The axis is
  * sized for its own (rounded) prices: smaller text when a text wouldn't fit
+ * @param pinned always fully visible: kept in the candles area (out of the
+ * pane header and the time axis), at its edge when the price is off screen
  */
 export function getAxisLabelGeometry(
   chart: Chart,
   coordinate: number,
-  texts: string[]
+  texts: string[],
+  pinned = false
 ) {
   const chartInstance = chart.chartInstance
   const layout = chartInstance.options().layout
@@ -57,26 +64,72 @@ export function getAxisLabelGeometry(
     scaleWidth + 1
   )
   const rowHeight = fontSize * (1 + LABEL_PADDING_RATIO * 2)
-  const paneHeight =
-    chart.chartElement.clientHeight - chartInstance.timeScale().height()
+  const rows = texts.filter(Boolean)
+  const height = rowHeight * rows.length
+  let top = coordinate - rowHeight / 2
 
-  if (!scaleWidth || coordinate < 0 || coordinate > paneHeight) {
+  if (!scaleWidth) {
     return null
+  }
+
+  if (pinned) {
+    const area = getLabelsArea(chart)
+    top = Math.max(area.top, Math.min(area.bottom - height, top))
+  } else {
+    const paneHeight =
+      chart.chartElement.clientHeight - chartInstance.timeScale().height()
+
+    if (coordinate < 0 || coordinate > paneHeight) {
+      return null
+    }
   }
 
   const font = `${fontSize}px ${layout.fontFamily}`
   const textWidth = Math.max(
-    ...texts.filter(Boolean).map(text => getLabelWidth(text, font, fontSize))
+    ...rows.map(text => getLabelWidth(text, font, fontSize))
   )
 
   return {
-    top: Math.round(coordinate - rowHeight / 2),
+    top: Math.round(top),
     // labels are drawn from the chart side of the price scale
     left: chart.chartElement.clientWidth - scaleWidth - 1,
     width: Math.min(scaleWidth + 1, textWidth + 2),
+    height,
+    coordinate,
     fontSize,
     fontFamily: layout.fontFamily
   }
+}
+
+/**
+ * part of the chart where a label is fully visible (px from its top): under
+ * the pane header when it floats over the chart, above the footer ("Chart
+ * header at the bottom") and the time axis
+ */
+export function getLabelsArea(chart: Chart) {
+  const chartElement = chart.chartElement
+  let top = 0
+  let bottom =
+    chartElement.clientHeight - chart.chartInstance.timeScale().height()
+  const header = chartElement.parentElement.querySelector('.pane-header')
+
+  if (header) {
+    const chartTop = chartElement.getBoundingClientRect().top
+    const rect = header.getBoundingClientRect()
+    const headerTop = rect.top - chartTop
+    const headerBottom = rect.bottom - chartTop
+
+    // over the chart (not above it)
+    if (rect.height && headerBottom > 0 && headerTop < bottom) {
+      if (headerTop < bottom / 2) {
+        top = headerBottom
+      } else {
+        bottom = headerTop
+      }
+    }
+  }
+
+  return { top, bottom }
 }
 
 /**
@@ -150,6 +203,8 @@ function getLabelWidth(text: string, font: string, fontSize: number) {
  * - tick / volume / bps bars: progress toward closing the bar (e.g. 37/100)
  */
 export default class PriceLabel {
+  // drawn now (null when hidden): other labels stay clear of it
+  box: PriceLabelBox = null
   private element: HTMLDivElement
   private frame: number
   private rendered: string
@@ -180,10 +235,12 @@ export default class PriceLabel {
     }
 
     this.rendered = null
+    this.box = null
   }
 
   private loop = () => {
-    this.render(this.compute())
+    this.box = this.compute()
+    this.render(this.box)
     this.frame = requestAnimationFrame(this.loop)
   }
 
