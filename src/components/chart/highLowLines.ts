@@ -1,11 +1,15 @@
 import {
   IPriceLine,
   ISeriesApi,
-  LineStyle,
   LogicalRange,
   SeriesType
 } from 'lightweight-charts'
 import store from '@/store'
+import {
+  ALERT_LINE_COLOR,
+  ALERT_LINE_STYLE,
+  ALERT_LINE_WIDTH
+} from '@/utils/constants'
 import type Chart from './chart'
 
 // the candles on screen are scanned again at least this often (live candle,
@@ -14,9 +18,10 @@ const REFRESH_INTERVAL = 250
 
 /**
  * Dashed lines at the highest and lowest price of the candles on screen, with
- * both prices on the price scale (like TradingView's high and low lines).
+ * both prices on the price scale (like TradingView's high and low lines),
+ * same gray as the alerts lines.
  * They follow scrolling, zooming and the live candle.
- * Settings > Charts turns them on or off for every chart.
+ * Settings > Data turns them on or off for every chart.
  */
 export default class HighLowLines {
   private frame: number
@@ -49,13 +54,6 @@ export default class HighLowLines {
   forget() {
     this.lines = null
     this.rangeKey = null
-  }
-
-  /**
-   * theme changed: lines made again with the new colors
-   */
-  refreshColors() {
-    this.remove()
   }
 
   private loop = () => {
@@ -144,16 +142,12 @@ export default class HighLowLines {
   }
 
   private createLine(price: number) {
-    const styles = getComputedStyle(document.documentElement)
-
     return this.api.createPriceLine({
       price,
-      color: styles.getPropertyValue('--theme-color-o50'),
-      lineWidth: 1,
-      lineStyle: LineStyle.Dashed,
+      color: ALERT_LINE_COLOR,
+      lineWidth: ALERT_LINE_WIDTH,
+      lineStyle: ALERT_LINE_STYLE,
       axisLabelVisible: true,
-      axisLabelColor: styles.getPropertyValue('--theme-background-300'),
-      axisLabelTextColor: styles.getPropertyValue('--theme-color-100'),
       title: ''
     })
   }
