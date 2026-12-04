@@ -99,7 +99,6 @@ import {
 } from '@/store/panesSettings/chart'
 import { Trade } from '@/types/types'
 import logos from '@/assets/exchanges'
-import { IS_CAR_BROWSER } from '@/utils/constants'
 
 // pills shown at once (the history keeps more, see Total trades)
 const MAX_LIVE = 20
@@ -138,23 +137,10 @@ let uid = 0
 // "snap" of an expired pill: copies of it, each showing a share of its
 // "dust" (left side first), drift up and to the right one after another
 const DUST_LAYERS = 16
-const DUST_DURATION = 1250
-const DUST_STAGGER = 50
+// 0.8s in all: 500ms per layer, the last one starting 300ms in
+const DUST_DURATION = 500
+const DUST_STAGGER = 18.75
 let dustMasks: string[] = null
-
-// about 2s, 0.8s on car screens (car browsers, or wide but short screens)
-function getDustTiming() {
-  const isCarScreen =
-    IS_CAR_BROWSER || (window.innerWidth >= 768 && window.innerHeight < 500)
-  const speed = isCarScreen
-    ? 800 / (DUST_DURATION + DUST_LAYERS * DUST_STAGGER)
-    : 1
-
-  return {
-    duration: DUST_DURATION * speed,
-    stagger: DUST_STAGGER * speed
-  }
-}
 
 function getDustMasks() {
   if (dustMasks) {
@@ -367,7 +353,6 @@ export default class ChartTradesStream extends Vue {
     }
 
     const masks = getDustMasks()
-    const timing = getDustTiming()
     const rect = el.getBoundingClientRect()
     const hostRect = host.getBoundingClientRect()
     const dust = document.createElement('div')
@@ -411,8 +396,8 @@ export default class ChartTradesStream extends Vue {
           }
         ],
         {
-          duration: timing.duration,
-          delay: i * timing.stagger,
+          duration: DUST_DURATION,
+          delay: i * DUST_STAGGER,
           easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)',
           fill: 'both'
         }
@@ -432,7 +417,7 @@ export default class ChartTradesStream extends Vue {
         this.dusts = this.dusts.filter(d => d !== dust)
         done()
       },
-      timing.duration + DUST_LAYERS * timing.stagger
+      DUST_DURATION + DUST_LAYERS * DUST_STAGGER
     )
   }
 
