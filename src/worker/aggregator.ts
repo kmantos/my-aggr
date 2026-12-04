@@ -91,6 +91,9 @@ class Aggregator {
   }
 
   emitTrades(trades: Trade[]) {
+    // only the processed ones (the skipped ones have no amount: "$NaN")
+    const processed: Trade[] = []
+
     for (let i = 0; i < trades.length; i++) {
       const trade = trades[i]
       const marketKey = trade.exchange + ':' + trade.pair
@@ -105,13 +108,15 @@ class Aggregator {
 
       trade.count = trade.count || 1
 
-      this.processTrade(trade)
+      processed.push(this.processTrade(trade))
     }
 
-    this.ctx.postMessage({
-      op: 'trades',
-      data: trades
-    })
+    if (processed.length) {
+      this.ctx.postMessage({
+        op: 'trades',
+        data: processed
+      })
+    }
   }
 
   aggregateTrades(trades: Trade[]) {
