@@ -13,6 +13,7 @@
       tag="div"
       name="stream"
       class="trades-stream__live"
+      @leave="disintegrate"
     >
       <div
         v-for="item of live"
@@ -131,6 +132,47 @@ type StreamSounds = { buy: AudioFunction; sell: AudioFunction }[]
 
 let uid = 0
 
+// "snap" of an expired pill: copies of it, each showing a share of its
+// "dust" (left side first), drift up and to the right one after another
+const DUST_LAYERS = 16
+const DUST_DURATION = 1250
+const DUST_STAGGER = 50
+let dustMasks: string[] = null
+
+function getDustMasks() {
+  if (dustMasks) {
+    return dustMasks
+  }
+
+  const width = 96
+  const height = 12
+  const canvases = []
+
+  for (let i = 0; i < DUST_LAYERS; i++) {
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    canvases.push(canvas.getContext('2d'))
+  }
+
+  for (let x = 0; x < width; x++) {
+    for (let y = 0; y < height; y++) {
+      // mostly by position (left goes first), partly random
+      const layer = Math.min(
+        DUST_LAYERS - 1,
+        Math.floor((DUST_LAYERS * (Math.random() + (2 * x) / width)) / 3)
+      )
+
+      canvases[layer].fillStyle = 'white'
+      canvases[layer].fillRect(x, y, 1, 1)
+    }
+  }
+
+  dustMasks = canvases.map(context => context.canvas.toDataURL())
+
+  return dustMasks
+}
+
 /**
  * trades of the chart's markets (sources), always on: like a stream chat,
  * new ones come in at the bottom left, push the others up and fade out after
@@ -156,6 +198,7 @@ export default class ChartTradesStream extends Vue {
   }
 
   private timers: number[] = []
+  private dusts: HTMLElement[] = []
   private hoverTimeout: number = null
   // history scrolled up: new trades don't move what's being read
   private followLatest = true
@@ -232,6 +275,89 @@ export default class ChartTradesStream extends Vue {
     }
 
     clearTimeout(this.hoverTimeout)
+
+    for (const dust of this.dusts) {
+      dust.remove()
+    }
+  }
+
+  // a live pill leaving: turns to dust (fades when motion is reduced)
+  disintegrate(el: HTMLElement, done: () => void) {
+    const host = el.offsetParent as HTMLElement
+
+    if (
+      !host ||
+      typeof el.animate !== 'function' ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      setTimeout(done, 600)
+      return
+    }
+
+    const masks = getDustMasks()
+    const rect = el.getBoundingClientRect()
+    const hostRect = host.getBoundingClientRect()
+    const dust = document.createElement('div')
+
+    dust.className = 'trades-stream-dust'
+
+    // scoped styles
+    for (const attribute of Array.from(el.attributes)) {
+      if (/^data-v-/.test(attribute.name)) {
+        dust.setAttribute(attribute.name, '')
+      }
+    }
+
+    dust.style.left = rect.left - hostRect.left + host.scrollLeft + 'px'
+    dust.style.top = rect.top - hostRect.top + host.scrollTop + 'px'
+    dust.style.width = rect.width + 'px'
+    dust.style.height = rect.height + 'px'
+    dust.style.fontSize = getComputedStyle(el).fontSize
+
+    for (let i = 0; i < DUST_LAYERS; i++) {
+      const layer = el.cloneNode(true) as HTMLElement
+      const mask = `url(${masks[i]})`
+
+      layer.classList.remove('stream-leave-active', 'stream-leave-to')
+      layer.classList.add('-dust')
+      layer.style.setProperty('-webkit-mask-image', mask)
+      layer.style.setProperty('mask-image', mask)
+      dust.appendChild(layer)
+
+      const x = 40 + Math.random() * 60 + i * 3
+      const y = -(15 + Math.random() * 35)
+      const angle = (Math.random() - 0.5) * 30
+
+      layer.animate(
+        [
+          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
+          {
+            transform: `translate(${x}px, ${y}px) rotate(${angle}deg)`,
+            opacity: 0
+          }
+        ],
+        {
+          duration: DUST_DURATION,
+          delay: i * DUST_STAGGER,
+          easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)',
+          fill: 'both'
+        }
+      )
+    }
+
+    host.appendChild(dust)
+    this.dusts.push(dust)
+    // the pill keeps its place (hidden) until the dust is gone
+    el.classList.add('-dusting')
+
+    setTimeout(
+      () => {
+        dust.remove()
+        this.dusts = this.dusts.filter(d => d !== dust)
+        done()
+      },
+      DUST_DURATION + DUST_LAYERS * DUST_STAGGER
+    )
   }
 
   @Watch('soundKey', { immediate: true })
@@ -699,9 +825,11 @@ export default class ChartTradesStream extends Vue {
     letter-spacing: 0.02em;
   }
 
+  // as big as the row allows: no taller rows
   &__star {
-    font-size: 0.875em;
+    font-size: 1.25em;
     line-height: 1;
+    margin: -0.25em 0;
   }
 
   // at the end: SPOT / PERPS teal, LIQ orange-yellow
@@ -856,6 +984,32 @@ export default class ChartTradesStream extends Vue {
 
 .stream-leave-to {
   opacity: 0;
+}
+
+// turning to dust: the pill keeps its place, its copies do the effect
+.trades-stream__item.-dusting {
+  visibility: hidden;
+}
+
+.trades-stream-dust {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+
+  > .trades-stream__item {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    visibility: visible;
+    animation: none;
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
 }
 
 .stream-move {
