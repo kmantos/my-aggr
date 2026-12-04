@@ -96,9 +96,9 @@ export default class HighLowLines {
     this.rangeKey = null
   }
 
+  // the labels are drawn with the live price label (renderLabels)
   private loop = () => {
     this.update()
-    this.renderLabels()
     this.frame = requestAnimationFrame(this.loop)
   }
 
@@ -201,11 +201,15 @@ export default class HighLowLines {
   }
 
   /**
-   * every frame: the labels follow the price scale (zoom, autoscale)
+   * every frame (called by the live price label, priceLabel.ts): draws the
+   * high and low labels, following the price scale (zoom, autoscale), and
+   * places the live price label with them
+   * @param live live price label (null when hidden)
+   * @returns the live price label, moved if needed
    */
-  private renderLabels() {
+  renderLabels(live: PriceLabelBox): PriceLabelBox {
     if (!this.labels) {
-      return
+      return live
     }
 
     const boxes = {
@@ -213,16 +217,7 @@ export default class HighLowLines {
       low: this.getLabelBox('low')
     }
 
-    if (boxes.high && boxes.low) {
-      const highFirst = boxes.high.coordinate <= boxes.low.coordinate
-
-      this.separateLabels(
-        highFirst ? boxes.high : boxes.low,
-        highFirst ? boxes.low : boxes.high
-      )
-    }
-
-    this.avoidLivePrice(boxes)
+    this.placeLabels([boxes.high, live, boxes.low].filter(Boolean))
 
     for (const side of SIDES) {
       const box = boxes[side]
@@ -233,6 +228,8 @@ export default class HighLowLines {
         drawAxisLabel(this.labels[side], box)
       }
     }
+
+    return live
   }
 
   private getLabelBox(side: Side): PriceLabelBox {
@@ -268,68 +265,47 @@ export default class HighLowLines {
   }
 
   /**
-   * both labels at the same edge (prices off screen) or close prices: one
-   * under the other, in the order of their lines, away from the nearest edge
-   * @param upper label of the upper line
-   * @param lower label of the lower line
+   * labels in the order of their prices on screen (same price: high, live
+   * price, low), one next to the other when they would cover each other,
+   * inside the chart (out of its header and time axis)
+   * @param labels high, live price and low labels (when shown), in this order
    */
-  private separateLabels(upper: PriceLabelBox, lower: PriceLabelBox) {
-    if (upper.top + upper.height <= lower.top) {
+  private placeLabels(labels: PriceLabelBox[]) {
+    if (!labels.length) {
       return
     }
 
-    if (upper.top < this.chart.chartElement.clientHeight / 2) {
-      lower.top = upper.top + upper.height
-    } else {
-      upper.top = lower.top - upper.height
+    // stable: same price keeps the high, live price, low order
+    labels.sort((a, b) => a.coordinate - b.coordinate)
+
+    const area = getLabelsArea(this.chart)
+    const last = labels[labels.length - 1]
+
+    this.stackDown(labels)
+
+    // back inside from the bottom edge
+    last.top = Math.min(last.top, area.bottom - last.height)
+
+    for (let i = labels.length - 2; i >= 0; i--) {
+      labels[i].top = Math.min(
+        labels[i].top,
+        labels[i + 1].top - labels[i].height
+      )
+    }
+
+    // then from the top edge (chart too small for all: the last ones overlap)
+    if (labels[0].top < area.top) {
+      labels[0].top = area.top
+      this.stackDown(labels)
     }
   }
 
-  /**
-   * the live price label stays at the price: a label it would cover goes
-   * next to it, on the side of its line (the other side when there is no
-   * room)
-   */
-  private avoidLivePrice(boxes: { [side in Side]: PriceLabelBox }) {
-    const live = this.chart.priceLabel && this.chart.priceLabel.box
-
-    if (!live) {
-      return
-    }
-
-    const area = getLabelsArea(this.chart)
-
-    for (const side of SIDES) {
-      const box = boxes[side]
-
-      if (
-        !box ||
-        box.top + box.height <= live.top ||
-        box.top >= live.top + live.height
-      ) {
-        continue
-      }
-
-      const other = boxes[side === 'high' ? 'low' : 'high']
-      // upper line of the two (the high one unless the chart is flipped)
-      const upper = other
-        ? box.coordinate < other.coordinate ||
-          (box.coordinate === other.coordinate && side === 'high')
-        : side === 'high'
-      // line at the live price: the upper line goes above
-      const above =
-        box.coordinate < live.coordinate ||
-        (box.coordinate === live.coordinate && upper)
-      const aboveTop = live.top - box.height
-      const belowTop = live.top + live.height
-      const fitsAbove = aboveTop >= area.top
-      const fitsBelow = belowTop + box.height <= area.bottom
-
-      box.top =
-        (above && (fitsAbove || !fitsBelow)) ||
-        (!above && !fitsBelow && fitsAbove)
-          ? aboveTop
-          : belowTop
+  private stackDown(labels: PriceLabelBox[]) {
+    for (let i = 1; i < labels.length; i++) {
+      labels[i].top = Math.max(
+        labels[i].top,
+        labels[i - 1].top + labels[i - 1].height
+      )
     }
   }
 

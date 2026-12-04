@@ -2098,6 +2098,13 @@ export interface PriceScaleOptions {
 	 * @defaultValue `false`
 	 */
 	ticksVisible: boolean;
+	/**
+	 * Minimum width of the price scale (px), wider when its labels need it.
+	 * Added to this build (as in lightweight-charts 4.2).
+	 *
+	 * @defaultValue `0`
+	 */
+	minimumWidth?: number;
 }
 /**
  * Represents a generic range `from` one value `to` another.

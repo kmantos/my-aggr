@@ -1,4 +1,9 @@
-import { ISeriesApi, MismatchDirection, SeriesType } from 'lightweight-charts'
+import {
+  IChartApi,
+  ISeriesApi,
+  MismatchDirection,
+  SeriesType
+} from 'lightweight-charts'
 import store from '@/store'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 import { floorTimestampToTimeframe } from '@/utils/helpers'
@@ -17,8 +22,11 @@ const LABEL_HORIZONTAL_PADDING_RATIO = 5 / 12
 const LABEL_TICK_LENGTH = 5
 
 // labels drawn here: bigger text than the price scale (readable from afar),
-// wider than the scale when needed (over the chart)
-const LABEL_FONT_SCALE = 1.3
+// the price scale gets wider for them
+const LABEL_FONT_SCALE = 1.15
+
+// widest label of each chart so far (px): its price scale is kept that wide
+const labelsWidths = new WeakMap<IChartApi, number>()
 
 export interface PriceLabelBox {
   text: string
@@ -48,7 +56,7 @@ export function formatLabelPrice(api: ISeriesApi<SeriesType>, price: number) {
 /**
  * position and size of a label on the right price axis, one row per text, the
  * first row centered on the coordinate (null when off screen). Bigger text
- * than the axis: the label grows over the chart when wider than the axis
+ * than the axis: the axis gets wider to fit it
  * @param pinned always fully visible: kept in the candles area (out of the
  * pane header and the time axis), at its edge when the price is off screen
  */
@@ -84,21 +92,32 @@ export function getAxisLabelGeometry(
   }
 
   const font = `${fontSize}px ${layout.fontFamily}`
-  const width =
-    Math.max(...rows.map(text => getLabelWidth(text, font, fontSize))) + 2
-  const chartWidth = chart.chartElement.clientWidth
+  const textWidth = Math.max(
+    ...rows.map(text => getLabelWidth(text, font, fontSize))
+  )
+
+  fitPriceScale(chart.chartInstance, textWidth + 1)
 
   return {
     top: Math.round(top),
-    // drawn from the chart side of the price scale, over the chart when wider
-    // than the scale (right edges aligned)
-    left:
-      width > scaleWidth + 1 ? chartWidth - width : chartWidth - scaleWidth - 1,
-    width,
+    // labels are drawn from the chart side of the price scale
+    left: chart.chartElement.clientWidth - scaleWidth - 1,
+    width: Math.min(scaleWidth + 1, textWidth + 2),
     height,
     coordinate,
     fontSize,
     fontFamily: layout.fontFamily
+  }
+}
+
+/**
+ * the price scale is sized for its own (rounded) prices: wider for a label
+ * (only grows, no back and forth when the price changes)
+ */
+function fitPriceScale(chartInstance: IChartApi, width: number) {
+  if (width > (labelsWidths.get(chartInstance) || 0)) {
+    labelsWidths.set(chartInstance, width)
+    chartInstance.priceScale('right').applyOptions({ minimumWidth: width })
   }
 }
 
@@ -182,8 +201,6 @@ function getLabelWidth(text: string, font: string, fontSize: number) {
  * - tick / volume / bps bars: progress toward closing the bar (e.g. 37/100)
  */
 export default class PriceLabel {
-  // drawn now (null when hidden): other labels stay clear of it
-  box: PriceLabelBox = null
   private element: HTMLDivElement
   private frame: number
   private rendered: string
@@ -214,12 +231,14 @@ export default class PriceLabel {
     }
 
     this.rendered = null
-    this.box = null
   }
 
   private loop = () => {
-    this.box = this.compute()
-    this.render(this.box)
+    const box = this.compute()
+    const highLowLines = this.chart.highLowLines
+
+    // placed with the high and low labels (in the order of the prices)
+    this.render(highLowLines ? highLowLines.renderLabels(box) : box)
     this.frame = requestAnimationFrame(this.loop)
   }
 
