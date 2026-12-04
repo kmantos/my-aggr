@@ -709,11 +709,8 @@ export default class ChartTradesStream extends Vue {
       0 0.5em 1.5em rgba(0, 0, 0, 0.25);
     overflow: hidden;
     animation: history-in 0.15s ease-out;
-
-    // phones: a bit smaller
-    @media screen and (max-width: 600px) {
-      font-size: 0.875em;
-    }
+    // rows 14px (times and header 12px)
+    font-size: 0.875em;
   }
 
   &__history-header {
@@ -724,7 +721,7 @@ export default class ChartTradesStream extends Vue {
     flex-shrink: 0;
     padding: 0.5em 0.75em;
     border-bottom: 1px solid var(--border-soft);
-    font-size: 0.75em;
+    font-size: calc(12em / 14);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
@@ -768,7 +765,7 @@ export default class ChartTradesStream extends Vue {
     padding-left: 0.75em;
     color: var(--theme-color-base);
     opacity: 0.5;
-    font-size: 0.875em;
+    font-size: calc(12em / 14);
   }
 }
 

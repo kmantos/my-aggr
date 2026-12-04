@@ -13,6 +13,11 @@ export function isDesktopDevice() {
     (window.innerWidth >= 768 && window.innerHeight < 500)
   )
 }
+// charts in a workspace at most: 2 on phones (screens under 500px on their
+// short side), 8 on other screens
+export function getMaxCharts() {
+  return Math.min(window.screen.width, window.screen.height) < 500 ? 2 : 8
+}
 export const MAX_BARS_PER_CHUNKS = 10000
 export const GRID_COLS = 24
 export const PRODUCTS_EXPIRES_AFTER = 1000 * 60 * 60 * 24 * 7

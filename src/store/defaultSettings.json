@@ -1,5 +1,5 @@
 {
-  "aggregationLength": 1,
+  "aggregationLength": 10,
   "wsProxyUrl": null,
   "largeHeaders": false,
   "chartHeaderAtBottom": false,
@@ -139,7 +139,7 @@
   ],
   "favoriteTimeframes": {},
   "showAlertsLabel": true,
-  "chartRefreshRate": 1000,
+  "chartRefreshRate": 200,
   "showHighLow": true,
   "flipCharts": false,
   "showPriceWatermark": true,

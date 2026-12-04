@@ -21,8 +21,7 @@ import {
   growIntoFreeSpace,
   initializeGrid
 } from '@/utils/grid'
-import dialogService from '@/services/dialogService'
-import { GRID_COLS, IS_CAR_BROWSER } from '@/utils/constants'
+import { GRID_COLS, IS_CAR_BROWSER, getMaxCharts } from '@/utils/constants'
 
 // the site only has charts (their trades stream replaced the trades panes)
 export enum PaneType {
@@ -151,6 +150,18 @@ const actions = {
       return
     }
 
+    const maxCharts = getMaxCharts()
+
+    if (Object.keys(state.panes).length >= maxCharts) {
+      this.dispatch('app/showNotice', {
+        id: 'max-charts',
+        title:
+          maxCharts + ' charts at most' + (maxCharts === 2 ? ' on phones' : ''),
+        type: 'info'
+      })
+      return
+    }
+
     const name = options.name || ''
     const id = uniqueName(
       slugify(name || options.type),
@@ -174,10 +185,12 @@ const actions = {
         options.originalGridItem
       )
     } catch (error) {
-      dialogService.confirm({
-        message: `Please remove one or more existing charts to create space before adding a new chart`,
-        cancel: null
+      this.dispatch('app/showNotice', {
+        id: 'max-charts',
+        title: 'No space left for another chart',
+        type: 'info'
       })
+      return
     }
 
     await registerModule(id, {}, true, pane)

@@ -133,10 +133,10 @@
           class="mt8"
           :value="refreshRate"
           @input="$store.commit('settings/SET_CHART_REFRESH_RATE', $event)"
-          @reset="$store.commit('settings/SET_CHART_REFRESH_RATE', 1000)"
+          @reset="$store.commit('settings/SET_CHART_REFRESH_RATE', 200)"
         ></slider>
       </div>
-      <p v-if="refreshRate < 500" class="form-feedback">
+      <p v-if="refreshRate < 200" class="form-feedback">
         <i class="icon-warning"></i> Low refresh rate can be <u>very</u> CPU
         intensive
       </p>
@@ -160,7 +160,7 @@
           class="mt8"
           :value="aggregationIndex"
           @input="setAggregation"
-          @reset="setAggregation(aggregationSteps.indexOf(1))"
+          @reset="setAggregation(aggregationSteps.indexOf(10))"
         ></slider>
       </div>
       <p v-if="aggregationLength < 0" class="form-feedback">

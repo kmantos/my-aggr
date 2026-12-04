@@ -12,6 +12,7 @@
       <button
         type="button"
         class="action-bar__item -label"
+        :class="{ '-full': isFull }"
         title="Add a chart"
         v-tippy="{ placement: 'top', touch: false }"
         @click="addChart"
@@ -44,6 +45,7 @@
 <script lang="ts">
 import dialogService from '@/services/dialogService'
 import { PaneType } from '@/store/panes'
+import { getMaxCharts } from '@/utils/constants'
 import { Component, Vue } from 'vue-property-decorator'
 import SettingsDialog from './settings/SettingsDialog.vue'
 
@@ -228,6 +230,11 @@ export default class Menu extends Vue {
     }
   }
 
+  // as many charts as the screen takes (the button says why on click)
+  get isFull() {
+    return Object.keys(this.$store.state.panes.panes).length >= getMaxCharts()
+  }
+
   addChart() {
     this.$store.dispatch('panes/addPane', { type: PaneType.chart })
   }
@@ -305,6 +312,11 @@ export default class Menu extends Vue {
 
       &:hover {
         background-color: var(--theme-accent-100);
+      }
+
+      // no room for another chart (a click says so)
+      &.-full {
+        opacity: 0.45;
       }
     }
 
