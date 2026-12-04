@@ -388,7 +388,8 @@ const mutations = {
     state.showAlertsLabel = !state.showAlertsLabel
   },
   SET_CHART_REFRESH_RATE(state, value) {
-    state.chartRefreshRate = +value || 0
+    // 100ms to 1s
+    state.chartRefreshRate = Math.min(1000, Math.max(100, +value || 0))
   },
   TOGGLE_HIGH_LOW(state) {
     state.showHighLow = !state.showHighLow

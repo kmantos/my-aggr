@@ -126,8 +126,8 @@
           <code v-text="refreshRateHms" class="text-color-base"></code>
         </label>
         <slider
-          :min="0"
-          :max="10000"
+          :min="100"
+          :max="1000"
           :step="100"
           :show-completion="true"
           class="mt8"

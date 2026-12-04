@@ -1211,6 +1211,17 @@ export const workspaceUpgrades = {
         state.audioMinSpot = 100000
       }
     }
+  },
+  50: (workspace: Workspace) => {
+    // charts refresh from 100ms to 1s (was 0 to 10s)
+    const settings = workspace.states.settings
+
+    if (settings && typeof settings.chartRefreshRate === 'number') {
+      settings.chartRefreshRate = Math.min(
+        1000,
+        Math.max(100, settings.chartRefreshRate)
+      )
+    }
   }
 }
 
