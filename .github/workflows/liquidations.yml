@@ -6,7 +6,7 @@ name: Liquidations data
 on:
   schedule:
     # off the hour marks (GitHub drops scheduled runs when busy)
-    - cron: '3-58/5 * * * *'
+    - cron: '2-57/5 * * * *'
   workflow_dispatch:
 
 permissions:
