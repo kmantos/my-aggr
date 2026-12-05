@@ -898,12 +898,17 @@ export default class ChartTradesStream extends Vue {
     margin: -0.25em 0;
   }
 
-  // at the end: SPOT / PERPS teal, LIQ orange-yellow
+  // at the end: SPOT teal, PERPS violet, LIQ orange-yellow
   &__tag {
     padding: 0.15em 0.45em;
     border-radius: 999px;
     background-color: var(--theme-accent-base);
     color: var(--theme-accent-color);
+
+    &.-futures {
+      background-color: #a78bfa;
+      color: #160b33;
+    }
 
     &.-liquidations {
       background-color: #ffb020;
