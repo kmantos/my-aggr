@@ -137,9 +137,9 @@ let uid = 0
 // "snap" of an expired pill: copies of it, each showing a share of its
 // "dust" (left side first), drift up and to the right one after another
 const DUST_LAYERS = 16
-// 0.8s in all: 500ms per layer, the last one starting 300ms in
-const DUST_DURATION = 500
-const DUST_STAGGER = 18.75
+// 0.4s in all: 250ms per layer, the last one starting 150ms in
+const DUST_DURATION = 250
+const DUST_STAGGER = 9.375
 let dustMasks: string[] = null
 
 function getDustMasks() {
