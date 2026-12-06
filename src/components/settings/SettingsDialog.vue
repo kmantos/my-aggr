@@ -126,7 +126,12 @@
 
     <div v-if="tab === 'general'" class="settings-tab">
       <div class="settings-section">
-        <div class="settings-section__title">Charts</div>
+        <div class="settings-section__title">
+          Charts
+          <span class="settings-charts__count ml8"
+            >{{ chartsCount }} of {{ maxCharts }}</span
+          >
+        </div>
         <div class="form-group d-flex settings-charts">
           <button
             type="button"
@@ -137,9 +142,6 @@
             <i class="icon-plus mr8"></i>
             Add a chart
           </button>
-          <span class="text-color-50 ml16">
-            {{ chartsCount }} of {{ maxCharts }}
-          </span>
         </div>
       </div>
       <div class="settings-section">
@@ -416,6 +418,11 @@ export default {
 
 .settings-charts {
   align-items: center;
+
+  &__count {
+    color: var(--theme-color-50);
+    font-weight: 400;
+  }
 
   // no room for another chart (a click says why)
   .btn.-full {
