@@ -59,11 +59,30 @@
         <input
           type="checkbox"
           class="form-control"
-          :checked="showAlertsLabel"
-          @change="$store.commit('settings/TOGGLE_ALERTS_LABEL')"
+          :checked="!!timezoneOffset"
+          @change="
+            $store.commit(
+              'settings/SET_TIMEZONE_OFFSET',
+              !timezoneOffset ? new Date().getTimezoneOffset() * 60000 * -1 : 0
+            )
+          "
         />
         <div></div>
-        <span>Show alert labels</span>
+        <span>Use local time</span>
+      </label>
+    </div>
+    <div class="form-group mb8">
+      <label class="checkbox-control">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="flipCharts"
+          @change="$store.commit('settings/TOGGLE_CHART_FLIP')"
+        />
+        <div></div>
+        <span class="-inline" title="Turn the price scale upside down" v-tippy
+          >Flip</span
+        >
       </label>
     </div>
   </div>
@@ -88,8 +107,12 @@ export default class OtherSettings extends Vue {
     return this.$store.state.panes.locked
   }
 
-  get showAlertsLabel() {
-    return this.$store.state.settings.showAlertsLabel
+  get timezoneOffset() {
+    return this.$store.state.settings.timezoneOffset
+  }
+
+  get flipCharts() {
+    return this.$store.state.settings.flipCharts
   }
 }
 </script>

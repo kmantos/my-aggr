@@ -37,25 +37,6 @@
         </label>
       </div>
       <div class="form-group mb8">
-        <label class="checkbox-control flex-left">
-          <input
-            type="checkbox"
-            class="form-control"
-            :checked="!!timezoneOffset"
-            @change="
-              $store.commit(
-                'settings/SET_TIMEZONE_OFFSET',
-                !timezoneOffset
-                  ? new Date().getTimezoneOffset() * 60000 * -1
-                  : 0
-              )
-            "
-          />
-          <div></div>
-          <span>Use local time</span>
-        </label>
-      </div>
-      <div class="form-group mb8">
         <label class="checkbox-control">
           <input
             type="checkbox"
@@ -84,11 +65,15 @@
           <span class="-inline">Show price in the background</span>
         </label>
       </div>
-      <div v-if="showPriceWatermark" class="form-group mb8">
+      <div
+        class="form-group mb8 settings-suboption"
+        :class="{ '-disabled': !showPriceWatermark }"
+      >
         <label class="checkbox-control">
           <input
             type="checkbox"
             class="form-control"
+            :disabled="!showPriceWatermark"
             :checked="smartPriceWatermark"
             @change="$store.commit('settings/TOGGLE_SMART_PRICE_WATERMARK')"
           />
@@ -104,17 +89,15 @@
         </label>
       </div>
       <div class="form-group mb8">
-        <label class="checkbox-control">
+        <label class="checkbox-control flex-left">
           <input
             type="checkbox"
             class="form-control"
-            :checked="flipCharts"
-            @change="$store.commit('settings/TOGGLE_CHART_FLIP')"
+            :checked="showAlertsLabel"
+            @change="$store.commit('settings/TOGGLE_ALERTS_LABEL')"
           />
           <div></div>
-          <span class="-inline" title="Turn the price scale upside down" v-tippy
-            >Flip</span
-          >
+          <span>Show alert labels</span>
         </label>
       </div>
     </div>
@@ -233,10 +216,6 @@ export default class ChartsSettings extends Vue {
     return this.$store.state.settings.smartPriceWatermark !== false
   }
 
-  get timezoneOffset() {
-    return this.$store.state.settings.timezoneOffset
-  }
-
   get showCandleInfo() {
     return this.$store.state.settings.showCandleInfo
   }
@@ -245,8 +224,21 @@ export default class ChartsSettings extends Vue {
     return this.$store.state.settings.showMarketStats
   }
 
-  get flipCharts() {
-    return this.$store.state.settings.flipCharts
+  get showAlertsLabel() {
+    return this.$store.state.settings.showAlertsLabel
   }
 }
 </script>
+
+<style lang="scss" scoped>
+// option of the one above it: indented, dimmed while that one is off
+.settings-suboption {
+  margin-left: 1.75rem;
+  transition: opacity 0.15s;
+
+  &.-disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}
+</style>
