@@ -3,8 +3,6 @@
     class="chart-pricescale"
     :style="{ top: roundedTop + '%', bottom: roundedBottom + '%' }"
     :class="{ '-active': !!currentSide }"
-    v-tippy="{ followCursor: true }"
-    :title="`<code>${displayTop}</code><br><code>${displayBottom}</code>`"
   >
     <div class="chart-pricescale__content">
       <div
@@ -129,18 +127,6 @@ export default class PriceScale extends Vue {
     return 100 - this.minTop
   }
 
-  get displayTop() {
-    return (
-      Math.round(
-        (Math.max(0, this.roundedTop - this.minTop) / this.usableHeight) * 100
-      ) / 100
-    )
-  }
-
-  get displayBottom() {
-    return Math.round((this.roundedBottom / this.usableHeight) * 100) / 100
-  }
-
   get displaySize() {
     return Math.round(
       ((100 - Math.max(this.roundedTop, this.minTop) - this.roundedBottom) /
@@ -241,6 +227,9 @@ export default class PriceScale extends Vue {
 
     this.top = this.roundedTop
     this.bottom = this.roundedBottom
+
+    // saved while dragging: released, the drag mode closes
+    this.$emit('release')
   }
 
   updateScaleMargins(event) {
@@ -433,11 +422,13 @@ export default class PriceScale extends Vue {
     }
   }
 
+  // in the middle
   &__size {
     display: none;
     position: absolute;
-    bottom: 0.5em;
-    right: 0.5em;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
     padding: 0.25em;
   }
 }

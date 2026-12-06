@@ -45,9 +45,6 @@
         ></slider>
       </div>
       <template v-slot:actions>
-        <button type="button" class="btn -small" @click="arrange">
-          <i class="icon-resize-height mr4"></i> Arrange price scales
-        </button>
         <button type="button" class="btn -small" @click="paneAction('restart')">
           <i class="icon-refresh mr4"></i> Restart
         </button>
@@ -114,10 +111,6 @@ export default {
         zoom: DEFAULT_ZOOM,
         scrollToLatest: true
       })
-    },
-    arrange() {
-      this.$store.commit(this.paneId + '/TOGGLE_LAYOUTING')
-      this.close()
     },
     paneAction(name, event) {
       paneActions.emit(name, this.paneId, event)

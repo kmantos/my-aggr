@@ -8,12 +8,6 @@
     }"
     @dblclick="close"
   >
-    <!-- under the pane header (it would cover them) -->
-    <div class="chart-layout__controls">
-      <button type="button" class="btn -accent -small" @click="close">
-        Save
-      </button>
-    </div>
     <chart-price-scale
       v-for="(priceScale, id) of activePriceScales"
       :key="id"
@@ -21,6 +15,7 @@
       :priceScaleId="id"
       :priceScale="priceScale"
       @update="updatePriceScaleScaleMargins(id, $event)"
+      @release="close"
       class="chart-layout__item"
     ></chart-price-scale>
   </div>
@@ -212,23 +207,6 @@ export default class Layout extends Vue {
 
   + .chart__container .tv-lightweight-charts {
     pointer-events: none;
-  }
-
-  &__controls {
-    position: absolute;
-    top: 2.25rem;
-    left: 50%;
-    transform: translateX(-50%);
-    z-index: 5;
-    display: flex;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-1) var(--space-2);
-    border-radius: var(--radius-lg);
-    border: 1px solid var(--border-soft);
-    background-color: var(--theme-background-o75);
-    backdrop-filter: var(--glass);
-    box-shadow: var(--shadow-soft);
   }
 }
 </style>

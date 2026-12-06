@@ -35,6 +35,12 @@
       :layouting="layouting"
       :axis="axis"
     ></chart-layout>
+    <!-- layout unlocked: drag the borders between candles, volume... -->
+    <chart-scale-edges
+      v-else-if="!$store.state.panes.locked"
+      :pane-id="paneId"
+      :axis="axis"
+    />
 
     <div class="chart__container" ref="chartContainer"></div>
     <!-- candle info: only while hovering a candle -->
@@ -158,6 +164,7 @@ import { AlertEvent } from '@/services/alertService'
 import PaneMixin from '@/mixins/paneMixin'
 import PaneHeader from '@/components/panes/PaneHeader.vue'
 import ChartLayout from '@/components/chart/Layout.vue'
+import ChartScaleEdges from '@/components/chart/ScaleEdges.vue'
 import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
@@ -207,6 +214,7 @@ function getSkeletonCandles(count = 32) {
   name: 'Chart',
   components: {
     ChartLayout,
+    ChartScaleEdges,
     PaneHeader,
     Btn,
     ChartStats,
