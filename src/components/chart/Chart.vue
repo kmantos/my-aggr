@@ -79,23 +79,41 @@
         <span><em>Trades</em>{{ candle.count }}</span>
       </div>
     </div>
-    <!-- corner of the axes: same as double clicking the axes, colored while
-    the chart is on the latest candles / auto scaled -->
+    <!-- scrolled back in time: back to the latest candles (like
+    TradingView), bottom right of the candles, clear of the axes -->
+    <transition name="pane-chart-latest">
+      <button
+        v-if="hasData && scrolledBack"
+        type="button"
+        class="pane-chart__latest"
+        :style="{
+          right: axis.right + 12 + 'px',
+          bottom: axis.time + 12 + 'px'
+        }"
+        title="Go to the latest candles"
+        v-tippy="{ placement: 'left' }"
+        @click="resetTimeScale"
+      >
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2.5"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+        >
+          <path d="m6 17 5-5-5-5" />
+          <path d="m13 17 5-5-5-5" />
+        </svg>
+      </button>
+    </transition>
+    <!-- corner of the axes: same as double clicking the price axis, colored
+    while the chart is auto scaled -->
     <div
       v-if="hasData && axis.right && axis.time"
       class="pane-chart__corner"
       :style="{ width: axis.right + 'px', height: axis.time + 'px' }"
     >
-      <button
-        type="button"
-        class="pane-chart__corner-btn"
-        :class="{ '-on': atRealtime }"
-        title="Go to the latest candles (reset time scale)"
-        v-tippy="{ placement: 'top' }"
-        @click="resetTimeScale"
-      >
-        »
-      </button>
       <button
         type="button"
         class="pane-chart__corner-btn"
@@ -152,7 +170,6 @@ import { Component, Mixins } from 'vue-property-decorator'
 
 import paneActions from '@/utils/paneActions'
 import Chart from './chart'
-import { DEFAULT_BAR_SPACING, DEFAULT_ZOOM } from './options'
 import { formatAmount } from '@/services/productsService'
 
 import { getTimeframeForHuman, sleep } from '@/utils/helpers'
@@ -234,7 +251,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   private crosshairInstance: any = null
 
   // state of the axes (corner buttons)
-  atRealtime = true
+  // not on the latest candles: "go to the latest candles" button
+  scrolledBack = false
   autoScaled = true
   private axesInterval: number
   private axesFrame: number
@@ -508,7 +526,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       }
 
       chart.subscribeCrosshairMove(this.onCrosshairMove)
-      // zoom / scroll of the time axis: "»" follows on the same frame
+      // scroll of the time axis: the "go to the latest candles" button follows
       chart
         .timeScale()
         .subscribeVisibleLogicalRangeChange(this.scheduleAxesState)
@@ -517,19 +535,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
     try {
       // scrolled back in time: negative position
-      // "»" is on only at its own reset state: latest candles and the zoom
-      // set in the chart settings (wheel zooming in or out turns it off)
-      const timeScale = chart.timeScale()
-      const defaultSpacing =
-        this.$store.state[this.paneId].barSpacing ||
-        DEFAULT_ZOOM * DEFAULT_BAR_SPACING
-      const spacing = this.chart.getBarSpacing(
-        timeScale.getVisibleLogicalRange()
-      )
-
-      this.atRealtime =
-        timeScale.scrollPosition() > -1 &&
-        Math.abs(spacing - defaultSpacing) / defaultSpacing < 0.02
+      this.scrolledBack = chart.timeScale().scrollPosition() < -1
       this.autoScaled = chart.priceScale('right').options().autoScale
     } catch (error) {
       // chart being rebuilt
@@ -796,6 +802,52 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   .pane-chart:hover & {
     opacity: 1;
   }
+}
+
+// go to the latest candles: round, floating over the candles
+.pane-chart__latest {
+  position: absolute;
+  // above the zones along the chart borders (layout unlocked)
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: var(--theme-color-base);
+  background-color: var(--theme-background-o75);
+  backdrop-filter: var(--glass);
+  border: 1px solid var(--border-soft);
+  box-shadow: var(--shadow-soft);
+  cursor: pointer;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+
+  svg {
+    width: 1rem;
+    height: 1rem;
+  }
+
+  &:hover {
+    color: var(--theme-accent-color);
+    background-color: var(--theme-accent-base);
+    border-color: var(--theme-accent-base);
+  }
+}
+
+.pane-chart-latest-enter-active,
+.pane-chart-latest-leave-active {
+  transition:
+    opacity 0.2s ease-out,
+    transform 0.2s ease-out;
+}
+
+.pane-chart-latest-enter,
+.pane-chart-latest-leave-to {
+  opacity: 0;
+  transform: translateX(0.5rem);
 }
 
 .pane-chart__corner-btn {
