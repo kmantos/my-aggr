@@ -113,7 +113,11 @@
       v-if="hasData && liqLabel"
       class="pane-chart__liq-label"
       :class="{ '-left': liqLabel.flip }"
-      :style="{ left: liqLabel.left + 'px', top: liqLabel.top + 'px' }"
+      :style="{
+        left: liqLabel.left + 'px',
+        top: liqLabel.top + 'px',
+        color: liqLabel.color
+      }"
     >
       {{ liqLabel.text }}
     </div>
@@ -268,7 +272,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   private liqInterval: number
 
   // live candle liquidations label (null: none / off screen)
-  liqLabel: { text: string; left: number; top: number; flip: boolean } = null
+  liqLabel: {
+    text: string
+    left: number
+    top: number
+    flip: boolean
+    color: string
+  } = null
   private axesFrame: number
   // refit the chart whenever the pane's size changes, whatever the cause
   private sizeObserver: ResizeObserver
@@ -467,7 +477,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
         label.text === this.liqLabel.text &&
         label.left === this.liqLabel.left &&
         label.top === this.liqLabel.top &&
-        label.flip === this.liqLabel.flip)
+        label.flip === this.liqLabel.flip &&
+        label.color === this.liqLabel.color)
     ) {
       return
     }
@@ -505,10 +516,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     const x = timeScale.timeToCoordinate(
       (renderer.timestamp + (chart.timezoneOffset || 0)) as any
     )
-    const up = api.priceToCoordinate(shorts)
-    const down = api.priceToCoordinate(-longs)
 
-    if (x === null || up === null || down === null) {
+    if (x === null) {
       return null
     }
 
@@ -522,13 +531,24 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     const gap = timeScale.options().barSpacing / 2 + 4
     const flip = x + gap + 48 > width
     const container = this.$refs.chartContainer as HTMLElement
-    const offset = container ? container.offsetTop : 0
+
+    if (!container) {
+      return null
+    }
+
+    // middle of the liquidations scale (its share of the candles area, as
+    // applied to the chart)
+    const margins = api.priceScale().options().scaleMargins
+    const height = container.clientHeight - this.axis.time
+    const middle = margins.top + (1 - margins.top - margins.bottom) / 2
 
     return {
       text: '$' + formatAmount(shorts + longs),
       left: Math.round(this.axis.left + x + (flip ? -gap : gap)),
-      top: Math.round(offset + (up + down) / 2),
-      flip
+      top: Math.round(container.offsetTop + height * middle),
+      flip,
+      // same as the axes text
+      color: chart.chartInstance.options().layout.textColor
     }
   }
 
@@ -909,7 +929,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
-  color: var(--theme-color-base);
   text-shadow:
     0 0 3px var(--theme-background-base),
     0 0 3px var(--theme-background-base);

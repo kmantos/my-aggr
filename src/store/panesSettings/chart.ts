@@ -573,7 +573,7 @@ const mutations = {
   },
   SET_PRICE_SCALE(state, { id, priceScale }) {
     if (!priceScale) {
-      delete state.priceScales[id]
+      Vue.delete(state.priceScales, id)
       return
     }
 
@@ -584,7 +584,8 @@ const mutations = {
       }
     }
 
-    state.priceScales[id] = priceScale
+    // new scales too (ex: added by an indicator): reactive
+    Vue.set(state.priceScales, id, priceScale)
   },
   SET_BAR_SPACING(state, value) {
     state.barSpacing = value
