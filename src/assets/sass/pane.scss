@@ -324,6 +324,15 @@
           font-size: 1.125em;
         }
       }
+
+      // "Bigger chart headers": the cog a bit bigger still
+      #app.-large-headers & {
+        min-width: 2.5em;
+
+        i {
+          font-size: 1.375em;
+        }
+      }
     }
 
     &__logo {

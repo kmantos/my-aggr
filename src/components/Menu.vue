@@ -335,6 +335,16 @@ html.-calm {
       min-width: 3.25rem;
       height: 3.25rem;
     }
+
+    // "Bigger chart headers" (car screens): bigger still
+    #app.-large-headers & {
+      min-width: 4rem;
+      height: 4rem;
+
+      i {
+        font-size: 1.75rem;
+      }
+    }
   }
 }
 </style>
