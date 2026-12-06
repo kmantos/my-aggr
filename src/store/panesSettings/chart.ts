@@ -15,6 +15,7 @@ import {
   SeriesType
 } from 'lightweight-charts'
 import Vue from 'vue'
+import { overlaps, ScaleMargins, stackAtBottom } from '@/utils/priceScales'
 import { MutationTree, ActionTree, GetterTree, Module } from 'vuex'
 import { ModulesState } from '..'
 import merge from 'lodash.merge'
@@ -235,8 +236,30 @@ const actions = {
       }
     }
 
+    const movedScales = placeNewIndicator(state, indicator)
+
     commit('ADD_INDICATOR', indicator)
     commit('UPDATE_INDICATOR_DISPLAY_NAME', indicator.id)
+
+    for (const scaleId in movedScales) {
+      commit('SET_PRICE_SCALE', {
+        id: scaleId,
+        priceScale: {
+          ...state.priceScales[scaleId],
+          scaleMargins: movedScales[scaleId]
+        }
+      })
+    }
+
+    if (indicator.options.scaleMargins) {
+      commit('SET_PRICE_SCALE', {
+        id: indicator.options.priceScaleId,
+        priceScale: {
+          ...state.priceScales[indicator.options.priceScaleId],
+          scaleMargins: indicator.options.scaleMargins
+        }
+      })
+    }
 
     return indicator.id
   },
@@ -615,3 +638,52 @@ export default {
   actions,
   mutations
 } as Module<ChartPaneState, ModulesState>
+
+/**
+ * a new indicator gets its own price scale (draggable on its own), at the
+ * bottom of the chart when its default spot is taken: the scales in the way
+ * move up (see stackAtBottom). The candles' scale ("right") is left as is
+ */
+function placeNewIndicator(
+  state: ChartPaneState,
+  indicator
+): { [id: string]: ScaleMargins } {
+  const options = indicator.options
+  const scaleId = options.priceScaleId
+
+  if (scaleId === 'right') {
+    return {}
+  }
+
+  // scales in use, with their margins
+  const scales: { [id: string]: ScaleMargins } = {}
+
+  for (const id in state.indicators) {
+    const otherId =
+      state.indicators[id].options && state.indicators[id].options.priceScaleId
+    const priceScale = otherId && state.priceScales[otherId]
+
+    if (priceScale && priceScale.scaleMargins) {
+      scales[otherId] = priceScale.scaleMargins
+    }
+  }
+
+  if (scales[scaleId]) {
+    options.priceScaleId = indicator.id
+  }
+
+  const margins: ScaleMargins = options.scaleMargins || {
+    top: 0.84,
+    bottom: 0
+  }
+
+  if (!Object.keys(scales).some(id => overlaps(scales[id], margins))) {
+    return {}
+  }
+
+  const placement = stackAtBottom(scales, 1 - margins.top - margins.bottom)
+
+  options.scaleMargins = placement.margins
+
+  return placement.moved
+}

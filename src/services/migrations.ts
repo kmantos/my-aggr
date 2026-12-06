@@ -13,6 +13,7 @@ import defaultPanes from '@/store/defaultPanes.json'
 import { cleanPersistedState } from '@/utils/persistedState'
 import { growIntoFreeSpace } from '@/utils/grid'
 import { IS_CAR_BROWSER, isDesktopDevice } from '@/utils/constants'
+import { overlaps } from '@/utils/priceScales'
 
 export const databaseUpgrades = {
   0: (db: IDBPDatabase<any>) => {
@@ -1232,6 +1233,106 @@ export const workspaceUpgrades = {
         100,
         Math.max(0, settings.aggregationLength)
       )
+    }
+  },
+  52: (workspace: Workspace) => {
+    // volume and liquidations on the same / overlapping spot: liquidations
+    // keep the upper half, volume goes below on its own scale (each one
+    // draggable on its own)
+    const panes = workspace.states.panes && workspace.states.panes.panes
+
+    for (const paneId in panes || {}) {
+      const state = workspace.states[paneId]
+
+      if (!state || !state.indicators || !state.priceScales) {
+        continue
+      }
+
+      const indicators = Object.keys(state.indicators).map(
+        id => state.indicators[id]
+      )
+      const volume = indicators.find(
+        indicator =>
+          indicator && indicator.libraryId === 'volume' && indicator.options
+      )
+      const liquidations = indicators.find(
+        indicator =>
+          indicator &&
+          indicator.libraryId === 'liquidations' &&
+          indicator.options
+      )
+
+      if (!volume || !liquidations) {
+        continue
+      }
+
+      const getMargins = indicator => {
+        const priceScale = state.priceScales[indicator.options.priceScaleId]
+
+        return (
+          (priceScale && priceScale.scaleMargins) ||
+          indicator.options.scaleMargins
+        )
+      }
+
+      const liquidationsMargins = getMargins(liquidations)
+      const volumeMargins = getMargins(volume)
+      const shared =
+        volume.options.priceScaleId === liquidations.options.priceScaleId
+
+      if (
+        !liquidationsMargins ||
+        !volumeMargins ||
+        (!shared && !overlaps(liquidationsMargins, volumeMargins))
+      ) {
+        continue
+      }
+
+      const top = Math.min(liquidationsMargins.top, volumeMargins.top)
+      const bottom = Math.min(liquidationsMargins.bottom, volumeMargins.bottom)
+      const middle = Math.round(((top + 1 - bottom) / 2) * 100) / 100
+
+      let volumeScaleId = volume.options.priceScaleId
+
+      if (
+        shared ||
+        indicators.some(
+          indicator =>
+            indicator !== volume &&
+            indicator &&
+            indicator.options &&
+            indicator.options.priceScaleId === volumeScaleId
+        )
+      ) {
+        volumeScaleId = volume.id
+      }
+
+      const split = {
+        [liquidations.options.priceScaleId]: {
+          top,
+          bottom: Math.round((1 - middle) * 100) / 100
+        },
+        [volumeScaleId]: { top: middle, bottom }
+      }
+
+      volume.options.priceScaleId = volumeScaleId
+
+      for (const scaleId in split) {
+        state.priceScales[scaleId] = {
+          ...(state.priceScales[scaleId] || {}),
+          scaleMargins: split[scaleId]
+        }
+
+        for (const indicator of indicators) {
+          if (
+            indicator &&
+            indicator.options &&
+            indicator.options.priceScaleId === scaleId
+          ) {
+            indicator.options.scaleMargins = split[scaleId]
+          }
+        }
+      }
     }
   }
 }
