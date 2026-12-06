@@ -88,7 +88,7 @@
         class="pane-chart__latest"
         :style="{
           right: axis.right + 12 + 'px',
-          bottom: axis.time + 12 + 'px'
+          bottom: latestBottom
         }"
         title="Go to the latest candles"
         v-tippy="{ placement: 'left' }"
@@ -305,6 +305,17 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   get layouting() {
     this.refreshAxisSize()
     return (this.$store.state[this.paneId] as ChartPaneState).layouting
+  }
+
+  // go to latest button: above the time axis (and the header when it's at
+  // the bottom), 5% of the chart higher
+  get latestBottom() {
+    const settings = this.$store.state.settings
+    const header = settings.chartHeaderAtBottom
+      ? ` + ${1.375 * (settings.largeHeaders ? 1.5 : 1)}em`
+      : ''
+
+    return `calc(${this.axis.time + 12}px + 5%${header})`
   }
 
   get favoriteTimeframes() {
