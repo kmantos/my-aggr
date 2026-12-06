@@ -529,7 +529,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
     // right of the bar, left of it when too close to the price axis
     const gap = timeScale.options().barSpacing / 2 + 4
-    const flip = x + gap + 48 > width
+    const flip = x + gap + 56 > width
     const container = this.$refs.chartContainer as HTMLElement
 
     if (!container) {
@@ -925,7 +925,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   z-index: 2;
   transform: translateY(-50%);
   font-family: var(--font-numbers);
-  font-size: 0.75rem;
+  font-size: 0.875rem;
   font-weight: 600;
   line-height: 1;
   white-space: nowrap;
