@@ -102,13 +102,50 @@ export default class ChartIndicatorsSettings extends Vue {
     return this.$store.state[this.paneId] as ChartPaneState
   }
 
+  // the candles (price) can't be removed: not listed. The others from top
+  // to bottom of the chart (by their price scale), the ones drawn over the
+  // candles first
   get order(): string[] {
     const ids = Object.keys(this.paneState.indicators)
-    const order = (this.paneState.indicatorOrder || []).filter(
+    const saved = (this.paneState.indicatorOrder || []).filter(
       id => ids.indexOf(id) !== -1
     )
+    const order = saved
+      .concat(ids.filter(id => saved.indexOf(id) === -1))
+      .filter(id => !this.isPrice(id))
 
-    return order.concat(ids.filter(id => order.indexOf(id) === -1))
+    return order
+      .map((id, index) => ({ id, index, top: this.getScaleTop(id) }))
+      .sort((a, b) => a.top - b.top || a.index - b.index)
+      .map(item => item.id)
+  }
+
+  isPrice(id: string) {
+    const indicator = this.paneState.indicators[id]
+
+    return indicator.libraryId === 'price' || id === 'price'
+  }
+
+  getScaleId(id: string) {
+    const options = this.paneState.indicators[id].options as any
+
+    return (options && options.priceScaleId) || id
+  }
+
+  getMargins(id: string) {
+    const scaleId = this.getScaleId(id)
+    const priceScale = this.paneState.priceScales[scaleId]
+    const options = this.paneState.indicators[id].options as any
+
+    return (
+      (priceScale && priceScale.scaleMargins) ||
+      (options && options.scaleMargins) || { top: 0, bottom: 0 }
+    )
+  }
+
+  // over the candles: first
+  getScaleTop(id: string) {
+    return this.getScaleId(id) === 'right' ? -1 : this.getMargins(id).top
   }
 
   get errors() {
@@ -127,10 +164,71 @@ export default class ChartIndicatorsSettings extends Vue {
     return !options || options.visible !== false
   }
 
+  /**
+   * up / down: the indicator and its neighbor swap places on the chart (each
+   * keeps its size, see the borders to drag when the layout is unlocked)
+   */
   move(id: string, position: number) {
-    this.$store.commit(this.paneId + '/UPDATE_INDICATOR_ORDER', {
-      id,
-      position
+    const order = this.order
+    const otherId = order[position]
+
+    if (!otherId) {
+      return
+    }
+
+    const scaleId = this.getScaleId(id)
+    const otherScaleId = this.getScaleId(otherId)
+
+    if (
+      scaleId === otherScaleId ||
+      scaleId === 'right' ||
+      otherScaleId === 'right'
+    ) {
+      // same spot: only the list order
+      this.$store.commit(this.paneId + '/UPDATE_INDICATOR_ORDER', {
+        id,
+        position: this.paneState.indicatorOrder.indexOf(otherId)
+      })
+      return
+    }
+
+    const [upperId, lowerId] =
+      position < order.indexOf(id)
+        ? [otherScaleId, scaleId]
+        : [scaleId, otherScaleId]
+    const upper = this.paneState.priceScales[upperId]
+    const lower = this.paneState.priceScales[lowerId]
+
+    if (!upper || !upper.scaleMargins || !lower || !lower.scaleMargins) {
+      return
+    }
+
+    const round = (value: number) => Math.round(value * 100) / 100
+    const start = upper.scaleMargins.top
+    const end = 1 - lower.scaleMargins.bottom
+    const upperSize = 1 - upper.scaleMargins.top - upper.scaleMargins.bottom
+    const lowerSize = 1 - lower.scaleMargins.top - lower.scaleMargins.bottom
+
+    // the lower one goes to the top of the pair, the upper one to the bottom
+    this.$store.commit(this.paneId + '/SET_PRICE_SCALE', {
+      id: lowerId,
+      priceScale: {
+        ...lower,
+        scaleMargins: {
+          top: round(start),
+          bottom: round(1 - start - lowerSize)
+        }
+      }
+    })
+    this.$store.commit(this.paneId + '/SET_PRICE_SCALE', {
+      id: upperId,
+      priceScale: {
+        ...upper,
+        scaleMargins: {
+          top: round(end - upperSize),
+          bottom: round(1 - end)
+        }
+      }
     })
   }
 
