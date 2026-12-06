@@ -107,6 +107,16 @@
         </svg>
       </button>
     </transition>
+    <!-- liquidations of the live candle ($, longs + shorts), right of its
+    liquidations bar -->
+    <div
+      v-if="hasData && liqLabel"
+      class="pane-chart__liq-label"
+      :class="{ '-left': liqLabel.flip }"
+      :style="{ left: liqLabel.left + 'px', top: liqLabel.top + 'px' }"
+    >
+      {{ liqLabel.text }}
+    </div>
     <!-- corner of the axes: same as double clicking the price axis, colored
     while the chart is auto scaled -->
     <div
@@ -255,6 +265,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   scrolledBack = false
   autoScaled = true
   private axesInterval: number
+  private liqInterval: number
+
+  // live candle liquidations label (null: none / off screen)
+  liqLabel: { text: string; left: number; top: number; flip: boolean } = null
   private axesFrame: number
   // refit the chart whenever the pane's size changes, whatever the cause
   private sizeObserver: ResizeObserver
@@ -345,6 +359,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       })
     }
     this.axesInterval = window.setInterval(() => this.refreshAxesState(), 2000)
+    this.liqInterval = window.setInterval(() => this.refreshLiqLabel(), 250)
 
     if (typeof ResizeObserver !== 'undefined') {
       this.sizeObserver = new ResizeObserver(this.onSizeObserved)
@@ -365,6 +380,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     clearInterval(this.axesInterval)
+    clearInterval(this.liqInterval)
     cancelAnimationFrame(this.axesFrame)
     cancelAnimationFrame(this.sizeFrame)
 
@@ -434,6 +450,85 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   ) {
     if (paneId === this.paneId) {
       this.chart.setZoom(zoom, scrollToLatest)
+    }
+  }
+
+  /**
+   * $ liquidated on the live candle (longs + shorts), next to its bar of the
+   * liquidations indicator (hidden while none, or the bar is off screen)
+   */
+  refreshLiqLabel() {
+    const label = this.getLiqLabel()
+
+    if (
+      label === this.liqLabel ||
+      (label &&
+        this.liqLabel &&
+        label.text === this.liqLabel.text &&
+        label.left === this.liqLabel.left &&
+        label.top === this.liqLabel.top &&
+        label.flip === this.liqLabel.flip)
+    ) {
+      return
+    }
+
+    this.liqLabel = label
+  }
+
+  getLiqLabel() {
+    const chart = this.chart
+    const renderer = chart && chart.activeRenderer
+
+    if (!renderer || !chart.chartInstance) {
+      return null
+    }
+
+    const indicator = chart.loadedIndicators.find(
+      indicator =>
+        indicator.libraryId === 'liquidations' ||
+        indicator.id === 'liquidations'
+    )
+    const api = indicator && indicator.apis[0]
+
+    if (!api || api.options().visible === false) {
+      return null
+    }
+
+    const shorts = renderer.bar.lbuy || 0
+    const longs = renderer.bar.lsell || 0
+
+    if (shorts + longs <= 0) {
+      return null
+    }
+
+    const timeScale = chart.chartInstance.timeScale()
+    const x = timeScale.timeToCoordinate(
+      (renderer.timestamp + (chart.timezoneOffset || 0)) as any
+    )
+    const up = api.priceToCoordinate(shorts)
+    const down = api.priceToCoordinate(-longs)
+
+    if (x === null || up === null || down === null) {
+      return null
+    }
+
+    const width = timeScale.width()
+
+    if (x < 0 || x > width) {
+      return null
+    }
+
+    // right of the bar, left of it when too close to the price axis
+    const gap = timeScale.options().barSpacing / 2 + 4
+    const flip = x + gap + 48 > width
+    const container = this.$refs.chartContainer as HTMLElement
+    const offset = container ? container.offsetTop : 0
+
+    return {
+      text: '$' + formatAmount(shorts + longs),
+      left: Math.round(this.axis.left + x + (flip ? -gap : gap)),
+      top: Math.round(offset + (up + down) / 2),
+      flip
     }
   }
 
@@ -801,6 +896,27 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   .pane-chart:hover & {
     opacity: 1;
+  }
+}
+
+// live candle liquidations, next to its bar
+.pane-chart__liq-label {
+  position: absolute;
+  z-index: 2;
+  transform: translateY(-50%);
+  font-family: var(--font-numbers);
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--theme-color-base);
+  text-shadow:
+    0 0 3px var(--theme-background-base),
+    0 0 3px var(--theme-background-base);
+  pointer-events: none;
+
+  &.-left {
+    transform: translate(-100%, -50%);
   }
 }
 
