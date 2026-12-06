@@ -14,6 +14,7 @@
       v-for="edge of edges"
       :key="edge.key"
       class="chart-scale-edges__zone"
+      :class="edgeClasses(edge)"
       :style="{ top: edge.position * 100 + '%' }"
       @pointerenter="hovered = edge.key"
       @pointerleave="hovered = null"
@@ -22,7 +23,7 @@
     <div
       v-if="activeEdge"
       class="chart-scale-edges__line"
-      :class="{ '-visible': !!hovered || !!dragged }"
+      :class="[edgeClasses(activeEdge), { '-visible': !!hovered || !!dragged }]"
       :style="{ top: activeEdge.position * 100 + '%' }"
     ></div>
     <div v-if="dragged" class="chart-scale-edges__size">
@@ -98,8 +99,8 @@ export default class ScaleEdges extends Vue {
   }
 
   // one edge per border line, shared by the scales touching it (ex: the
-  // bottom of the candles and the top of the volume); not the area's own
-  // top and bottom
+  // bottom of the candles and the top of the volume), the area's own top
+  // and bottom too (a scale taking it all, 100%)
   get edges(): ScaleEdge[] {
     const edges: ScaleEdge[] = []
 
@@ -113,13 +114,12 @@ export default class ScaleEdges extends Vue {
       for (const side of ['top', 'bottom'] as const) {
         const position = side === 'top' ? margins.top : 1 - margins.bottom
 
-        if (position <= 0.005 || position >= 0.995) {
-          continue
-        }
-
-        // nearly touching (ex: candles end at 74%, volume starts at 75%)
+        // nearly touching (ex: candles end at 74%, volume starts at 75%);
+        // not both sides of one scale (squeezed to 0%: they come apart)
         const shared = edges.find(
-          edge => Math.abs(edge.position - position) <= 0.02
+          edge =>
+            Math.abs(edge.position - position) <= 0.02 &&
+            !edge.members.some(member => member.id === id)
         )
 
         if (shared) {
@@ -134,7 +134,11 @@ export default class ScaleEdges extends Vue {
       }
     }
 
-    return edges
+    // a scale squeezed below the minimum size can't move its lone border
+    return edges.filter(edge => {
+      const limits = this.getLimits(edge)
+      return limits.max - limits.min > 0.001
+    })
   }
 
   get activeEdge() {
@@ -165,6 +169,14 @@ export default class ScaleEdges extends Vue {
   }
 
   // the edge can move between the other borders of its scales
+  // at the very top / bottom of the area: grab zone and line kept inside
+  edgeClasses(edge: ScaleEdge) {
+    return {
+      '-start': edge.position <= 0.01,
+      '-end': edge.position >= 0.99
+    }
+  }
+
   getLimits(edge: ScaleEdge) {
     let min = 0
     let max = 1
@@ -179,7 +191,7 @@ export default class ScaleEdges extends Vue {
       }
     }
 
-    return { min, max }
+    return { min: Math.max(0, min), max: Math.min(1, max) }
   }
 
   startDrag(event: PointerEvent, edge: ScaleEdge) {
@@ -315,6 +327,18 @@ export default class ScaleEdges extends Vue {
       height: 24px;
       margin-top: -12px;
     }
+
+    &.-start {
+      margin-top: 0;
+    }
+
+    &.-end {
+      margin-top: -16px;
+
+      @media (pointer: coarse) {
+        margin-top: -24px;
+      }
+    }
   }
 
   // the hovered / dragged border, teal (like the borders between charts)
@@ -329,6 +353,14 @@ export default class ScaleEdges extends Vue {
     box-shadow: 0 0 0.5rem var(--theme-accent-base);
     opacity: 0;
     transition: opacity 0.2s ease-out;
+
+    &.-start {
+      margin-top: 0;
+    }
+
+    &.-end {
+      margin-top: -3px;
+    }
 
     &.-visible {
       opacity: 1;
