@@ -1,7 +1,7 @@
 <template>
   <grid-layout
     ref="grid"
-    :class="{ '-resizing': !!borderDrag }"
+    :class="{ '-resizing': !!borderDrag, '-locked': !unlocked }"
     :layout="layout"
     :col-num="cols"
     :max-rows="cols"

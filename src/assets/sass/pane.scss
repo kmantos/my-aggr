@@ -216,6 +216,11 @@
     width: 100%;
     cursor: move;
     pointer-events: none;
+
+    // layout locked: the panes can't be dragged
+    .vue-grid-layout.-locked & {
+      cursor: default;
+    }
     transition: background-color 0.15s;
 
     // thin frosted bar, always visible
