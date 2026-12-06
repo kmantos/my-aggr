@@ -281,7 +281,7 @@ export function getChartBarSpacingOptions(paneId, chartWidth: number) {
   return {
     timeScale: {
       barSpacing: barSpacing,
-      rightOffset: Math.ceil((chartWidth * 0.05) / barSpacing)
+      rightOffset: Math.ceil((chartWidth * 0.1) / barSpacing)
     }
   }
 }

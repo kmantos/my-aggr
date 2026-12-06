@@ -2915,7 +2915,7 @@ export default class Chart {
       timeScale.applyOptions({
         barSpacing,
         rightOffset: Math.ceil(
-          (this.chartElement.clientWidth * 0.05) / barSpacing
+          (this.chartElement.clientWidth * 0.1) / barSpacing
         )
       })
       timeScale.scrollToRealTime()
@@ -3054,7 +3054,7 @@ export default class Chart {
         timeScale: {
           visible: false,
           barSpacing: 4,
-          rightOffset: Math.ceil((840 * 0.05) / 4)
+          rightOffset: Math.ceil((840 * 0.1) / 4)
         },
         rightPriceScale: {
           visible: false
