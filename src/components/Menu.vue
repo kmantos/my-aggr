@@ -11,17 +11,6 @@
     <div ref="bar" class="action-bar" @click.capture="releaseTooltips">
       <button
         type="button"
-        class="action-bar__item -label"
-        :class="{ '-full': isFull }"
-        title="Add a chart"
-        v-tippy="{ placement: 'top', touch: false }"
-        @click="addChart"
-      >
-        <i class="icon-plus"></i>
-        <span>Chart</span>
-      </button>
-      <button
-        type="button"
         class="action-bar__item"
         :title="isFullscreen ? 'Exit fullscreen' : 'Fullscreen'"
         v-tippy="{ placement: 'top', touch: false }"
@@ -44,8 +33,6 @@
 
 <script lang="ts">
 import dialogService from '@/services/dialogService'
-import { PaneType } from '@/store/panes'
-import { getMaxCharts } from '@/utils/constants'
 import { Component, Vue } from 'vue-property-decorator'
 import SettingsDialog from './settings/SettingsDialog.vue'
 
@@ -251,15 +238,6 @@ export default class Menu extends Vue {
 
     this.wakeUp()
   }
-
-  // as many charts as the screen takes (the button says why on click)
-  get isFull() {
-    return Object.keys(this.$store.state.panes.panes).length >= getMaxCharts()
-  }
-
-  addChart() {
-    this.$store.dispatch('panes/addPane', { type: PaneType.chart })
-  }
 }
 </script>
 
@@ -332,8 +310,8 @@ html.-calm {
     align-items: center;
     justify-content: center;
     gap: var(--space-2);
-    min-width: 2.25rem;
-    height: 2.25rem;
+    min-width: 2.75rem;
+    height: 2.75rem;
     padding: 0 var(--space-2);
     border-radius: 999px;
     color: var(--theme-color-base);
@@ -345,32 +323,17 @@ html.-calm {
       color 0.15s;
 
     i {
-      font-size: 1rem;
+      font-size: 1.25rem;
     }
 
-    &.-label {
-      padding: 0 var(--space-3) 0 var(--space-2);
-      background-color: var(--theme-accent-base);
-      color: var(--theme-accent-color);
-
-      &:hover {
-        background-color: var(--theme-accent-100);
-      }
-
-      // no room for another chart (a click says so)
-      &.-full {
-        opacity: 0.45;
-      }
-    }
-
-    &:not(.-label):hover {
+    &:hover {
       background-color: var(--theme-color-o10);
     }
 
     // bigger touch targets on phones / car screens
     @media (pointer: coarse) {
-      min-width: 2.75rem;
-      height: 2.75rem;
+      min-width: 3.25rem;
+      height: 3.25rem;
     }
   }
 }

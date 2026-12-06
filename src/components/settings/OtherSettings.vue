@@ -33,7 +33,7 @@
           Move header to bottom
           <i
             class="icon-info ml8 info-tap"
-            title="The chart headers move right above the time axis, the + Chart and settings bar moves to the top right (car screens)"
+            title="The chart headers move right above the time axis, the fullscreen and settings bar moves to the top right (car screens)"
             v-tippy
             @click.stop.prevent
           ></i>

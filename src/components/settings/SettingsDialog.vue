@@ -126,6 +126,23 @@
 
     <div v-if="tab === 'general'" class="settings-tab">
       <div class="settings-section">
+        <div class="settings-section__title">Charts</div>
+        <div class="form-group d-flex settings-charts">
+          <button
+            type="button"
+            class="btn"
+            :class="{ '-full': chartsFull }"
+            @click="addChart"
+          >
+            <i class="icon-plus mr8"></i>
+            Add a chart
+          </button>
+          <span class="text-color-50 ml16">
+            {{ chartsCount }} of {{ maxCharts }}
+          </span>
+        </div>
+      </div>
+      <div class="settings-section">
         <div class="settings-section__title">Sound</div>
         <audio-settings />
       </div>
@@ -167,6 +184,8 @@ import importService from '@/services/importService'
 import workspacesService from '@/services/workspacesService'
 
 import DialogMixin from '@/mixins/dialogMixin'
+import { PaneType } from '@/store/panes'
+import { getMaxCharts } from '@/utils/constants'
 
 export default {
   mixins: [DialogMixin],
@@ -197,6 +216,19 @@ export default {
 
     buildDate() {
       return this.$store.state.app.buildDate
+    },
+
+    chartsCount() {
+      return Object.keys(this.$store.state.panes.panes).length
+    },
+
+    maxCharts() {
+      return getMaxCharts()
+    },
+
+    // no room for another chart (a click says why)
+    chartsFull() {
+      return this.chartsCount >= this.maxCharts
     }
   },
 
@@ -205,6 +237,10 @@ export default {
   },
 
   methods: {
+    addChart() {
+      this.$store.dispatch('panes/addPane', { type: PaneType.chart })
+    },
+
     async getWorkspaces() {
       const workspaces = (await workspacesService.getWorkspaces()).sort(
         (a, b) => b.updatedAt - a.updatedAt
@@ -376,6 +412,15 @@ export default {
 <style lang="scss">
 .settings-tab {
   padding: 1rem;
+}
+
+.settings-charts {
+  align-items: center;
+
+  // no room for another chart (a click says why)
+  .btn.-full {
+    opacity: 0.45;
+  }
 }
 
 .settings-footer__version {
