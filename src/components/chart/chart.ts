@@ -1796,27 +1796,49 @@ export default class Chart {
    * above it here
    */
   toChartMargins(margins: { top: number; bottom: number }) {
-    if (!margins || !isHeaderAtBottom()) {
+    if (!margins) {
       return margins
     }
 
-    const zoom = store.state.panes.panes[this.paneId].zoom || 1
-    // footer: over the bottom of the candles area (above the time axis)
-    const height =
-      this.chartElement.parentElement.clientHeight -
-      (this.chartInstance ? this.chartInstance.timeScale().height() || 0 : 0)
+    const timeScaleHeight = this.chartInstance
+      ? this.chartInstance.timeScale().height() || 0
+      : 0
+    let result = margins
 
-    if (height <= 0) {
-      return margins
+    if (isHeaderAtBottom()) {
+      const zoom = store.state.panes.panes[this.paneId].zoom || 1
+      // footer: over the bottom of the candles area (above the time axis)
+      const height =
+        this.chartElement.parentElement.clientHeight - timeScaleHeight
+
+      if (height > 0) {
+        // same header height as refreshChartDimensions
+        const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
+
+        result = {
+          top: margins.top * (1 - header),
+          bottom: header + margins.bottom * (1 - header)
+        }
+      }
     }
 
-    // same header height as refreshChartDimensions
-    const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
+    // a scale touching the top / bottom of the chart: room for half of its
+    // last value label (centered on the value), else cut by the edge
+    const paneHeight = this.chartElement.clientHeight - timeScaleHeight
 
-    return {
-      top: margins.top * (1 - header),
-      bottom: header + margins.bottom * (1 - header)
+    if (paneHeight > 0) {
+      const fontSize = this.chartInstance
+        ? this.chartInstance.options().layout.fontSize
+        : 12
+      const edge = Math.min(0.2, (fontSize * 0.75) / paneHeight)
+
+      result = {
+        top: Math.max(result.top, edge),
+        bottom: Math.max(result.bottom, edge)
+      }
     }
+
+    return result
   }
 
   refreshAllPriceScales() {
