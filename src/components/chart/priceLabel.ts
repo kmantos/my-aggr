@@ -376,17 +376,19 @@ export default class PriceLabel {
           apis[scaleId] = api
         }
 
+        // histograms drawn downward (ex: longs liquidated): their amount
+        const amount =
+          api.seriesType() === 'Histogram' ? Math.abs(value) : value
+        const isVolume =
+          indicator.libraryId === 'volume' || indicator.id === 'volume'
+
         scales[scaleId].push({
           key: indicator.id + ':' + i,
-          // histograms drawn downward (ex: longs liquidated): their amount
-          text: api
-            .priceFormatter()
-            .format(
-              seriesOptions.type === 'Histogram' ||
-                api.seriesType() === 'Histogram'
-                ? Math.abs(value)
-                : value
-            ),
+          // volume in millions: whole millions (34M)
+          text:
+            isVolume && Math.abs(amount) >= 1e6
+              ? Math.round(amount / 1e6) + 'M'
+              : api.priceFormatter().format(amount),
           color:
             bar.color ||
             seriesOptions.color ||
