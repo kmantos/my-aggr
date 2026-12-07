@@ -22,15 +22,19 @@ class AggregatorService extends EventEmitter {
     markets: string[]
   }
 
-  // markets still connecting at page load (the chart loader waits for them)
-  connecting = true
+  // markets connecting at page load (the chart loader waits for them):
+  // true before any progress, then { connected, total }, false once done
+  connecting: boolean | { connected: number; total: number } = true
 
   constructor() {
     super()
 
-    this.on('connecting', (connecting: boolean) => {
-      this.connecting = connecting
-    })
+    this.on(
+      'connecting',
+      (connecting: { connected: number; total: number } | false) => {
+        this.connecting = connecting
+      }
+    )
 
     this.worker = aggregatorWorkerInstance
 

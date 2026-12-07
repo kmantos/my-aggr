@@ -167,31 +167,53 @@
       </div>
       <!-- the logo draws itself in teal, then undraws from its end, over and
       over until the candles arrive -->
-      <svg
-        class="pane-chart__loader"
-        viewBox="0 0 64 64"
-        role="img"
-        aria-label="Loading"
-      >
-        <rect width="64" height="64" rx="14" class="-tile" />
-        <path class="-track" d="M45.5 20.5A17 17 0 1 0 45.5 43.5" />
-        <rect class="-track-bar" x="27" y="29" width="5" height="10" rx="1.5" />
-        <rect class="-track-bar" x="35" y="24" width="5" height="15" rx="1.5" />
-        <path
-          class="-arc"
-          d="M45.5 20.5A17 17 0 1 0 45.5 43.5"
-          pathLength="100"
-        />
-        <rect class="-bar" x="27" y="29" width="5" height="10" rx="1.5" />
-        <rect
-          class="-bar -second"
-          x="35"
-          y="24"
-          width="5"
-          height="15"
-          rx="1.5"
-        />
-      </svg>
+      <div class="pane-chart__loader">
+        <svg
+          class="pane-chart__loader-logo"
+          viewBox="0 0 64 64"
+          role="img"
+          aria-label="Loading"
+        >
+          <rect width="64" height="64" rx="14" class="-tile" />
+          <path class="-track" d="M45.5 20.5A17 17 0 1 0 45.5 43.5" />
+          <rect
+            class="-track-bar"
+            x="27"
+            y="29"
+            width="5"
+            height="10"
+            rx="1.5"
+          />
+          <rect
+            class="-track-bar"
+            x="35"
+            y="24"
+            width="5"
+            height="15"
+            rx="1.5"
+          />
+          <path
+            class="-arc"
+            d="M45.5 20.5A17 17 0 1 0 45.5 43.5"
+            pathLength="100"
+          />
+          <rect class="-bar" x="27" y="29" width="5" height="10" rx="1.5" />
+          <rect
+            class="-bar -second"
+            x="35"
+            y="24"
+            width="5"
+            height="15"
+            rx="1.5"
+          />
+        </svg>
+        <div
+          v-if="connecting && connecting !== true"
+          class="pane-chart__loader-text"
+        >
+          Connecting {{ connecting.connected }}/{{ connecting.total }}
+        </div>
+      </div>
     </div>
   </div>
 </template>
@@ -275,7 +297,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // history still loading (the first bars are there, not the whole chart)
   filling = false
   // page load: markets still connecting (success or failure pending)
-  connecting = aggregatorService.connecting
+  connecting: boolean | { connected: number; total: number } =
+    aggregatorService.connecting
 
   // placeholder candles while loading (fixed gentle path, gray)
   skeletonCandles = getSkeletonCandles()
@@ -600,10 +623,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.chart.onAlert(alertEvent)
   }
 
-  onConnecting(connecting: boolean) {
+  onConnecting(connecting: { connected: number; total: number } | false) {
     // loader only for the first connection round, not later market changes
-    if (!connecting) {
-      this.connecting = false
+    if (this.connecting) {
+      this.connecting = connecting
     }
   }
 
@@ -782,14 +805,31 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
 // logo loader in the middle of the skeleton: the C traces in teal, then
 // retraces from its end, the bars grow and shrink with it
+// logo with the connection progress under it, centered on the chart
 .pane-chart__loader {
   position: absolute;
-  left: 50%;
-  top: 50%;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  pointer-events: none;
+}
+
+.pane-chart__loader-text {
+  color: var(--theme-color-200);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.pane-chart__loader-logo {
+  flex-shrink: 1;
+  min-height: 0;
   width: min(9rem, 40%);
   max-height: 60%;
   aspect-ratio: 1;
-  transform: translate(-50%, -50%);
 
   .-tile {
     fill: #0f131f;
@@ -815,7 +855,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     // gap past the path end: no dot at the bottom end
     stroke-dasharray: 100 200;
     stroke-dashoffset: 100;
-    animation: pane-chart-loader-arc 1.2s ease-in-out infinite alternate,
+    animation:
+      pane-chart-loader-arc 1.2s ease-in-out infinite alternate,
       pane-chart-loader-cap 1.2s linear infinite alternate;
   }
 

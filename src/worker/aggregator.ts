@@ -36,7 +36,9 @@ class Aggregator {
   private connectingTimeout: number
   private connectingGaveUp = false
   // markets still connecting (no success or failure yet), told to the page
-  private connectingState: boolean
+  private connectingState: string
+  // page load round: its progress shows under the chart loader, not a notice
+  private firstRoundDone = false
   private disconnectedExchanges = new Set<string>()
   private disconnectedNoticeTimeout: number
   // exchanges reconnecting after the page came back (progress notice)
@@ -456,7 +458,9 @@ class Aggregator {
 
     this.connectionChange = 0
 
-    this.postConnecting(!!missing.length && !this.connectingGaveUp)
+    this.postConnecting(
+      missing.length && !this.connectingGaveUp ? { connected, total } : false
+    )
 
     if (!missing.length) {
       clearTimeout(this.connectingTimeout)
@@ -485,15 +489,17 @@ class Aggregator {
       return
     }
 
-    this.ctx.postMessage({
-      op: 'notice',
-      data: {
-        id: 'connections',
-        update: true,
-        timeout: 0,
-        title: `Connecting ${connected}/${total}`
-      }
-    })
+    if (this.firstRoundDone) {
+      this.ctx.postMessage({
+        op: 'notice',
+        data: {
+          id: 'connections',
+          update: true,
+          timeout: 0,
+          title: `Connecting ${connected}/${total}`
+        }
+      })
+    }
 
     if (!this.connectingTimeout) {
       this.connectingTimeout = setTimeout(
@@ -504,15 +510,21 @@ class Aggregator {
   }
 
   /**
-   * true while markets are connecting, false once every market connected or
-   * the 20s limit gave up on the rest (the chart loader waits for it)
+   * progress while markets are connecting, false once every market connected
+   * or the 20s limit gave up on the rest (the chart loader waits for it)
    */
-  postConnecting(connecting: boolean) {
-    if (this.connectingState === connecting) {
+  postConnecting(connecting: { connected: number; total: number } | false) {
+    const state = JSON.stringify(connecting)
+
+    if (this.connectingState === state) {
       return
     }
 
-    this.connectingState = connecting
+    this.connectingState = state
+
+    if (!connecting) {
+      this.firstRoundDone = true
+    }
 
     this.ctx.postMessage({ op: 'connecting', data: connecting })
   }
