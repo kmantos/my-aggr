@@ -158,6 +158,11 @@ export default class Chart {
   // skeleton in Chart.vue until the first bars are drawn
   hasData = false
   onDataChange: (hasData: boolean) => void = null
+  // first history being fetched (until the chart's visible range is filled):
+  // loader in Chart.vue
+  filling = false
+  onFillingChange: (filling: boolean) => void = null
+  private fillingTimeout: number
   hasReachedEnd = false
   isPrepending = false
   isSyncingCrosshair = false
@@ -2049,6 +2054,26 @@ export default class Chart {
    * replace whole chart with a set of computed series bars
    * @param {Bar[]} seriesData Lightweight Charts formated series
    */
+  setFilling(filling: boolean) {
+    clearTimeout(this.fillingTimeout)
+
+    // never stuck (slow / silent exchange)
+    if (filling) {
+      this.fillingTimeout = window.setTimeout(
+        () => this.setFilling(false),
+        20000
+      )
+    }
+
+    if (this.filling !== filling) {
+      this.filling = filling
+
+      if (this.onFillingChange) {
+        this.onFillingChange(filling)
+      }
+    }
+  }
+
   setHasData(hasData: boolean) {
     if (this.hasData !== hasData) {
       this.hasData = hasData
@@ -2607,7 +2632,12 @@ export default class Chart {
     const alreadyHasData =
       this.chartCache.cacheRange && this.chartCache.cacheRange.from
 
+    if (!range && !alreadyHasData) {
+      this.setFilling(true)
+    }
+
     if (!this.historicalMarkets.length) {
+      this.setFilling(false)
       return
     }
 
@@ -2615,6 +2645,7 @@ export default class Chart {
 
     if (!timeframe) {
       this.hasReachedEnd = true
+      this.setFilling(false)
       return
     }
 
@@ -2622,6 +2653,7 @@ export default class Chart {
     if (
       !historicalService.supportsTimeframe(timeframe, this.historicalMarkets)
     ) {
+      this.setFilling(false)
       return
     }
 
@@ -2848,8 +2880,26 @@ export default class Chart {
   }
 
   async fetchMore(visibleLogicalRange) {
-    if (this.isLoading || this.hasReachedEnd || !visibleLogicalRange) {
+    if (this.isLoading) {
       return
+    }
+
+    // the visible range is covered by bars (or no more history): loader off
+    if ((await this.fetchMoreBars(visibleLogicalRange)) === 'filled') {
+      this.setFilling(false)
+    }
+  }
+
+  /**
+   * older bars when the visible range goes past the loaded ones
+   * @returns 'filled' when the visible range needs no more bars,
+   * 'skipped' when this range was already asked for, 'fetched' otherwise
+   */
+  private async fetchMoreBars(
+    visibleLogicalRange
+  ): Promise<'filled' | 'skipped' | 'fetched'> {
+    if (this.hasReachedEnd || !visibleLogicalRange) {
+      return 'filled'
     }
 
     const logicalRangeId = `${visibleLogicalRange.from},${visibleLogicalRange.to}`
@@ -2858,14 +2908,14 @@ export default class Chart {
       visibleLogicalRange.from > 0 &&
       this.activeRenderer.length > this.activeRenderer.minLength
     ) {
-      return
+      return 'filled'
     }
 
     if (
       this.previousLogicalRange &&
       this.previousLogicalRange === logicalRangeId
     ) {
-      return
+      return 'skipped'
     }
 
     this.previousLogicalRange = logicalRangeId
@@ -2890,7 +2940,7 @@ export default class Chart {
       ) + 1
 
     if (!barsToLoad) {
-      return
+      return 'filled'
     }
 
     const rangeToFetch = {
@@ -2901,6 +2951,8 @@ export default class Chart {
     }
 
     await this.fetch(rangeToFetch)
+
+    return 'fetched'
   }
 
   /**

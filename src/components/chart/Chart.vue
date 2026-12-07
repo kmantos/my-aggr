@@ -129,7 +129,11 @@
     <!-- live trades like a stream chat, always on (chart settings > Stream),
     hover / tap it for the history -->
     <chart-trades-stream :pane-id="paneId" />
-    <div v-if="!hasData" class="pane-chart__skeleton">
+    <div
+      v-if="!hasData || filling || connecting"
+      class="pane-chart__skeleton"
+      :class="{ '-filling': hasData }"
+    >
       <div class="skeleton pane-chart__skeleton-plot">
         <div class="pane-chart__skeleton-candles">
           <div
@@ -268,6 +272,10 @@ function getSkeletonCandles(count = 32) {
 export default class ChartComponent extends Mixins(PaneMixin) {
   // skeleton until the first bars
   hasData = false
+  // history still loading (the first bars are there, not the whole chart)
+  filling = false
+  // page load: markets still connecting (success or failure pending)
+  connecting = aggregatorService.connecting
 
   // placeholder candles while loading (fixed gentle path, gray)
   skeletonCandles = getSkeletonCandles()
@@ -372,6 +380,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       }
     }
     this.hasData = this.chart.hasData
+    this.chart.onFillingChange = filling => {
+      this.filling = filling
+    }
+    this.filling = this.chart.filling
 
     this.bindAggregator()
 
@@ -588,12 +600,21 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.chart.onAlert(alertEvent)
   }
 
+  onConnecting(connecting: boolean) {
+    // loader only for the first connection round, not later market changes
+    if (!connecting) {
+      this.connecting = false
+    }
+  }
+
   bindAggregator() {
+    aggregatorService.on('connecting', this.onConnecting)
     aggregatorService.on('trades', this.onTrades)
     aggregatorService.on('alert', this.onAlert)
   }
 
   unbindAggregator() {
+    aggregatorService.off('connecting', this.onConnecting)
     aggregatorService.off('trades', this.onTrades)
     aggregatorService.off('alert', this.onAlert)
   }
@@ -765,8 +786,9 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   position: absolute;
   left: 50%;
   top: 50%;
-  width: 4.5rem;
-  height: 4.5rem;
+  width: min(9rem, 40%);
+  max-height: 60%;
+  aspect-ratio: 1;
   transform: translate(-50%, -50%);
 
   .-tile {
@@ -833,6 +855,13 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 .pane-chart__skeleton {
   position: absolute;
   inset: 2.5em 0.75em 0.75em 0.75em;
+
+  // the first bars are drawn but not the history: covers them
+  &.-filling {
+    inset: 0;
+    padding: 2.5em 0.75em 0.75em 0.75em;
+    background-color: var(--theme-background-base);
+  }
   display: grid;
   grid-template-columns: 1fr 3.5em;
   grid-template-rows: 1fr 0.75em;

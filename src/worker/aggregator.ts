@@ -35,6 +35,8 @@ class Aggregator {
   private expectedMarkets = new Set<string>()
   private connectingTimeout: number
   private connectingGaveUp = false
+  // markets still connecting (no success or failure yet), told to the page
+  private connectingState: boolean
   private disconnectedExchanges = new Set<string>()
   private disconnectedNoticeTimeout: number
   // exchanges reconnecting after the page came back (progress notice)
@@ -454,6 +456,8 @@ class Aggregator {
 
     this.connectionChange = 0
 
+    this.postConnecting(!!missing.length && !this.connectingGaveUp)
+
     if (!missing.length) {
       clearTimeout(this.connectingTimeout)
       this.connectingTimeout = null
@@ -499,6 +503,20 @@ class Aggregator {
     }
   }
 
+  /**
+   * true while markets are connecting, false once every market connected or
+   * the 20s limit gave up on the rest (the chart loader waits for it)
+   */
+  postConnecting(connecting: boolean) {
+    if (this.connectingState === connecting) {
+      return
+    }
+
+    this.connectingState = connecting
+
+    this.ctx.postMessage({ op: 'connecting', data: connecting })
+  }
+
   endConnecting() {
     this.connectingTimeout = null
 
@@ -510,6 +528,7 @@ class Aggregator {
     }
 
     this.connectingGaveUp = true
+    this.postConnecting(false)
 
     // failed markets by exchange: "KRAKEN (2), BITMEX"
     const byExchange = missing.reduce((output, market) => {
@@ -604,6 +623,9 @@ class Aggregator {
     this.connectingGaveUp = false
     clearTimeout(this.connectingTimeout)
     this.connectingTimeout = null
+
+    // starts the 20s limit now, even if no market ever answers
+    this.refreshConnectionsNotice()
 
     const marketsByExchange = markets.reduce((output, market) => {
       const [exchangeId, pair] = parseMarket(market)
