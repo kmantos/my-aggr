@@ -458,6 +458,9 @@ class Aggregator {
 
     this.connectionChange = 0
 
+    // page load round: the chart loader showed the progress, no notice
+    const firstRound = !this.firstRoundDone
+
     this.postConnecting(
       missing.length && !this.connectingGaveUp ? { connected, total } : false
     )
@@ -467,7 +470,7 @@ class Aggregator {
       this.connectingTimeout = null
       this.connectingGaveUp = false
 
-      if (!change) {
+      if (!change || firstRound) {
         return
       }
 
