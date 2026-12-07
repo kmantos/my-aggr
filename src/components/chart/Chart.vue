@@ -107,22 +107,6 @@
         </svg>
       </button>
     </transition>
-    <!-- live candle $ liquidations, right of it -->
-    <template v-if="hasData">
-      <div
-        v-for="label in liveLabels"
-        :key="label.id"
-        class="pane-chart__live-label"
-        :class="{ '-left': label.flip }"
-        :style="{
-          left: label.left + 'px',
-          top: label.top + 'px',
-          color: label.color
-        }"
-      >
-        {{ label.text }}
-      </div>
-    </template>
     <!-- corner of the axes: same as double clicking the price axis, colored
     while the chart is auto scaled -->
     <div
@@ -271,19 +255,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   scrolledBack = false
   autoScaled = true
   private axesInterval: number
-  private liveLabelsInterval: number
-
-  // live candle amounts right of it (see getLiveLabels)
-  liveLabels: {
-    id: string
-    text: string
-    left: number
-    top: number
-    flip: boolean
-    color: string
-  }[] = []
-  private liveLabelsKey = '[]'
-  private liveLabelsContext: CanvasRenderingContext2D
   private axesFrame: number
   // refit the chart whenever the pane's size changes, whatever the cause
   private sizeObserver: ResizeObserver
@@ -385,10 +356,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       })
     }
     this.axesInterval = window.setInterval(() => this.refreshAxesState(), 2000)
-    this.liveLabelsInterval = window.setInterval(
-      () => this.refreshLiveLabels(),
-      250
-    )
 
     if (typeof ResizeObserver !== 'undefined') {
       this.sizeObserver = new ResizeObserver(this.onSizeObserved)
@@ -409,7 +376,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     clearInterval(this.axesInterval)
-    clearInterval(this.liveLabelsInterval)
     cancelAnimationFrame(this.axesFrame)
     cancelAnimationFrame(this.sizeFrame)
 
@@ -480,110 +446,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     if (paneId === this.paneId) {
       this.chart.setZoom(zoom, scrollToLatest)
     }
-  }
-
-  /**
-   * live candle amounts in the space right of it: $ liquidated (longs +
-   * shorts) in the middle of the liquidations scale (hidden while none, or
-   * the candle off screen)
-   */
-  refreshLiveLabels() {
-    const labels = this.getLiveLabels()
-    const key = JSON.stringify(labels)
-
-    if (key !== this.liveLabelsKey) {
-      this.liveLabelsKey = key
-      this.liveLabels = labels
-    }
-  }
-
-  getLiveLabels() {
-    const chart = this.chart
-    const renderer = chart && chart.activeRenderer
-    const container = this.$refs.chartContainer as HTMLElement
-
-    if (!renderer || !chart.chartInstance || !container) {
-      return []
-    }
-
-    const timeScale = chart.chartInstance.timeScale()
-    const x = timeScale.timeToCoordinate(
-      (renderer.timestamp + (chart.timezoneOffset || 0)) as any
-    )
-    const width = timeScale.width()
-
-    if (x === null || x < 0 || x > width) {
-      return []
-    }
-
-    const gap = timeScale.options().barSpacing / 2 + 8
-    const height = container.clientHeight - this.axis.time
-    // same as the axes text
-    const color = chart.chartInstance.options().layout.textColor
-    const labels = []
-
-    // right of the candle, pushed back when it would go over the price
-    // axis, left of the candle only when there's no room at all
-    const place = (text: string) => {
-      const textWidth = this.measureLiveLabel(text)
-      const room = width - 4 - textWidth
-      const flip = room < x
-
-      return {
-        left: Math.round(
-          this.axis.left + (flip ? x - gap : Math.min(x + gap, room))
-        ),
-        flip
-      }
-    }
-
-    // middle of an indicator's price scale (its share of the candles area,
-    // as applied to the chart), null when it's not on the chart / hidden
-    const getMiddle = (libraryId: string) => {
-      const indicator = chart.loadedIndicators.find(
-        indicator =>
-          indicator.libraryId === libraryId || indicator.id === libraryId
-      )
-      const api = indicator && indicator.apis[0]
-
-      if (!api || api.options().visible === false) {
-        return null
-      }
-
-      const margins = api.priceScale().options().scaleMargins
-
-      return margins.top + (1 - margins.top - margins.bottom) / 2
-    }
-
-    const liquidations = (renderer.bar.lbuy || 0) + (renderer.bar.lsell || 0)
-    const liquidationsMiddle = getMiddle('liquidations')
-
-    if (liquidationsMiddle !== null && liquidations > 0) {
-      labels.push({
-        id: 'liquidations',
-        text: '$' + formatAmount(liquidations),
-        top: Math.round(container.offsetTop + height * liquidationsMiddle),
-        color,
-        ...place('$' + formatAmount(liquidations))
-      })
-    }
-
-    return labels
-  }
-
-  // width of a live label's text (same font as .pane-chart__live-label)
-  measureLiveLabel(text: string) {
-    if (!this.liveLabelsContext) {
-      this.liveLabelsContext = document.createElement('canvas').getContext('2d')
-    }
-
-    const style = getComputedStyle(this.$el)
-    const fontSize =
-      parseFloat(getComputedStyle(document.documentElement).fontSize) * 0.875
-
-    this.liveLabelsContext.font = `600 ${fontSize}px ${style.getPropertyValue('--font-numbers')}`
-
-    return this.liveLabelsContext.measureText(text).width
   }
 
   // what double clicking the price axis does
@@ -955,26 +817,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   .pane-chart:hover & {
     opacity: 1;
-  }
-}
-
-// live candle liquidations, right of it
-.pane-chart__live-label {
-  position: absolute;
-  z-index: 2;
-  transform: translateY(-50%);
-  font-family: var(--font-numbers);
-  font-size: 0.875rem;
-  font-weight: 600;
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow:
-    0 0 3px var(--theme-background-base),
-    0 0 3px var(--theme-background-base);
-  pointer-events: none;
-
-  &.-left {
-    transform: translate(-100%, -50%);
   }
 }
 
