@@ -720,6 +720,12 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     z-index: 2;
   }
 
+  // indicators' last values (middle of their scale): under the live price
+  // and the high / low prices
+  &.-indicator {
+    z-index: 1;
+  }
+
   // hovered price: over the live price
   &.-crosshair {
     z-index: 4;

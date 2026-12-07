@@ -208,6 +208,10 @@ export default class PriceLabel {
   private crosshairElement: HTMLDivElement
   private crosshairY: number = null
   private crosshairRendered: string
+  // indicators' last values (setting "last value"), in the middle of their
+  // scale, one element per series
+  private indicatorElements: { [key: string]: HTMLDivElement } = {}
+  private indicatorsRendered: { [key: string]: string } = {}
   private frame: number
   private rendered: string
   private colorsCache: { [color: string]: string } = {}
@@ -255,6 +259,12 @@ export default class PriceLabel {
       }
     }
 
+    for (const key in this.indicatorElements) {
+      this.indicatorElements[key].remove()
+    }
+
+    this.indicatorElements = {}
+    this.indicatorsRendered = {}
     this.rendered = null
     this.crosshairRendered = null
     this.crosshairY = null
@@ -267,7 +277,156 @@ export default class PriceLabel {
     // placed with the high and low labels (in the order of the prices)
     this.render(highLowLines ? highLowLines.renderLabels(box) : box)
     this.renderCrosshair(this.computeCrosshair())
+    this.renderIndicators()
     this.frame = requestAnimationFrame(this.loop)
+  }
+
+  private renderIndicators() {
+    const boxes = this.computeIndicators()
+
+    for (const key in boxes) {
+      let element = this.indicatorElements[key]
+
+      if (!element) {
+        element = this.indicatorElements[key] = document.createElement('div')
+        element.className = 'chart-price-label -indicator'
+        this.chart.chartElement.appendChild(element)
+      }
+
+      const rendered = JSON.stringify(boxes[key])
+
+      if (rendered !== this.indicatorsRendered[key]) {
+        this.indicatorsRendered[key] = rendered
+        drawAxisLabel(element, boxes[key])
+      }
+    }
+
+    // gone (indicator removed, setting off, no value)
+    for (const key in this.indicatorElements) {
+      if (!boxes[key]) {
+        this.indicatorElements[key].remove()
+        delete this.indicatorElements[key]
+        delete this.indicatorsRendered[key]
+      }
+    }
+  }
+
+  /**
+   * last value of each series of the indicators showing it, grouped by price
+   * scale: the scale's labels one under the other, centered on the middle of
+   * the scale (not on the values: always inside the indicator's area)
+   */
+  private computeIndicators(): { [key: string]: PriceLabelBox } {
+    const boxes: { [key: string]: PriceLabelBox } = {}
+    const chart = this.chart
+
+    if (!chart.chartInstance) {
+      return boxes
+    }
+
+    const priceApi = chart.getPriceApi()
+    const scales: {
+      [scaleId: string]: { key: string; text: string; color: string }[]
+    } = {}
+    const apis: { [scaleId: string]: ISeriesApi<SeriesType> } = {}
+
+    for (const indicator of chart.loadedIndicators) {
+      const options = indicator.options
+
+      if (!options.lastValueVisible || options.visible === false) {
+        continue
+      }
+
+      for (let i = 0; i < indicator.apis.length; i++) {
+        const api = indicator.apis[i]
+
+        if (api === priceApi) {
+          continue
+        }
+
+        const seriesOptions = api.options() as any
+
+        if (seriesOptions.visible === false) {
+          continue
+        }
+
+        const bar = api.dataByIndex(
+          Number.MAX_SAFE_INTEGER,
+          MismatchDirection.NearestLeft
+        ) as any
+        const value =
+          bar && (typeof bar.value === 'number' ? bar.value : bar.close)
+
+        if (typeof value !== 'number' || isNaN(value)) {
+          continue
+        }
+
+        const scaleId = seriesOptions.priceScaleId
+
+        if (!scales[scaleId]) {
+          scales[scaleId] = []
+          apis[scaleId] = api
+        }
+
+        scales[scaleId].push({
+          key: indicator.id + ':' + i,
+          // histograms drawn downward (ex: longs liquidated): their amount
+          text: api
+            .priceFormatter()
+            .format(
+              seriesOptions.type === 'Histogram' ||
+                api.seriesType() === 'Histogram'
+                ? Math.abs(value)
+                : value
+            ),
+          color:
+            bar.color ||
+            seriesOptions.color ||
+            seriesOptions.lineColor ||
+            seriesOptions.upColor
+        })
+      }
+    }
+
+    const paneHeight =
+      chart.chartElement.clientHeight - chart.chartInstance.timeScale().height()
+
+    for (const scaleId in scales) {
+      const labels = scales[scaleId]
+      const margins = apis[scaleId].priceScale().options().scaleMargins
+      const middle =
+        paneHeight * (margins.top + (1 - margins.top - margins.bottom) / 2)
+      const first = getAxisLabelGeometry(chart, middle, [labels[0].text])
+
+      if (!first) {
+        continue
+      }
+
+      const rowHeight = first.height
+      const start = middle - (rowHeight * labels.length) / 2 + rowHeight / 2
+
+      labels.forEach((label, index) => {
+        const geometry = getAxisLabelGeometry(
+          chart,
+          start + rowHeight * index,
+          [label.text],
+          true
+        )
+
+        if (!geometry) {
+          return
+        }
+
+        boxes[label.key] = {
+          ...geometry,
+          text: label.text,
+          background: label.color,
+          color: this.getContrastColor(label.color)
+        }
+      })
+    }
+
+    return boxes
   }
 
   private renderCrosshair(box: PriceLabelBox | null) {

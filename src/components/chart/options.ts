@@ -474,12 +474,9 @@ export function getSerieOptions(indicator, plot, priceScale?) {
         }
       : {}),
     ...customPlotOptions,
-    // price: no built-in last value label, the chart draws its own price box
-    // (price + candle countdown, see priceLabel.ts). The other indicators:
-    // their own setting
-    lastValueVisible:
-      indicator.id === 'price' || indicator.libraryId === 'price'
-        ? false
-        : !!indicator.options.lastValueVisible
+    // no built-in last value label: the chart draws its own price box
+    // (price + candle countdown) and the indicators' last values in the
+    // middle of their scale (see priceLabel.ts)
+    lastValueVisible: false
   }
 }
