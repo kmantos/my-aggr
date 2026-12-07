@@ -203,6 +203,11 @@ function getLabelWidth(text: string, font: string, fontSize: number) {
  */
 export default class PriceLabel {
   private element: HTMLDivElement
+  // hovered price (the chart's own crosshair label is off): over the live
+  // price
+  private crosshairElement: HTMLDivElement
+  private crosshairY: number = null
+  private crosshairRendered: string
   private frame: number
   private rendered: string
   private colorsCache: { [color: string]: string } = {}
@@ -217,7 +222,17 @@ export default class PriceLabel {
     this.element.style.display = 'none'
     this.chart.chartElement.appendChild(this.element)
 
+    this.crosshairElement = document.createElement('div')
+    this.crosshairElement.className = 'chart-price-label -crosshair'
+    this.crosshairElement.style.display = 'none'
+    this.chart.chartElement.appendChild(this.crosshairElement)
+    this.chart.chartInstance.subscribeCrosshairMove(this.onCrosshairMove)
+
     this.loop()
+  }
+
+  private onCrosshairMove = param => {
+    this.crosshairY = param && param.point ? param.point.y : null
   }
 
   detach() {
@@ -231,7 +246,18 @@ export default class PriceLabel {
       this.element = null
     }
 
+    if (this.crosshairElement) {
+      this.crosshairElement.remove()
+      this.crosshairElement = null
+
+      if (this.chart.chartInstance) {
+        this.chart.chartInstance.unsubscribeCrosshairMove(this.onCrosshairMove)
+      }
+    }
+
     this.rendered = null
+    this.crosshairRendered = null
+    this.crosshairY = null
   }
 
   private loop = () => {
@@ -240,7 +266,52 @@ export default class PriceLabel {
 
     // placed with the high and low labels (in the order of the prices)
     this.render(highLowLines ? highLowLines.renderLabels(box) : box)
+    this.renderCrosshair(this.computeCrosshair())
     this.frame = requestAnimationFrame(this.loop)
+  }
+
+  private renderCrosshair(box: PriceLabelBox | null) {
+    const key = box ? JSON.stringify(box) : ''
+
+    if (key === this.crosshairRendered || !this.crosshairElement) {
+      return
+    }
+
+    this.crosshairRendered = key
+    drawAxisLabel(this.crosshairElement, box)
+  }
+
+  private computeCrosshair(): PriceLabelBox | null {
+    const chartInstance = this.chart.chartInstance
+    const api = chartInstance && this.chart.getPriceApi()
+
+    if (this.crosshairY === null || !api) {
+      return null
+    }
+
+    const price = api.coordinateToPrice(this.crosshairY)
+
+    if (price === null) {
+      return null
+    }
+
+    const geometry = getAxisLabelGeometry(this.chart, this.crosshairY, [
+      api.priceFormatter().format(price)
+    ])
+
+    if (!geometry) {
+      return null
+    }
+
+    const background = (chartInstance.options().crosshair.horzLine as any)
+      .labelBackgroundColor
+
+    return {
+      ...geometry,
+      text: api.priceFormatter().format(price),
+      background,
+      color: this.getContrastColor(background)
+    }
   }
 
   private render(box: PriceLabelBox | null) {

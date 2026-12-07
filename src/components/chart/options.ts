@@ -29,7 +29,8 @@ export const defaultChartOptions: DeepPartial<ChartOptions> = {
       width: 1 as LineWidth,
       style: 2,
       visible: true,
-      labelVisible: true
+      // drawn by priceLabel.ts, over the live price
+      labelVisible: false
     },
     mode: 0
   },
@@ -219,7 +220,7 @@ export function getChartCrosshairOptions() {
       },
       horzLine: {
         color: textColor,
-        labelVisible: true,
+        labelVisible: false,
         labelBackgroundColor: backgroundColor
       }
     }

@@ -874,6 +874,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   &.-high-low {
     z-index: 2;
   }
+
+  // hovered price: over the live price
+  &.-crosshair {
+    z-index: 4;
+  }
 }
 
 // grid like the chart: plot | price axis, time axis under the plot (the
