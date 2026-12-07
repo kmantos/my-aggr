@@ -812,10 +812,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   .-arc {
     stroke: #00d1b2;
-    // gap past the path end and a start past empty: no round cap dots
+    // gap past the path end: no dot at the bottom end
     stroke-dasharray: 100 200;
-    stroke-dashoffset: 106;
-    animation: pane-chart-loader-arc 1.2s ease-in-out infinite alternate;
+    stroke-dashoffset: 100;
+    animation: pane-chart-loader-arc 1.2s ease-in-out infinite alternate,
+      pane-chart-loader-cap 1.2s linear infinite alternate;
   }
 
   .-bar {
@@ -832,11 +833,23 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
 @keyframes pane-chart-loader-arc {
   from {
-    stroke-dashoffset: 106;
+    stroke-dashoffset: 100;
   }
 
   to {
     stroke-dashoffset: 0;
+  }
+}
+
+// the empty arc's round cap is still a dot: fades in/out instead of a pop
+@keyframes pane-chart-loader-cap {
+  from {
+    opacity: 0;
+  }
+
+  8%,
+  to {
+    opacity: 1;
   }
 }
 
