@@ -344,6 +344,14 @@ export default class PriceLabel {
           continue
         }
 
+        // volume: the total only (the delta bar, drawn first, has none)
+        if (
+          (indicator.libraryId === 'volume' || indicator.id === 'volume') &&
+          i < indicator.apis.length - 1
+        ) {
+          continue
+        }
+
         const seriesOptions = api.options() as any
 
         if (seriesOptions.visible === false) {
