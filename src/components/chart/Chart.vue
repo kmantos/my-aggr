@@ -537,36 +537,49 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       }
     }
 
+    // middle of an indicator's price scale (its share of the candles area,
+    // as applied to the chart), null when it's not on the chart / hidden
+    const getMiddle = (libraryId: string) => {
+      const indicator = chart.loadedIndicators.find(
+        indicator =>
+          indicator.libraryId === libraryId || indicator.id === libraryId
+      )
+      const api = indicator && indicator.apis[0]
+
+      if (!api || api.options().visible === false) {
+        return null
+      }
+
+      const margins = api.priceScale().options().scaleMargins
+
+      return margins.top + (1 - margins.top - margins.bottom) / 2
+    }
+
     const volume = (renderer.bar.vbuy || 0) + (renderer.bar.vsell || 0)
 
     if (volume > 0) {
+      const middle = getMiddle('volume')
+
       labels.push({
         id: 'volume',
         text: '$' + formatAmount(volume),
-        top: Math.round(container.offsetTop + height * 0.7),
+        // no volume indicator: 30% above the bottom
+        top: Math.round(
+          container.offsetTop + height * (middle === null ? 0.7 : middle)
+        ),
         color,
         ...place('$' + formatAmount(volume))
       })
     }
 
-    const indicator = chart.loadedIndicators.find(
-      indicator =>
-        indicator.libraryId === 'liquidations' ||
-        indicator.id === 'liquidations'
-    )
-    const api = indicator && indicator.apis[0]
     const liquidations = (renderer.bar.lbuy || 0) + (renderer.bar.lsell || 0)
+    const liquidationsMiddle = getMiddle('liquidations')
 
-    if (api && api.options().visible !== false && liquidations > 0) {
-      // middle of the liquidations scale (its share of the candles area, as
-      // applied to the chart)
-      const margins = api.priceScale().options().scaleMargins
-      const middle = margins.top + (1 - margins.top - margins.bottom) / 2
-
+    if (liquidationsMiddle !== null && liquidations > 0) {
       labels.push({
         id: 'liquidations',
         text: '$' + formatAmount(liquidations),
-        top: Math.round(container.offsetTop + height * middle),
+        top: Math.round(container.offsetTop + height * liquidationsMiddle),
         color,
         ...place('$' + formatAmount(liquidations))
       })
