@@ -812,8 +812,9 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   .-arc {
     stroke: #00d1b2;
-    stroke-dasharray: 100;
-    stroke-dashoffset: 100;
+    // gap past the path end and a start past empty: no round cap dots
+    stroke-dasharray: 100 200;
+    stroke-dashoffset: 106;
     animation: pane-chart-loader-arc 1.2s ease-in-out infinite alternate;
   }
 
@@ -831,7 +832,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
 @keyframes pane-chart-loader-arc {
   from {
-    stroke-dashoffset: 100;
+    stroke-dashoffset: 106;
   }
 
   to {
