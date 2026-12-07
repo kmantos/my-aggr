@@ -161,6 +161,33 @@
       <div class="pane-chart__skeleton-axis -time">
         <div v-for="n in 5" :key="n" class="skeleton"></div>
       </div>
+      <!-- the logo draws itself in teal, then undraws from its end, over and
+      over until the candles arrive -->
+      <svg
+        class="pane-chart__loader"
+        viewBox="0 0 64 64"
+        role="img"
+        aria-label="Loading"
+      >
+        <rect width="64" height="64" rx="14" class="-tile" />
+        <path class="-track" d="M45.5 20.5A17 17 0 1 0 45.5 43.5" />
+        <rect class="-track-bar" x="27" y="29" width="5" height="10" rx="1.5" />
+        <rect class="-track-bar" x="35" y="24" width="5" height="15" rx="1.5" />
+        <path
+          class="-arc"
+          d="M45.5 20.5A17 17 0 1 0 45.5 43.5"
+          pathLength="100"
+        />
+        <rect class="-bar" x="27" y="29" width="5" height="10" rx="1.5" />
+        <rect
+          class="-bar -second"
+          x="35"
+          y="24"
+          width="5"
+          height="15"
+          rx="1.5"
+        />
+      </svg>
     </div>
   </div>
 </template>
@@ -729,6 +756,75 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // hovered price: over the live price
   &.-crosshair {
     z-index: 4;
+  }
+}
+
+// logo loader in the middle of the skeleton: the C traces in teal, then
+// retraces from its end, the bars grow and shrink with it
+.pane-chart__loader {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 4.5rem;
+  height: 4.5rem;
+  transform: translate(-50%, -50%);
+
+  .-tile {
+    fill: #0f131f;
+  }
+
+  .-track,
+  .-arc {
+    fill: none;
+    stroke-width: 7;
+    stroke-linecap: round;
+  }
+
+  .-track {
+    stroke: var(--theme-background-200);
+  }
+
+  .-track-bar {
+    fill: var(--theme-background-200);
+  }
+
+  .-arc {
+    stroke: #00d1b2;
+    stroke-dasharray: 100;
+    stroke-dashoffset: 100;
+    animation: pane-chart-loader-arc 1.2s ease-in-out infinite alternate;
+  }
+
+  .-bar {
+    fill: #00d1b2;
+    transform-box: fill-box;
+    transform-origin: bottom;
+    animation: pane-chart-loader-bar 1.2s ease-in-out infinite alternate;
+
+    &.-second {
+      opacity: 0.65;
+    }
+  }
+}
+
+@keyframes pane-chart-loader-arc {
+  from {
+    stroke-dashoffset: 100;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes pane-chart-loader-bar {
+  0%,
+  50% {
+    transform: scaleY(0);
+  }
+
+  100% {
+    transform: scaleY(1);
   }
 }
 
