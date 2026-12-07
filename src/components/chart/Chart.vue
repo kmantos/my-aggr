@@ -107,7 +107,7 @@
         </svg>
       </button>
     </transition>
-    <!-- live candle $ volume and $ liquidations, right of it -->
+    <!-- live candle $ liquidations, right of it -->
     <template v-if="hasData">
       <div
         v-for="label in liveLabels"
@@ -484,8 +484,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   /**
    * live candle amounts in the space right of it: $ liquidated (longs +
-   * shorts) in the middle of the liquidations scale, $ traded 30% above the
-   * bottom of the candles area (hidden while none, or the candle off screen)
+   * shorts) in the middle of the liquidations scale (hidden while none, or
+   * the candle off screen)
    */
   refreshLiveLabels() {
     const labels = this.getLiveLabels()
@@ -553,23 +553,6 @@ export default class ChartComponent extends Mixins(PaneMixin) {
       const margins = api.priceScale().options().scaleMargins
 
       return margins.top + (1 - margins.top - margins.bottom) / 2
-    }
-
-    const volume = (renderer.bar.vbuy || 0) + (renderer.bar.vsell || 0)
-
-    if (volume > 0) {
-      const middle = getMiddle('volume')
-
-      labels.push({
-        id: 'volume',
-        text: '$' + formatAmount(volume),
-        // no volume indicator: 30% above the bottom
-        top: Math.round(
-          container.offsetTop + height * (middle === null ? 0.7 : middle)
-        ),
-        color,
-        ...place('$' + formatAmount(volume))
-      })
     }
 
     const liquidations = (renderer.bar.lbuy || 0) + (renderer.bar.lsell || 0)
@@ -975,7 +958,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   }
 }
 
-// live candle volume / liquidations, right of it
+// live candle liquidations, right of it
 .pane-chart__live-label {
   position: absolute;
   z-index: 2;
