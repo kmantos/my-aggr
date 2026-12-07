@@ -452,8 +452,19 @@ export default class Chart {
 
     for (let i = 0; i < indicator.apis.length; i++) {
       indicator.apis[i].applyOptions({
-        [key]: key === 'scaleMargins' ? this.toChartMargins(value) : value
+        [key]:
+          key === 'scaleMargins'
+            ? this.toChartMargins(value, indicator.options.priceScaleId)
+            : value
       })
+    }
+
+    // room for the scale's last value labels (see toChartMargins)
+    if (
+      (key === 'lastValueVisible' || key === 'visible') &&
+      store.state[this.paneId].priceScales[indicator.options.priceScaleId]
+    ) {
+      this.refreshPriceScale(indicator.options.priceScaleId)
     }
 
     if (key === 'priceScaleId') {
@@ -1795,7 +1806,10 @@ export default class Chart {
    * when the header is at the bottom (over the chart), they are shifted
    * above it here
    */
-  toChartMargins(margins: { top: number; bottom: number }) {
+  toChartMargins(
+    margins: { top: number; bottom: number },
+    priceScaleId?: string
+  ) {
     if (!margins) {
       return margins
     }
@@ -1822,23 +1836,58 @@ export default class Chart {
       }
     }
 
-    // a scale touching the top / bottom of the chart: room for half of its
-    // last value label (centered on the value), else cut by the edge
+    // a scale touching the top / bottom of the chart: room for its last value
+    // labels, else cut by the edge. Each one is centered on its value, the
+    // ones overlapping are pushed down under each other (ex: volume total and
+    // delta, both near 0)
     const paneHeight = this.chartElement.clientHeight - timeScaleHeight
 
     if (paneHeight > 0) {
       const fontSize = this.chartInstance
         ? this.chartInstance.options().layout.fontSize
         : 12
-      const edge = Math.min(0.2, (fontSize * 0.75) / paneHeight)
+      // same as the price axis labels (2.5px padding per 12px of font)
+      const labelHeight = fontSize * (1 + 5 / 12)
+      const labels = Math.max(1, this.countLastValueLabels(priceScaleId))
 
       result = {
-        top: Math.max(result.top, edge),
-        bottom: Math.max(result.bottom, edge)
+        top: Math.max(result.top, Math.min(0.2, labelHeight / 2 / paneHeight)),
+        bottom: Math.max(
+          result.bottom,
+          Math.min(0.3, (labelHeight * (labels - 0.5)) / paneHeight)
+        )
       }
     }
 
     return result
+  }
+
+  // last value labels shown on that price scale
+  countLastValueLabels(priceScaleId: string) {
+    let count = 0
+
+    if (!priceScaleId) {
+      return count
+    }
+
+    for (const indicator of this.loadedIndicators) {
+      if (
+        indicator.options.priceScaleId !== priceScaleId ||
+        indicator.options.visible === false
+      ) {
+        continue
+      }
+
+      for (const api of indicator.apis) {
+        const options = api.options() as any
+
+        if (options.lastValueVisible && options.visible !== false) {
+          count++
+        }
+      }
+    }
+
+    return count
   }
 
   refreshAllPriceScales() {
@@ -1853,7 +1902,7 @@ export default class Chart {
     const priceScale: PriceScaleSettings =
       store.state[this.paneId].priceScales[priceScaleId]
     this.chartInstance.priceScale(priceScaleId).applyOptions({
-      scaleMargins: this.toChartMargins(priceScale.scaleMargins),
+      scaleMargins: this.toChartMargins(priceScale.scaleMargins, priceScaleId),
       mode: priceScale.mode
     })
   }
