@@ -7,7 +7,7 @@ import {
 import store from '@/store'
 import { ChartPaneState } from '@/store/panesSettings/chart'
 import { floorTimestampToTimeframe } from '@/utils/helpers'
-import { splitColorCode } from '@/utils/colors'
+import { joinRgba, splitColorCode } from '@/utils/colors'
 import { formatAmount } from '@/services/productsService'
 import type Chart from './chart'
 
@@ -417,11 +417,13 @@ export default class PriceLabel {
           return
         }
 
+        const background = this.getOpaqueColor(label.color)
+
         boxes[label.key] = {
           ...geometry,
           text: label.text,
-          background: label.color,
-          color: this.getContrastColor(label.color)
+          background,
+          color: this.getContrastColor(background)
         }
       })
     }
@@ -659,6 +661,22 @@ export default class PriceLabel {
     }
 
     return options.lineColor || options.color || options.topLineColor
+  }
+
+  // translucent colors (ex: volume total, 50%) as seen on the page
+  // background: labels touching each other, no line showing through
+  private getOpaqueColor(color: string): string {
+    if (!color || !/^rgba/.test(color)) {
+      return color
+    }
+
+    const background = splitColorCode(
+      getComputedStyle(this.chart.chartElement)
+        .getPropertyValue('--theme-background-base')
+        .trim() || 'rgb(0,0,0)'
+    )
+
+    return joinRgba(splitColorCode(color, background).slice(0, 3))
   }
 
   private getContrastColor(background: string): string {
