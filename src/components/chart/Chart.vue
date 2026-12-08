@@ -345,9 +345,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // the bottom), 5% of the chart higher
   get latestBottom() {
     const settings = this.$store.state.settings
-    const header = settings.chartHeaderAtBottom
-      ? ` + ${1.375 * (settings.largeHeaders ? 1.5 : 1)}em`
-      : ''
+    const header =
+      settings.chartHeaderAtBottom && !this.$store.state.app.headerHidden
+        ? ` + ${1.375 * (settings.largeHeaders ? 1.5 : 1)}em`
+        : ''
 
     return `calc(${this.axis.time + 12}px + 5%${header})`
   }

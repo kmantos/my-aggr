@@ -122,8 +122,13 @@ const WATERMARK_POSITIONS: WatermarkPosition[] = [
   'center-right'
 ]
 
-// pane header height in em (1.5x with "Bigger pane headers")
+// pane header height in em (1.5x with "Bigger pane headers"), none while
+// it's faded out in fullscreen (the chart takes its space)
 function getHeaderEm() {
+  if (store.state.app.headerHidden) {
+    return 0
+  }
+
   return 1.375 * (store.state.settings.largeHeaders ? 1.5 : 1)
 }
 

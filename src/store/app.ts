@@ -44,6 +44,8 @@ export interface AppState {
   buildDate: number | string
   notices: Notice[]
   focusedPaneId: string
+  // fullscreen calm: the faded header gives its space to the chart
+  headerHidden: boolean
 }
 
 const state = {
@@ -54,7 +56,8 @@ const state = {
   notices: [],
   version: 'DEV',
   buildDate: 'now',
-  focusedPaneId: null
+  focusedPaneId: null,
+  headerHidden: false
 } as AppState
 
 const actions = {
@@ -164,6 +167,9 @@ const actions = {
 } as ActionTree<AppState, ModulesState>
 
 const mutations = {
+  SET_HEADER_HIDDEN: (state, value: boolean) => {
+    state.headerHidden = value
+  },
   SET_BOOTED: (state, value: boolean) => {
     state.isBooted = value
   },

@@ -132,7 +132,10 @@ export function getLabelsArea(chart: Chart) {
   let top = 0
   let bottom =
     chartElement.clientHeight - chart.chartInstance.timeScale().height()
-  const header = chartElement.parentElement.querySelector('.pane-header')
+  // faded out in fullscreen: labels may go where it was
+  const header = store.state.app.headerHidden
+    ? null
+    : chartElement.parentElement.querySelector('.pane-header')
 
   if (header) {
     const chartTop = chartElement.getBoundingClientRect().top

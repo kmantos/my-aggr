@@ -45,6 +45,7 @@ export default class Menu extends Vue {
   // the button hides after 5s without mouse / touch activity
   idle = false
   private idleTimeout: number
+  private calmTimeout: number
   // the space the bar takes from the right and its bottom edge: with the
   // header at the bottom (bar at the top right), the candle info and trades
   // stream of the chart under the bar keep clear of it
@@ -222,8 +223,28 @@ export default class Menu extends Vue {
 
   // fullscreen with one chart, no activity for 5s: its header fades out and
   // both axes dim (html.-calm), any move / tap brings them back
+  // once the header faded out, the chart (and its indicators) takes its space
   setCalm(calm: boolean) {
     document.documentElement.classList.toggle('-calm', calm)
+
+    clearTimeout(this.calmTimeout)
+
+    if (calm) {
+      this.calmTimeout = window.setTimeout(
+        () => this.setHeaderHidden(true),
+        600
+      )
+    } else {
+      this.setHeaderHidden(false)
+    }
+  }
+
+  setHeaderHidden(hidden: boolean) {
+    document.documentElement.classList.toggle('-header-hidden', hidden)
+
+    if (this.$store.state.app.headerHidden !== hidden) {
+      this.$store.commit('app/SET_HEADER_HIDDEN', hidden)
+    }
   }
 
   handleFullScreenChange() {
@@ -254,6 +275,16 @@ html.-calm {
   .pane-header {
     opacity: 0;
     pointer-events: none;
+  }
+
+  // faded out: over the chart instead of above it (the chart grows into it)
+  &.-header-hidden .pane-chart > .pane-header {
+    position: absolute;
+    top: 0;
+  }
+
+  &.-header-hidden #app.-chart-footer .pane-chart > .pane-header {
+    top: auto;
   }
 
   .tv-lightweight-charts td:first-child,
