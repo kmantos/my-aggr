@@ -1,5 +1,5 @@
 import store from '@/store'
-import { AggregatorPayload, Ticker } from '@/types/types'
+import { AggregatorPayload, ConnectingState, Ticker } from '@/types/types'
 import { randomString } from '@/utils/helpers'
 import EventEmitter from 'eventemitter3'
 
@@ -22,19 +22,16 @@ class AggregatorService extends EventEmitter {
     markets: string[]
   }
 
-  // markets connecting at page load (the chart loader waits for them):
-  // true before any progress, then { connected, total }, false once done
-  connecting: boolean | { connected: number; total: number } = true
+  // markets connecting (the charts' loader waits for them): true at page
+  // load before the worker said anything
+  connecting: ConnectingState | true = true
 
   constructor() {
     super()
 
-    this.on(
-      'connecting',
-      (connecting: { connected: number; total: number } | false) => {
-        this.connecting = connecting
-      }
-    )
+    this.on('connecting', (connecting: ConnectingState) => {
+      this.connecting = connecting
+    })
 
     this.worker = aggregatorWorkerInstance
 

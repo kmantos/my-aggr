@@ -69,3 +69,11 @@ export interface Ticker {
   volume?: number
   volumeDelta?: number
 }
+
+// the charts' loader while markets connect (worker -> page): exchanges
+// reconnecting (every chart), the markets of a connection round with the
+// ones still pending (the charts with those markets), or nothing (false)
+export type ConnectingState =
+  | false
+  | { label: 'Reconnecting'; connected: number; total: number }
+  | { label: 'Connecting'; markets: string[]; pending: string[] }

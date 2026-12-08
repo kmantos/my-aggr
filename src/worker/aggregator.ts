@@ -1,4 +1,10 @@
-import { AggregatedTrade, Connection, Ticker, Trade } from '@/types/types'
+import {
+  AggregatedTrade,
+  Connection,
+  ConnectingState,
+  Ticker,
+  Trade
+} from '@/types/types'
 import { exchanges, getExchangeById } from './exchanges'
 import { getHms, parseMarket } from './helpers/utils'
 import { getExchangeName } from '@/utils/exchangeNames'
@@ -35,10 +41,11 @@ class Aggregator {
   private expectedMarkets = new Set<string>()
   private connectingTimeout: number
   private connectingGaveUp = false
-  // markets still connecting (no success or failure yet), told to the page
-  private connectingState: string
-  // page load round: its progress shows under the chart loader, not a notice
-  private firstRoundDone = false
+  // connection round (page load, markets added): its markets until they all
+  // answered or the 20s limit, the charts show their loader meanwhile
+  private roundMarkets = new Set<string>()
+  // loader state last told to the page
+  private loaderState: string
   private disconnectedExchanges = new Set<string>()
   private disconnectedNoticeTimeout: number
   // exchanges reconnecting after the page came back (progress notice)
@@ -458,19 +465,24 @@ class Aggregator {
 
     this.connectionChange = 0
 
-    // page load round: the chart loader showed the progress, no notice
-    const firstRound = !this.firstRoundDone
+    // a round shows its progress in the charts' loader: no notices
+    const hadRound = this.roundMarkets.size > 0
 
-    this.postConnecting(
-      missing.length && !this.connectingGaveUp ? { connected, total } : false
-    )
+    if (
+      hadRound &&
+      [...this.roundMarkets].every(market => this.connections[market])
+    ) {
+      this.roundMarkets.clear()
+    }
+
+    this.postLoaderState()
 
     if (!missing.length) {
       clearTimeout(this.connectingTimeout)
       this.connectingTimeout = null
       this.connectingGaveUp = false
 
-      if (!change || firstRound) {
+      if (!change || hadRound) {
         return
       }
 
@@ -492,7 +504,7 @@ class Aggregator {
       return
     }
 
-    if (this.firstRoundDone) {
+    if (!this.roundMarkets.size) {
       this.ctx.postMessage({
         op: 'notice',
         data: {
@@ -513,27 +525,46 @@ class Aggregator {
   }
 
   /**
-   * progress while markets are connecting, false once every market connected
-   * or the 20s limit gave up on the rest (the chart loader waits for it)
+   * the charts' loader: exchanges reconnecting (every chart), the markets of
+   * a connection round still pending (the charts with those markets), or
+   * false once everything answered or the 20s limits gave up
    */
-  postConnecting(connecting: { connected: number; total: number } | false) {
-    const state = JSON.stringify(connecting)
+  postLoaderState() {
+    let state: ConnectingState = false
 
-    if (this.connectingState === state) {
+    if (this.reconnecting) {
+      state = {
+        label: 'Reconnecting',
+        connected: this.reconnecting.total - this.reconnecting.pending.size,
+        total: this.reconnecting.total
+      }
+    } else if (this.roundMarkets.size) {
+      const markets = [...this.roundMarkets]
+
+      state = {
+        label: 'Connecting',
+        markets,
+        pending: markets.filter(market => !this.connections[market])
+      }
+    }
+
+    const id = JSON.stringify(state)
+
+    if (this.loaderState === id) {
       return
     }
 
-    this.connectingState = state
+    this.loaderState = id
 
-    if (!connecting) {
-      this.firstRoundDone = true
-    }
-
-    this.ctx.postMessage({ op: 'connecting', data: connecting })
+    this.ctx.postMessage({ op: 'connecting', data: state })
   }
 
   endConnecting() {
     this.connectingTimeout = null
+
+    // the round is over: the loader leaves whatever answered
+    this.roundMarkets.clear()
+    this.postLoaderState()
 
     const expected = [...this.expectedMarkets]
     const missing = expected.filter(market => !this.connections[market])
@@ -543,7 +574,6 @@ class Aggregator {
     }
 
     this.connectingGaveUp = true
-    this.postConnecting(false)
 
     // failed markets by exchange: "KRAKEN (2), BITMEX"
     const byExchange = missing.reduce((output, market) => {
@@ -632,6 +662,7 @@ class Aggregator {
 
     for (const market of markets) {
       this.expectedMarkets.add(market)
+      this.roundMarkets.add(market)
     }
 
     // a new connection round: progress again (and a new 20s limit)
@@ -911,8 +942,7 @@ class Aggregator {
       return
     }
 
-    // one live notice: "Reconnecting 3/8 exchanges", then "Connected 8
-    // exchanges ✓" (or which
+    // the charts' loader: "Reconnecting 3/8 exchanges" (a notice says which
     // ones failed after 20s)
     if (this.reconnecting) {
       clearTimeout(this.reconnecting.timeout)
@@ -927,7 +957,7 @@ class Aggregator {
       ) as unknown as number
     }
 
-    this.noticeReconnecting()
+    this.postLoaderState()
   }
 
   onExchangeOpen(exchange) {
@@ -943,25 +973,10 @@ class Aggregator {
     this.reconnecting.pending.delete(exchange.id)
 
     if (this.reconnecting.pending.size) {
-      this.noticeReconnecting()
+      this.postLoaderState()
     } else {
       this.endReconnecting()
     }
-  }
-
-  noticeReconnecting() {
-    const { pending, total } = this.reconnecting
-
-    this.ctx.postMessage({
-      op: 'notice',
-      data: {
-        id: 'reconnecting',
-        // same notice updated in place (no flicker on each count)
-        update: true,
-        timeout: 0,
-        title: `Reconnecting ${total - pending.size}/${total} exchanges`
-      }
-    })
   }
 
   endReconnecting() {
@@ -975,22 +990,23 @@ class Aggregator {
     clearTimeout(timeout)
     this.reconnecting = null
 
+    this.postLoaderState()
+
+    // the loader showed the progress: only failures get a notice
+    if (!failed.length) {
+      return
+    }
+
     this.ctx.postMessage({
       op: 'notice',
-      data: failed.length
-        ? {
-            id: 'reconnecting',
-            type: 'error',
-            timeout: 8000,
-            title: `Connected ${total - failed.length}/${total} — ${failed.join(
-              ', '
-            )} failed`
-          }
-        : {
-            id: 'reconnecting',
-            timeout: 3000,
-            title: `Connected ${total} exchanges ✓`
-          }
+      data: {
+        id: 'reconnecting',
+        type: 'error',
+        timeout: 8000,
+        title: `Connected ${total - failed.length}/${total} — ${failed.join(
+          ', '
+        )} failed`
+      }
     })
   }
 }

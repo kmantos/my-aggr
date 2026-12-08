@@ -130,7 +130,7 @@
     hover / tap it for the history -->
     <chart-trades-stream :pane-id="paneId" />
     <div
-      v-if="!hasData || filling || connecting"
+      v-if="!hasData || filling || connectingText !== null"
       class="pane-chart__skeleton"
       :class="{ '-filling': hasData }"
     >
@@ -207,11 +207,8 @@
             rx="1.5"
           />
         </svg>
-        <div
-          v-if="connecting && connecting !== true"
-          class="pane-chart__loader-text"
-        >
-          Connecting {{ connecting.connected }}/{{ connecting.total }}
+        <div v-if="connectingText" class="pane-chart__loader-text">
+          {{ connectingText }}
         </div>
       </div>
     </div>
@@ -239,7 +236,7 @@ import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
 
-import { Trade } from '@/types/types'
+import { ConnectingState, Trade } from '@/types/types'
 
 // gray candles of the loading placeholder: a fixed up and down path, in % of
 // the plot height (top / height of the wick and the body)
@@ -296,9 +293,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   hasData = false
   // history still loading (the first bars are there, not the whole chart)
   filling = false
-  // page load: markets still connecting (success or failure pending)
-  connecting: boolean | { connected: number; total: number } =
-    aggregatorService.connecting
+  // markets connecting: page load, markets added, exchanges reconnecting
+  connecting: ConnectingState | true = aggregatorService.connecting
 
   // placeholder candles while loading (fixed gentle path, gray)
   skeletonCandles = getSkeletonCandles()
@@ -351,6 +347,34 @@ export default class ChartComponent extends Mixins(PaneMixin) {
         : ''
 
     return `calc(${this.axis.time + 12}px + 5%${header})`
+  }
+
+  // the loader's text while this chart's markets connect, null otherwise
+  get connectingText(): string | null {
+    const state = this.connecting
+
+    if (state === true) {
+      return ''
+    }
+
+    if (!state) {
+      return null
+    }
+
+    if (state.label === 'Reconnecting') {
+      return `Reconnecting ${state.connected}/${state.total} exchanges`
+    }
+
+    const markets: string[] = this.$store.state.panes.panes[this.paneId].markets
+    const mine = state.markets.filter(market => markets.includes(market))
+
+    if (!mine.length) {
+      return null
+    }
+
+    const pending = state.pending.filter(market => mine.includes(market))
+
+    return `Connecting ${mine.length - pending.length}/${mine.length}`
   }
 
   get favoriteTimeframes() {
@@ -624,11 +648,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     this.chart.onAlert(alertEvent)
   }
 
-  onConnecting(connecting: { connected: number; total: number } | false) {
-    // loader only for the first connection round, not later market changes
-    if (this.connecting) {
-      this.connecting = connecting
-    }
+  onConnecting(connecting: ConnectingState) {
+    this.connecting = connecting
   }
 
   bindAggregator() {
