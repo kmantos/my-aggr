@@ -4,6 +4,7 @@
     :style="{
       left: axis.left + 'px',
       right: axis.right + 'px',
+      top: top,
       bottom: bottom
     }"
     @dblclick="close"
@@ -22,6 +23,7 @@
 </template>
 
 <script lang="ts">
+import { getStatsRowEm } from '@/utils/statsRow'
 import { Component, Vue } from 'vue-property-decorator'
 
 import { ChartPaneState, PriceScaleSettings } from '@/store/panesSettings/chart'
@@ -64,9 +66,19 @@ export default class Layout extends Vue {
       return this.axis.time + 'px'
     }
 
-    const header = 1.375 * (settings.largeHeaders ? 1.5 : 1)
+    const header = 1.375 * (settings.largeHeaders ? 1.5 : 1) + getStatsRowEm()
 
     return `calc(${this.axis.time}px + ${header}em)`
+  }
+
+  // under the header, and its stats row ("Bigger chart headers")
+  get top() {
+    const settings = this.$store.state.settings
+    const header = settings.chartHeaderAtBottom
+      ? 0
+      : 1.375 * (settings.largeHeaders ? 1.5 : 1) + getStatsRowEm()
+
+    return header + 'em'
   }
 
   created() {

@@ -236,6 +236,7 @@ import ChartScaleEdges from '@/components/chart/ScaleEdges.vue'
 import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
 import { getRsi } from '@/utils/rsi'
+import { getStatsRowEm } from '@/utils/statsRow'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
 
 import { ConnectingState, Trade } from '@/types/types'
@@ -348,7 +349,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     const settings = this.$store.state.settings
     const header =
       settings.chartHeaderAtBottom && !this.$store.state.app.headerHidden
-        ? ` + ${1.375 * (settings.largeHeaders ? 1.5 : 1)}em`
+        ? ` + ${1.375 * (settings.largeHeaders ? 1.5 : 1) + getStatsRowEm()}em`
         : ''
 
     return `calc(${this.axis.time + 12}px + 5%${header})`
@@ -1163,6 +1164,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   // no header above it ("Move header to bottom")
   #app.-chart-footer & {
     top: 0.5rem;
+  }
+
+  // "Bigger chart headers": under the header and its stats row
+  #app.-large-headers:not(.-chart-footer) & {
+    top: 4.5rem;
   }
 
   // ... but the action bar is at the top right of the screen: the candle

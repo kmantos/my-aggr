@@ -235,9 +235,10 @@ export default class ChartStats extends Vue {
   min-width: 0;
   overflow: hidden;
 
-  // phones: a thin frosted row under the header (all values fit), short
-  // labels, no funding countdown
-  @media screen and (max-width: 600px) {
+  // phones and "Bigger chart headers" (car screens): a thin frosted row
+  // under the header (all values fit), above it when the header is at the
+  // bottom. Phones: short labels, no funding countdown
+  @mixin own-row {
     position: absolute;
     top: 100%;
     left: 0;
@@ -249,6 +250,28 @@ export default class ChartStats extends Vue {
     background-color: var(--theme-background-o75);
     backdrop-filter: var(--glass);
     box-shadow: inset 0 -1px 0 var(--border-soft);
+  }
+
+  @mixin own-row-above {
+    top: auto;
+    bottom: 100%;
+    box-shadow: inset 0 1px 0 var(--border-soft);
+  }
+
+  @media screen and (max-width: 600px) {
+    @include own-row;
+
+    #app.-chart-footer & {
+      @include own-row-above;
+    }
+  }
+
+  #app.-large-headers & {
+    @include own-row;
+  }
+
+  #app.-large-headers.-chart-footer & {
+    @include own-row-above;
   }
 
   &__short {

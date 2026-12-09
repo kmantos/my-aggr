@@ -1,4 +1,5 @@
 import store from '@/store'
+import { getStatsRowEm } from '@/utils/statsRow'
 
 import {
   Bar,
@@ -1809,29 +1810,38 @@ export default class Chart {
   /**
    * scale margins are saved relative to the area free of the chart header;
    * when the header is at the bottom (over the chart), they are shifted
-   * above it here
+   * above it here, and clear of the stats row ("Bigger chart headers")
    */
   toChartMargins(margins: { top: number; bottom: number }) {
-    if (!margins || !isHeaderAtBottom()) {
+    const row = getStatsRowEm()
+
+    if (!margins || (!isHeaderAtBottom() && !row)) {
       return margins
     }
 
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
-    // footer: over the bottom of the candles area (above the time axis)
+    // the candles area (above the time axis); the footer is over its bottom
     const height =
-      this.chartElement.parentElement.clientHeight -
+      this.chartElement.clientHeight -
       (this.chartInstance ? this.chartInstance.timeScale().height() || 0 : 0)
 
     if (height <= 0) {
       return margins
     }
 
-    // same header height as refreshChartDimensions
-    const header = Math.min(0.5, (getHeaderEm() * zoom * 16) / height)
+    // same header height as refreshChartDimensions; the stats row under
+    // the header (top), or above the footer (bottom)
+    const footer = isHeaderAtBottom() ? getHeaderEm() + row : 0
+    const top = Math.min(
+      0.5,
+      (isHeaderAtBottom() ? 0 : row * zoom * 16) / height
+    )
+    const bottom = Math.min(0.5, (footer * zoom * 16) / height)
+    const area = 1 - top - bottom
 
     return {
-      top: margins.top * (1 - header),
-      bottom: header + margins.bottom * (1 - header)
+      top: top + margins.top * area,
+      bottom: bottom + margins.bottom * area
     }
   }
 

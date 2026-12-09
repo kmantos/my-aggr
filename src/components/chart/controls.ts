@@ -157,6 +157,7 @@ export default class ChartControl {
         case 'settings/TOGGLE_LARGE_HEADERS':
         case 'settings/TOGGLE_CHART_HEADER_AT_BOTTOM':
         case 'app/SET_HEADER_HIDDEN':
+        case 'settings/TOGGLE_MARKET_STATS':
           this.chart.refreshChartDimensions()
           break
       }

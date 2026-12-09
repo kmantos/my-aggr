@@ -819,8 +819,21 @@ export default class ChartTradesStream extends Vue {
     bottom: calc(var(--chart-time-axis, 0px) + 1.375em + 0.5em);
   }
 
+  // "Bigger chart headers": the stats row is above the footer too
   #app.-chart-footer.-large-headers & {
-    bottom: calc(var(--chart-time-axis, 0px) + 2.0625em + 0.5em);
+    bottom: calc(var(--chart-time-axis, 0px) + 2.0625em + 2em + 0.5em);
+  }
+
+  // ... and under the header
+  #app.-large-headers:not(.-chart-footer) & {
+    top: 4.5em;
+  }
+
+  // phones: the stats row is above the footer
+  @media screen and (max-width: 600px) {
+    #app.-chart-footer:not(.-large-headers) & {
+      bottom: calc(var(--chart-time-axis, 0px) + 1.375em + 1.375em + 0.5em);
+    }
   }
 
   // top right chart: the action bar is there, small screens: the stream
