@@ -71,7 +71,7 @@ export default class Layout extends Vue {
     return `calc(${this.axis.time}px + ${header}em)`
   }
 
-  // under the header, and its stats row ("Bigger chart headers")
+  // under the header, and its stats row ("Car mode")
   get top() {
     const settings = this.$store.state.settings
     const header = settings.chartHeaderAtBottom

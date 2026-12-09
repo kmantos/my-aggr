@@ -123,7 +123,7 @@ const WATERMARK_POSITIONS: WatermarkPosition[] = [
   'center-right'
 ]
 
-// pane header height in em (1.5x with "Bigger pane headers"), none while
+// pane header height in em (1.5x with "Car mode"), none while
 // it's faded out in fullscreen (the chart takes its space)
 function getHeaderEm() {
   if (store.state.app.headerHidden) {
@@ -1810,7 +1810,7 @@ export default class Chart {
   /**
    * scale margins are saved relative to the area free of the chart header;
    * when the header is at the bottom (over the chart), they are shifted
-   * above it here, and clear of the stats row ("Bigger chart headers")
+   * above it here, and clear of the stats row ("Car mode")
    */
   toChartMargins(margins: { top: number; bottom: number }) {
     const row = getStatsRowEm()

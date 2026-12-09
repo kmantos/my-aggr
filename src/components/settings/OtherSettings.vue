@@ -10,10 +10,10 @@
         />
         <div></div>
         <span>
-          Bigger chart headers
+          Car mode
           <i
             class="icon-info ml8 info-tap"
-            title="Chart headers 50% bigger, easier to tap (car screen, touch screens)"
+            title="For car and touch screens: chart headers 50% bigger and easier to tap, a bigger settings cog in each header, bigger fullscreen and settings buttons, and the header stats (1D, RSI, funding…) on their own row under the header"
             v-tippy
             @click.stop.prevent
           ></i>

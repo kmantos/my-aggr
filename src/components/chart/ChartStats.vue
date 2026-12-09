@@ -235,7 +235,7 @@ export default class ChartStats extends Vue {
   min-width: 0;
   overflow: hidden;
 
-  // phones and "Bigger chart headers" (car screens): a thin frosted row
+  // phones and "Car mode": a thin frosted row
   // under the header (all values fit), above it when the header is at the
   // bottom. Phones: short labels, no funding countdown
   @mixin own-row {

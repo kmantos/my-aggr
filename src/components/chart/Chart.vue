@@ -1166,7 +1166,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
     top: 0.5rem;
   }
 
-  // "Bigger chart headers": under the header and its stats row
+  // "Car mode": under the header and its stats row
   #app.-large-headers:not(.-chart-footer) & {
     top: 4.5rem;
   }

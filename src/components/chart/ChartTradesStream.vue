@@ -819,7 +819,7 @@ export default class ChartTradesStream extends Vue {
     bottom: calc(var(--chart-time-axis, 0px) + 1.375em + 0.5em);
   }
 
-  // "Bigger chart headers": the stats row is above the footer too
+  // "Car mode": the stats row is above the footer too
   #app.-chart-footer.-large-headers & {
     bottom: calc(var(--chart-time-axis, 0px) + 2.0625em + 2em + 0.5em);
   }
