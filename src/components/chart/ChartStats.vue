@@ -1,5 +1,5 @@
 <template>
-  <div v-if="coin && hasStats" class="chart-stats">
+  <div v-if="coin && (hasStats || rsi !== null)" class="chart-stats">
     <span
       v-if="typeof stats.changeDay === 'number'"
       class="chart-stats__item"
@@ -10,6 +10,15 @@
       <b :class="stats.changeDay >= 0 ? '-up' : '-down'">
         {{ stats.changeDay >= 0 ? '+' : '' }}{{ stats.changeDay.toFixed(2) }}%
       </b>
+    </span>
+    <span
+      v-if="rsi !== null"
+      class="chart-stats__item"
+      title="RSI (14) of this chart's candles, live: 70+ overbought, 30 and below oversold"
+      v-tippy
+    >
+      <em>RSI</em>
+      <b :class="rsi >= 70 ? '-down' : rsi <= 30 ? '-up' : ''">{{ rsi }}</b>
     </span>
     <span
       v-if="typeof stats.funding === 'number'"
@@ -61,6 +70,8 @@ import { formatAmount } from '@/services/productsService'
 })
 export default class ChartStats extends Vue {
   @Prop({ required: true }) readonly paneId: string
+  // RSI(14) of the chart's candles (Chart.vue), null without enough candles
+  @Prop({ default: null }) readonly rsi: number
 
   stats: CoinStats = {}
   now = Date.now()

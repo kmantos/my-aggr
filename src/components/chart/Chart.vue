@@ -27,6 +27,7 @@
       <chart-stats
         v-if="$store.state.settings.showMarketStats"
         :pane-id="paneId"
+        :rsi="rsi"
       />
     </pane-header>
     <chart-layout
@@ -234,6 +235,7 @@ import ChartLayout from '@/components/chart/Layout.vue'
 import ChartScaleEdges from '@/components/chart/ScaleEdges.vue'
 import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
+import { getRsi } from '@/utils/rsi'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
 
 import { ConnectingState, Trade } from '@/types/types'
@@ -293,6 +295,9 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   hasData = false
   // history still loading (the first bars are there, not the whole chart)
   filling = false
+  // RSI(14) of the chart's candles (its timeframe, live candle included)
+  rsi: number = null
+  private rsiInterval: number
   // markets connecting: page load, markets added, exchanges reconnecting
   connecting: ConnectingState | true = aggregatorService.connecting
 
@@ -419,6 +424,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   mounted() {
     this.chart = new Chart(this.paneId, this.$refs.chartContainer)
+    this.rsiInterval = window.setInterval(() => this.refreshRsi(), 1000)
     this.chart.onDataChange = hasData => {
       this.hasData = hasData
 
@@ -463,6 +469,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   beforeDestroy() {
     clearInterval(this.axesInterval)
+    clearInterval(this.rsiInterval)
     cancelAnimationFrame(this.axesFrame)
     cancelAnimationFrame(this.sizeFrame)
 
@@ -642,6 +649,34 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   onTrades(trades: Trade[]) {
     this.chart.queueTrades(trades)
+  }
+
+  // closes of the price series (the last 300 candles: plenty for Wilder's
+  // smoothing), the live candle last
+  refreshRsi() {
+    const api = this.chart && this.chart.getPriceApi()
+    const bars = api && api.barsInLogicalRange({ from: 0, to: 0 })
+
+    if (!bars) {
+      this.rsi = null
+      return
+    }
+
+    const last = Math.round(bars.barsAfter)
+    const closes = []
+
+    for (let index = Math.max(0, last - 299); index <= last; index++) {
+      const bar = api.dataByIndex(index) as any
+      const close = bar && (bar.close !== undefined ? bar.close : bar.value)
+
+      if (typeof close === 'number') {
+        closes.push(close)
+      }
+    }
+
+    const rsi = getRsi(closes)
+
+    this.rsi = rsi === null ? null : Math.round(rsi)
   }
 
   onAlert(alertEvent: AlertEvent) {
