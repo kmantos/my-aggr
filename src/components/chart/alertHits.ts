@@ -9,13 +9,11 @@ import {
 } from './priceLabel'
 import type Chart from './chart'
 
-// sweep along the line and ripples from where the price touched it
-const SWEEP_DURATION = 60 * 1000
+// ripples from the candle that touched the line
+const RIPPLE_DURATION = 60 * 1000
 // hit marker on the candle and "✓ hit" label, then the line shatters
 const HIT_DURATION = 5 * 60 * 1000
 const SHATTER_DURATION = 1400
-// one sweep: from the touch point to both ends and back
-const SWEEP_PERIOD = 4000
 // a wave of 3 rings
 const RIPPLE_PERIOD = 2000
 const RIPPLE_STAGGER = 180
@@ -30,6 +28,8 @@ interface AlertHit {
   price: number
   // ms
   triggeredAt: number
+  // ms: the line shatters (5 minutes later, or when its toast is closed)
+  endAt: number
   // the candle that hit the line (chart time, seconds)
   time: number
   label: HTMLDivElement
@@ -44,19 +44,15 @@ interface Shard {
   delay: number
 }
 
-function easeInOut(t: number) {
-  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2
-}
-
 function clamp01(t: number) {
   return Math.max(0, Math.min(1, t))
 }
 
 /**
  * A triggered alert's line stays on the chart for 5 minutes: for the first
- * minute a light sweeps back and forth along it and rings ripple from the hit
- * candle, an amber marker on that candle and a teal "✓ hit" label on the price
- * axis stay the whole 5 minutes, then the line shatters and is gone.
+ * minute rings ripple from the hit candle, an amber marker on that candle and
+ * a teal "✓ hit" label on the price axis stay the whole 5 minutes, then the
+ * line shatters and is gone (at once when the alert's toast is closed).
  */
 export default class AlertHits {
   private hits: { [key: string]: AlertHit } = {}
@@ -70,6 +66,7 @@ export default class AlertHits {
       alert &&
       alert.triggered &&
       alert.triggeredAt &&
+      !alert.hitDismissed &&
       Date.now() - alert.triggeredAt < HIT_DURATION
     )
   }
@@ -105,6 +102,7 @@ export default class AlertHits {
       key,
       price: alert.price,
       triggeredAt: alert.triggeredAt,
+      endAt: alert.triggeredAt + HIT_DURATION,
       time: this.getHitTime(alert.triggeredAt),
       label
     }
@@ -121,6 +119,17 @@ export default class AlertHits {
 
     if (hit) {
       this.drop(hit)
+    }
+  }
+
+  /**
+   * alert toast closed: the line shatters now, like after its 5 minutes
+   */
+  finish(market: string, price: number) {
+    const hit = this.hits[market + ':' + price]
+
+    if (hit && !hit.shatter) {
+      hit.endAt = Math.min(hit.endAt, Date.now())
     }
   }
 
@@ -166,8 +175,9 @@ export default class AlertHits {
   }
 
   private getHitTime(triggeredAt: number) {
-    const api = this.chart.getPriceApi()
-    const timeframe = this.chart.timeframe
+    const chart = this.chart
+    const api = chart.getPriceApi()
+    const timeframe = chart.timeframe
     const last = api
       ? (api.dataByIndex(
           Number.MAX_SAFE_INTEGER,
@@ -178,12 +188,15 @@ export default class AlertHits {
 
     // time bars: the candle of the hit (it may be before the last one when hit
     // while away)
-    if (this.chart.type === 'time' && timeframe) {
-      const time = floorTimestampToTimeframe(
-        triggeredAt / 1000,
-        timeframe,
-        this.chart.isOddTimeframe
-      )
+    if (chart.type === 'time' && timeframe) {
+      const time =
+        floorTimestampToTimeframe(
+          triggeredAt / 1000,
+          timeframe,
+          chart.isOddTimeframe
+        ) +
+        // bars are in the chart's timezone
+        chart.timezoneOffset
 
       return lastTime !== null ? Math.min(time, lastTime) : time
     }
@@ -222,11 +235,11 @@ export default class AlertHits {
       const elapsed = now - hit.triggeredAt
       const y = api ? api.priceToCoordinate(hit.price) : null
 
-      if (elapsed >= HIT_DURATION && !hit.shatter) {
+      if (now >= hit.endAt && !hit.shatter) {
         this.shatter(hit, width)
       }
 
-      if (hit.shatter && elapsed >= HIT_DURATION + SHATTER_DURATION) {
+      if (hit.shatter && now >= hit.endAt + SHATTER_DURATION) {
         this.drop(hit)
         continue
       }
@@ -244,26 +257,25 @@ export default class AlertHits {
 
       if (hit.shatter) {
         drawAxisLabel(hit.label, null)
-        markup += this.drawShatter(hit, y, elapsed - HIT_DURATION)
+        markup += this.drawShatter(hit, y, now - hit.endAt)
         continue
       }
 
       // fade in, fade out before the shatter
       const opacity = Math.min(
         clamp01(elapsed / FADE),
-        clamp01((HIT_DURATION - elapsed) / FADE)
+        clamp01((hit.endAt - now) / FADE)
       )
 
-      if (elapsed < SWEEP_DURATION) {
-        // calmer as the minute ends
-        const strength = clamp01((SWEEP_DURATION - elapsed) / 3000)
-        const origin = x !== null && x >= 0 && x <= width ? x : width - 1
-
-        markup += this.drawRipples(origin, y, elapsed, strength)
-        markup += this.drawSweep(origin, y, width, elapsed, strength)
-      }
-
+      // on the hit candle (none while it is scrolled out of view)
       if (x !== null && x >= 0 && x <= width) {
+        if (elapsed < RIPPLE_DURATION) {
+          // calmer as the minute ends
+          const strength = clamp01((RIPPLE_DURATION - elapsed) / 3000)
+
+          markup += this.drawRipples(x, y, elapsed, strength * opacity)
+        }
+
         markup += this.drawMarker(api, hit, x, y, width, opacity)
       }
 
@@ -300,37 +312,6 @@ export default class AlertHits {
     }
 
     return markup
-  }
-
-  private drawSweep(
-    x: number,
-    y: number,
-    width: number,
-    elapsed: number,
-    strength: number
-  ) {
-    const phase = (elapsed % SWEEP_PERIOD) / SWEEP_PERIOD
-    // out to the ends then back to the touch point
-    const d = easeInOut(phase < 0.5 ? phase * 2 : (1 - phase) * 2)
-    const left = x - d * x
-    const right = x + d * (width - x)
-    let markup = ''
-
-    for (const head of [left, right]) {
-      const trail = Math.min(48, Math.abs(head - x))
-      const from = head < x ? head + trail : head - trail
-      const gradient = head < x ? 'l' : 'r'
-
-      markup += `<line x1="${from}" x2="${head}" y1="${y}" y2="${y}" stroke="url(#chart-alert-trail-${gradient})" stroke-width="2" opacity="${strength}"/>`
-      markup += `<circle cx="${head}" cy="${y}" r="3.5" fill="#fff" opacity="${strength}" filter="url(#chart-alert-glow)"/>`
-    }
-
-    return (
-      `<defs><filter id="chart-alert-glow" x="-200%" y="-200%" width="500%" height="500%"><feDropShadow dx="0" dy="0" stdDeviation="2.5" flood-color="${ACCENT_COLOR}"/></filter>` +
-      `<linearGradient id="chart-alert-trail-l"><stop offset="0" stop-color="${ACCENT_COLOR}"/><stop offset="1" stop-color="${ACCENT_COLOR}" stop-opacity="0"/></linearGradient>` +
-      `<linearGradient id="chart-alert-trail-r"><stop offset="0" stop-color="${ACCENT_COLOR}" stop-opacity="0"/><stop offset="1" stop-color="${ACCENT_COLOR}"/></linearGradient></defs>` +
-      markup
-    )
   }
 
   // amber triangle on the hit candle pointing at the line, the price above it

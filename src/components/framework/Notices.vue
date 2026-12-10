@@ -53,7 +53,7 @@
           type="button"
           class="notice-alert__close"
           title="Dismiss"
-          @click.stop="$store.dispatch('app/hideNotice', notice.id)"
+          @click.stop="dismissAlert(notice)"
         >
           <i class="icon-cross"></i>
         </button>
@@ -123,6 +123,17 @@ export default class Notices extends Vue {
 
     if (alert) {
       await alertService.reactivateAlert(alert)
+    }
+
+    this.$store.dispatch('app/hideNotice', notice.id)
+  }
+
+  // toast closed: the alert's line on the chart shatters now
+  dismissAlert(notice) {
+    const { market, value } = notice.alert
+
+    if (typeof value === 'number') {
+      alertService.dismissHit(market, value)
     }
 
     this.$store.dispatch('app/hideNotice', notice.id)

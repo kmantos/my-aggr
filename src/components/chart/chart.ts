@@ -1985,6 +1985,13 @@ export default class Chart {
 
     const priceline = api.getPriceLine(newPrice || price, index)
 
+    if (type === AlertEventType.DISMISSED) {
+      if (this.alertHits) {
+        this.alertHits.finish(market, price)
+      }
+      return
+    }
+
     if (type !== AlertEventType.TRIGGERED && this.alertHits) {
       this.alertHits.remove(market, price)
     }

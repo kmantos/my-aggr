@@ -45,6 +45,8 @@ export interface MarketAlert {
   triggered?: boolean
   // when it was triggered (ms)
   triggeredAt?: number
+  // its toast was closed: no more hit effects on the chart
+  hitDismissed?: boolean
   // true: triggers when the price goes up to it, false: down to it
   above?: boolean
 }
@@ -65,7 +67,9 @@ export enum AlertEventType {
   STATUS,
   DEACTIVATED,
   TRIGGERED,
-  UPDATED
+  UPDATED,
+  // toast closed: the line shatters now
+  DISMISSED
 }
 
 class AlertService {
@@ -381,6 +385,7 @@ class AlertService {
   async markTriggered(alert: MarketAlert, time = Date.now()) {
     alert.triggered = true
     alert.triggeredAt = time
+    alert.hitDismissed = false
     alert.active = false
 
     aggregatorService.emit('alert', {
@@ -392,6 +397,28 @@ class AlertService {
     await workspacesService.saveAlerts({
       market: alert.market,
       alerts: this.alerts[alert.market]
+    })
+  }
+
+  // alert toast closed (✕): its line shatters now instead of after 5 minutes
+  async dismissHit(market: string, price: number) {
+    const alert = (this.alerts[market] || []).find(a => a.price === price)
+
+    if (!alert || !alert.triggered || alert.hitDismissed) {
+      return
+    }
+
+    alert.hitDismissed = true
+
+    aggregatorService.emit('alert', {
+      price,
+      market,
+      type: AlertEventType.DISMISSED
+    })
+
+    await workspacesService.saveAlerts({
+      market,
+      alerts: this.alerts[market]
     })
   }
 
