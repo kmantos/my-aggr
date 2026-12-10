@@ -26,6 +26,52 @@
       </button>
     </form>
 
+    <!-- move the price up / down by the coin's step (1000 for BTC) -->
+    <div v-if="currentPrice" class="chart-alerts__nudges">
+      <button
+        v-for="delta of nudges"
+        :key="delta"
+        type="button"
+        class="btn -small"
+        :disabled="!market"
+        @click="nudge(delta)"
+      >
+        {{ delta > 0 ? '+' : '−' }}{{ formatStep(Math.abs(delta)) }}
+      </button>
+    </div>
+
+    <!-- Chrome notifications (also with the tab in the background) -->
+    <p class="chart-alerts__notifications text-color-50">
+      <template v-if="notificationPermission === 'granted'">
+        <span>Chrome notifications on</span>
+        <button
+          type="button"
+          class="btn -text -small"
+          @click="testNotification"
+        >
+          Test
+        </button>
+      </template>
+      <template v-else-if="notificationPermission === 'denied'">
+        Chrome notifications blocked: allow them from the lock icon in the
+        address bar, then reload
+      </template>
+      <template v-else-if="notificationPermission === 'default'">
+        <span>Chrome notifications off</span>
+        <button
+          type="button"
+          class="btn -accent -small"
+          @click="allowNotifications"
+        >
+          Allow
+        </button>
+      </template>
+      <template v-else>This browser can't show notifications</template>
+    </p>
+    <p v-if="testResult" class="chart-alerts__hint text-color-50">
+      {{ testResult }}
+    </p>
+
     <p v-if="!alerts.length" class="text-color-50 mb0">
       No {{ market }} alert yet.
     </p>
@@ -132,6 +178,40 @@ export default class ChartAlerts extends Vue {
   // edited prices, by original price
   drafts: { [price: string]: string } = {}
   priceFormat: (price: number) => string = null
+  notificationPermission = this.getNotificationPermission()
+  // after a test: where to look when Chrome's notification didn't show
+  testResult = ''
+
+  /**
+   * the coin's round step: 1000 above 1000 (BTC), 100 above 100, 10 above
+   * 10, 1 above 1, 0.1 below
+   */
+  get step() {
+    const price = this.currentPrice || 0
+
+    if (price > 1000) {
+      return 1000
+    }
+
+    if (price > 100) {
+      return 100
+    }
+
+    if (price > 10) {
+      return 10
+    }
+
+    if (price > 1) {
+      return 1
+    }
+
+    return 0.1
+  }
+
+  // +500 +1000 -500 -1000 (BTC)
+  get nudges() {
+    return [this.step / 2, this.step, -this.step / 2, -this.step]
+  }
 
   get sortedAlerts() {
     return this.alerts.slice().sort((a, b) => b.price - a.price)
@@ -159,6 +239,8 @@ export default class ChartAlerts extends Vue {
       }
     )
 
+    this.prefill()
+
     if (this.market) {
       await this.loadAlerts()
     }
@@ -182,6 +264,59 @@ export default class ChartAlerts extends Vue {
     return formatMarketPrice(price, this.market)
   }
 
+  // the round price nearest to the current one (48081 -> 48000, 48600 ->
+  // 49000 for BTC)
+  prefill() {
+    if (!this.currentPrice) {
+      return
+    }
+
+    this.newPrice = this.formatStep(
+      Math.round(this.currentPrice / this.step) * this.step
+    )
+  }
+
+  // the typed price (or the current one) moved by delta
+  nudge(delta: number) {
+    const price = this.parsePrice(this.newPrice) || this.currentPrice
+
+    if (!price) {
+      return
+    }
+
+    const nudged = price + delta
+
+    if (nudged > 0) {
+      this.newPrice = this.formatStep(nudged)
+    }
+  }
+
+  // no float noise (0.1 + 0.05), no useless decimals
+  formatStep(value: number) {
+    return String(+value.toFixed(4))
+  }
+
+  getNotificationPermission() {
+    return 'Notification' in window ? Notification.permission : 'unsupported'
+  }
+
+  async allowNotifications() {
+    await alertService.requestNotificationPermission()
+    this.notificationPermission = this.getNotificationPermission()
+  }
+
+  // sample alert: pop up, sound and Chrome notification
+  async testNotification() {
+    const shown = await alertService.testAlert(
+      this.market || undefined,
+      this.currentPrice || undefined
+    )
+
+    this.testResult = shown
+      ? "Chrome notification sent. Not on screen? Turn on notifications for Chrome in the computer's settings (Windows: Notifications, Focus assist / Do not disturb off; Mac: System Settings › Notifications › Google Chrome)"
+      : "Chrome refused the notification: check this site's notification permission (lock icon in the address bar)"
+  }
+
   parsePrice(value: string) {
     const price = +value.replace(/[^0-9.]/g, '')
 
@@ -196,7 +331,7 @@ export default class ChartAlerts extends Vue {
     }
 
     if (this.alerts.some(alert => alert.price === price && !alert.triggered)) {
-      this.newPrice = ''
+      this.prefill()
       return
     }
 
@@ -212,7 +347,7 @@ export default class ChartAlerts extends Vue {
         },
         this.currentPrice
       )
-      this.newPrice = ''
+      this.prefill()
     } finally {
       this.isAdding = false
     }
@@ -329,6 +464,31 @@ export default class ChartAlerts extends Vue {
     .form-control {
       flex-grow: 1;
       min-width: 0;
+      font-family: $font-monospace;
+    }
+  }
+
+  &__notifications {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin: 0.75rem 0 0.5rem;
+    font-size: 0.875em;
+  }
+
+  &__hint {
+    margin: 0 0 0.5rem;
+    font-size: 0.8125em;
+  }
+
+  &__nudges {
+    display: flex;
+    gap: 0.5rem;
+    margin-top: 0.5rem;
+
+    .btn {
+      flex: 1 1 0;
+      justify-content: center;
       font-family: $font-monospace;
     }
   }

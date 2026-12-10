@@ -168,6 +168,9 @@
           </span>
         </div>
       </div>
+      <p v-if="testResult" class="status-settings__hint text-color-50">
+        {{ testResult }}
+      </p>
       <p class="status-settings__agent">{{ screenInfo.agent }}</p>
     </section>
   </div>
@@ -216,6 +219,8 @@ export default class StatusSettings extends Vue {
   checking = false
   screenInfo = this.getScreenInfo()
   notificationPermission = this.getNotificationPermission()
+  // after a test: where to look when Chrome's notification didn't show
+  testResult = ''
   soundState = audioService.context ? audioService.context.state : 'closed'
 
   stateLabels = {
@@ -428,10 +433,13 @@ export default class StatusSettings extends Vue {
     this.notificationPermission = this.getNotificationPermission()
   }
 
-  // sample notification + sound, as an alert would
-  testAlert() {
-    alertService.playSound()
-    alertService.notify('Test alert', 'Alerts will look like this')
+  // sample alert: pop up, sound and Chrome notification
+  async testAlert() {
+    const shown = await alertService.testAlert()
+
+    this.testResult = shown
+      ? "Chrome notification sent. Not on screen? Turn on notifications for Chrome in the computer's settings (Windows: Notifications, Focus assist / Do not disturb off; Mac: System Settings › Notifications › Google Chrome)"
+      : "Chrome refused the notification: check this site's notification permission (lock icon in the address bar)"
   }
 
   getScreenInfo() {
@@ -629,6 +637,12 @@ export default class StatusSettings extends Vue {
 
   &__number {
     font-family: var(--font-numbers);
+  }
+
+  // after a notification test
+  &__hint {
+    margin: var(--space-2) 0 0;
+    font-size: var(--text-xs);
   }
 
   &__average {

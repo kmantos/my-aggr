@@ -450,17 +450,39 @@ class AlertService {
     audioService.play(1318.5, 1, 0.5, 0.15, 0, 0.1, 'sine', 0.001, 0.001)
   }
 
-  // browser notification (also when the tab is in the background)
-  async notify(title: string, body: string) {
+  /**
+   * a sample of everything a triggered alert does: the alert pop up in the
+   * page, its sound and the Chrome notification
+   * @returns whether Chrome accepted the notification
+   */
+  async testAlert(market = 'BTCUSD', price = 50000) {
+    const formatted = formatMarketPrice(price, market)
+
+    store.dispatch('app/showNotice', {
+      id: 'alert-test',
+      title: `${market} ▲ ${formatted}`,
+      // no value: no reactivate button
+      alert: { market, above: true, price: formatted },
+      timeout: 10000
+    })
+
+    this.playSound()
+
+    return this.notify(
+      `Test: ${market} ▲ ${formatted}`,
+      'Your price alerts will look like this'
+    )
+  }
+
+  // browser notification (also when the tab is in the background): false
+  // when not allowed or Chrome refused it
+  async notify(title: string, body: string): Promise<boolean> {
     if (!('Notification' in window) || Notification.permission !== 'granted') {
-      return
+      return false
     }
 
     try {
-      const registration =
-        'serviceWorker' in navigator
-          ? await navigator.serviceWorker.getRegistration()
-          : null
+      const registration = await this.getActiveRegistration()
 
       if (registration) {
         await registration.showNotification(title, {
@@ -470,17 +492,42 @@ class AlertService {
           requireInteraction: true,
           data: { url: location.href }
         })
-        return
+        return true
       }
     } catch (error) {
       console.error(error)
     }
 
-    new Notification(title, {
-      body,
-      icon: NOTIFICATION_ICON,
-      requireInteraction: true
-    })
+    // no service worker (Android Chrome needs one: this throws there)
+    try {
+      new Notification(title, {
+        body,
+        icon: NOTIFICATION_ICON,
+        requireInteraction: true
+      })
+      return true
+    } catch (error) {
+      console.error('[alertService] notification failed', error)
+      return false
+    }
+  }
+
+  // the service worker once active (2s at most), it shows the notifications
+  async getActiveRegistration(): Promise<ServiceWorkerRegistration> {
+    if (!('serviceWorker' in navigator)) {
+      return null
+    }
+
+    const registration = await navigator.serviceWorker.getRegistration()
+
+    if (registration && registration.active) {
+      return registration
+    }
+
+    return Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<null>(resolve => setTimeout(() => resolve(null), 2000))
+    ])
   }
 
   // the browser asks for notifications the first time an alert is created
