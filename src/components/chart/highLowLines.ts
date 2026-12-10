@@ -43,6 +43,8 @@ export default class HighLowLines {
   private lines: { [side in Side]: IPriceLine }
   private labels: { [side in Side]: HTMLDivElement }
   private rendered: { [side in Side]: string }
+  // high / low labels as last drawn (indicator labels stay clear of them)
+  placed: PriceLabelBox[] = []
   private rangeKey: string
   private scannedAt = 0
 
@@ -206,6 +208,7 @@ export default class HighLowLines {
    */
   renderLabels(live: PriceLabelBox): PriceLabelBox {
     if (!this.labels) {
+      this.placed = []
       return live
     }
 
@@ -215,6 +218,7 @@ export default class HighLowLines {
     }
 
     this.placeLabels([boxes.high, live, boxes.low].filter(Boolean))
+    this.placed = [boxes.high, boxes.low].filter(Boolean)
 
     for (const side of SIDES) {
       const box = boxes[side]

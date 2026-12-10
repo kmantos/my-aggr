@@ -46,6 +46,8 @@ export interface PriceLabelBox {
   color: string
   // live price label: glides to its new place when this changes
   price?: number
+  // css border-radius (labels of one scale stacked as one block)
+  radius?: string
 }
 
 let measureContext: CanvasRenderingContext2D
@@ -183,6 +185,7 @@ export function drawAxisLabel(element: HTMLElement, box: PriceLabelBox) {
   style.fontFamily = box.fontFamily
   style.backgroundColor = box.background
   style.color = box.color
+  style.borderRadius = box.radius || ''
   element.textContent = box.text
 }
 
@@ -290,14 +293,19 @@ export default class PriceLabel {
     const highLowLines = this.chart.highLowLines
 
     // placed with the high and low labels (in the order of the prices)
-    this.render(this.glide(highLowLines ? highLowLines.renderLabels(box) : box))
+    const live = this.glide(highLowLines ? highLowLines.renderLabels(box) : box)
+
+    this.render(live)
     this.renderCrosshair(this.computeCrosshair())
-    this.renderIndicators()
+    // kept clear of the live price and the high / low labels
+    this.renderIndicators(
+      [live, ...(highLowLines ? highLowLines.placed : [])].filter(Boolean)
+    )
     this.frame = requestAnimationFrame(this.loop)
   }
 
-  private renderIndicators() {
-    const boxes = this.computeIndicators()
+  private renderIndicators(obstacles: PriceLabelBox[]) {
+    const boxes = this.computeIndicators(obstacles)
 
     for (const key in boxes) {
       let element = this.indicatorElements[key]
@@ -331,7 +339,9 @@ export default class PriceLabel {
    * scale: the scale's labels one under the other, centered on the middle of
    * the scale (not on the values: always inside the indicator's area)
    */
-  private computeIndicators(): { [key: string]: PriceLabelBox } {
+  private computeIndicators(obstacles: PriceLabelBox[] = []): {
+    [key: string]: PriceLabelBox
+  } {
     const boxes: { [key: string]: PriceLabelBox } = {}
     const chart = this.chart
 
@@ -415,6 +425,14 @@ export default class PriceLabel {
 
     const paneHeight =
       chart.chartElement.clientHeight - chart.chartInstance.timeScale().height()
+    const area = getLabelsArea(chart)
+    // one block per scale (its labels one under the other), wanted around the
+    // middle of the scale
+    const blocks: {
+      top: number
+      height: number
+      rows: { key: string; box: PriceLabelBox }[]
+    }[] = []
 
     for (const scaleId in scales) {
       const labels = scales[scaleId]
@@ -428,32 +446,101 @@ export default class PriceLabel {
       }
 
       const rowHeight = first.height
-      const start = middle - (rowHeight * labels.length) / 2 + rowHeight / 2
+      const height = rowHeight * labels.length
+      const rows: { key: string; box: PriceLabelBox }[] = []
 
       labels.forEach((label, index) => {
-        const geometry = getAxisLabelGeometry(
-          chart,
-          start + rowHeight * index,
-          [label.text],
-          true
-        )
+        const geometry = getAxisLabelGeometry(chart, middle, [label.text])
 
         if (!geometry) {
           return
         }
 
         const background = this.getOpaqueColor(label.color)
+        const last = index === labels.length - 1
 
-        boxes[label.key] = {
-          ...geometry,
-          text: label.text,
-          background,
-          color: this.getContrastColor(background)
+        rows.push({
+          key: label.key,
+          box: {
+            ...geometry,
+            text: label.text,
+            background,
+            color: this.getContrastColor(background),
+            // one block: rounded on its outer corners only
+            radius:
+              labels.length === 1
+                ? ''
+                : index === 0
+                  ? '3px 3px 0 0'
+                  : last
+                    ? '0 0 3px 3px'
+                    : '0'
+          }
+        })
+      })
+
+      blocks.push({
+        top: Math.max(
+          area.top,
+          Math.min(area.bottom - height, middle - height / 2)
+        ),
+        height,
+        rows
+      })
+    }
+
+    // overlapping blocks go one under the other (above when there is no room
+    // under), never over the live price or the high / low labels
+    const placed = obstacles.map(box => ({ top: box.top, height: box.height }))
+
+    blocks.sort((a, b) => a.top - b.top)
+
+    for (const block of blocks) {
+      block.top = this.findFreeTop(block.top, block.height, placed, area)
+      placed.push(block)
+
+      block.rows.forEach(({ key, box }, index) => {
+        boxes[key] = {
+          ...box,
+          top: Math.round(block.top + box.height * index)
         }
       })
     }
 
     return boxes
+  }
+
+  /**
+   * closest top to the wanted one where a block of that height overlaps none
+   * of the placed boxes (and stays in the labels area)
+   */
+  private findFreeTop(
+    wanted: number,
+    height: number,
+    placed: { top: number; height: number }[],
+    area: { top: number; bottom: number }
+  ) {
+    const overlaps = (top: number) =>
+      top < area.top - 0.5 ||
+      top + height > area.bottom + 0.5 ||
+      placed.some(
+        box => top < box.top + box.height - 0.5 && top + height > box.top + 0.5
+      )
+
+    if (!overlaps(wanted)) {
+      return wanted
+    }
+
+    // candidates: right under or right above each placed box
+    const candidates = placed
+      .reduce(
+        (tops, box) => tops.concat(box.top + box.height, box.top - height),
+        []
+      )
+      .filter(top => !overlaps(top))
+      .sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))
+
+    return candidates.length ? candidates[0] : wanted
   }
 
   private renderCrosshair(box: PriceLabelBox | null) {
