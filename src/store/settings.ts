@@ -82,6 +82,8 @@ const state = Object.assign(
 
 const actions = {
   async boot({ state, commit, dispatch }) {
+    commit('SYNC_CAR_MODE')
+
     const savedFavorites = readFavoriteTimeframes()
 
     if (
@@ -370,11 +372,14 @@ const mutations = {
   SET_TIMEZONE_OFFSET(state, value) {
     state.timezoneOffset = +value || 0
   },
+  // "Car mode": bigger headers, at the bottom of the charts
   TOGGLE_LARGE_HEADERS(state) {
     state.largeHeaders = !state.largeHeaders
+    state.chartHeaderAtBottom = state.largeHeaders
   },
-  TOGGLE_CHART_HEADER_AT_BOTTOM(state) {
-    state.chartHeaderAtBottom = !state.chartHeaderAtBottom
+  // the header at the bottom is part of car mode (was its own setting)
+  SYNC_CAR_MODE(state) {
+    state.chartHeaderAtBottom = !!state.largeHeaders
   },
   TOGGLE_FAVORITE_TIMEFRAME(state, value) {
     if (typeof state.favoriteTimeframes[value] === 'undefined') {

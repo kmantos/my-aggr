@@ -16,7 +16,16 @@
         v-tippy="{ placement: 'top', touch: false }"
         @click="toggleFullscreen"
       >
-        <i class="icon-enlarge"></i>
+        <!-- corners out: fullscreen, corners in: exit fullscreen -->
+        <i class="action-bar__icon">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              v-if="isFullscreen"
+              d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"
+            />
+            <path v-else d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5" />
+          </svg>
+        </i>
       </button>
       <button
         type="button"
@@ -301,11 +310,16 @@ html.-calm {
   right: 1.25rem;
   z-index: 10;
 
-  // "Move header to bottom": the charts' header buttons are at the bottom
+  // "Car mode" (header at the bottom): the charts' header buttons are at the bottom
   // right, the bar goes top right
   &.-top {
     top: 1.25rem;
     bottom: auto;
+  }
+
+  // "Car mode" (header at the bottom): 10% of the screen lower
+  #app.-large-headers &.-top {
+    top: calc(1.25rem + 10vh);
   }
   // only the bar takes taps (not the space around it)
   pointer-events: none;
@@ -355,6 +369,21 @@ html.-calm {
 
     i {
       font-size: 1.25rem;
+    }
+
+    // drawn icons (fullscreen / exit fullscreen): sized like the font icons
+    .action-bar__icon {
+      display: inline-flex;
+
+      svg {
+        width: 1em;
+        height: 1em;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2.25;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
     }
 
     &:hover {

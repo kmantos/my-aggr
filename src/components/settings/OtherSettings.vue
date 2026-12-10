@@ -13,27 +13,7 @@
           Car mode
           <i
             class="icon-info ml8 info-tap"
-            title="For car and touch screens: chart headers 50% bigger and easier to tap, a bigger settings cog in each header, bigger fullscreen and settings buttons, and the header stats (1D, RSI, funding…) on their own row under the header"
-            v-tippy
-            @click.stop.prevent
-          ></i>
-        </span>
-      </label>
-    </div>
-    <div class="form-group mb8">
-      <label class="checkbox-control">
-        <input
-          type="checkbox"
-          class="form-control"
-          :checked="chartHeaderAtBottom"
-          @change="$store.commit('settings/TOGGLE_CHART_HEADER_AT_BOTTOM')"
-        />
-        <div></div>
-        <span>
-          Move header to bottom
-          <i
-            class="icon-info ml8 info-tap"
-            title="The chart headers move right above the time axis, the fullscreen and settings bar moves to the top right (car screens)"
+            title="For car and touch screens: chart headers 50% bigger, easier to tap and at the bottom of the charts (right above the time axis), a bigger settings cog in each header, the header stats (1D, RSI, funding…) on their own row above the header, and bigger fullscreen and settings buttons at the top right"
             v-tippy
             @click.stop.prevent
           ></i>
@@ -97,10 +77,6 @@ import { Component, Vue } from 'vue-property-decorator'
 export default class OtherSettings extends Vue {
   get largeHeaders() {
     return this.$store.state.settings.largeHeaders
-  }
-
-  get chartHeaderAtBottom() {
-    return this.$store.state.settings.chartHeaderAtBottom
   }
 
   get locked() {
