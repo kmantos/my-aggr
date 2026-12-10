@@ -25,6 +25,11 @@ const LABEL_TICK_LENGTH = 5
 // the price scale gets wider for them
 const LABEL_FONT_SCALE = 1.15
 
+// volume's green and red (50% over the page): volume, liquidations and live
+// price labels (soft white text), the live price's dotted line
+const VOLUME_UP_COLOR = 'rgba(59,202,109,0.5)'
+const VOLUME_DOWN_COLOR = 'rgba(235,30,47,0.5)'
+
 // the live price label glides to a new price instead of jumping (ms)
 const GLIDE_DURATION = 600
 
@@ -409,19 +414,26 @@ export default class PriceLabel {
           api.seriesType() === 'Histogram' ? Math.abs(value) : value
         const isVolume =
           indicator.libraryId === 'volume' || indicator.id === 'volume'
+        // amounts in dollars (price x size): volume, liquidations
+        const isDollars =
+          seriesOptions.priceFormat &&
+          seriesOptions.priceFormat.type === 'volume'
+        const color =
+          bar.color ||
+          seriesOptions.color ||
+          seriesOptions.lineColor ||
+          seriesOptions.upColor
 
         scales[scaleId].push({
           key: indicator.id + ':' + i,
           // volume in millions: whole millions (34M)
           text:
-            isVolume && Math.abs(amount) >= 1e6
+            (isDollars ? '$' : '') +
+            (isVolume && Math.abs(amount) >= 1e6
               ? Math.round(amount / 1e6) + 'M'
-              : api.priceFormatter().format(amount),
-          color:
-            bar.color ||
-            seriesOptions.color ||
-            seriesOptions.lineColor ||
-            seriesOptions.upColor
+              : api.priceFormatter().format(amount)),
+          // dollar amounts: volume's green / red
+          color: isDollars ? this.getVolumeColor(color) : color
         })
       }
     }
@@ -666,7 +678,18 @@ export default class PriceLabel {
       return null
     }
 
-    const background = this.getLabelColor(options, bar)
+    // candles: volume's green / red by the candle's direction
+    const background =
+      typeof bar.open === 'number'
+        ? this.getOpaqueColor(
+            bar.open <= bar.close ? VOLUME_UP_COLOR : VOLUME_DOWN_COLOR
+          )
+        : this.getLabelColor(options, bar)
+
+    // dotted line in the label's color
+    if (options.priceLineColor !== background) {
+      api.applyOptions({ priceLineColor: background })
+    }
 
     return {
       ...geometry,
@@ -806,11 +829,20 @@ export default class PriceLabel {
   /**
    * same color as lightweight-charts' last value label
    */
-  private getLabelColor(options: any, bar: any): string {
-    if (options.priceLineColor) {
-      return options.priceLineColor
+  /**
+   * volume's green or red for a green-ish or red-ish color
+   */
+  private getVolumeColor(color: string): string {
+    if (!color) {
+      return color
     }
 
+    const [r, g] = splitColorCode(color)
+
+    return g > r ? VOLUME_UP_COLOR : VOLUME_DOWN_COLOR
+  }
+
+  private getLabelColor(options: any, bar: any): string {
     if (bar.color) {
       return bar.color
     }
