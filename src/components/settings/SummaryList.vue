@@ -50,9 +50,11 @@ export default class SummaryList extends Vue {}
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
+  // as many columns as fit (one on phones)
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  align-items: start;
+  gap: 0.75rem;
 }
 
 .summary-list__section {

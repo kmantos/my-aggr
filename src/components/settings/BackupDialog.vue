@@ -1,5 +1,5 @@
 <template>
-  <Dialog @clickOutside="close(false)" size="small">
+  <Dialog @clickOutside="close(false)" size="wide">
     <template v-slot:header>
       <div class="dialog__title">{{ title }}</div>
     </template>

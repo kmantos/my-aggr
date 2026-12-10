@@ -1,9 +1,9 @@
 <template>
-  <Dialog @clickOutside="close(false)" size="small">
+  <Dialog @clickOutside="close(false)" size="wide">
     <template v-slot:header>
       <div class="dialog__title">Import a workspace</div>
     </template>
-    <div class="form-group mb16">
+    <div class="form-group mb16 import-confirmation__name">
       <label>Name</label>
       <input type="text" class="form-control w-100" v-model="workspace.name" />
     </div>
@@ -64,6 +64,10 @@ export default {
 </script>
 
 <style lang="scss" scoped>
+.import-confirmation__name {
+  max-width: 24rem;
+}
+
 .import-confirmation__meta {
   margin: -0.5rem 0 1rem;
   font-size: 0.8125rem;
