@@ -5,11 +5,7 @@ import {
   SeriesType
 } from 'lightweight-charts'
 import store from '@/store'
-import {
-  ALERT_LINE_COLOR,
-  ALERT_LINE_STYLE,
-  ALERT_LINE_WIDTH
-} from '@/utils/constants'
+import { ALERT_LINE_COLOR, ALERT_LINE_WIDTH } from '@/utils/constants'
 import {
   drawAxisLabel,
   formatLabelPrice,
@@ -193,7 +189,8 @@ export default class HighLowLines {
       price,
       color: ALERT_LINE_COLOR,
       lineWidth: ALERT_LINE_WIDTH,
-      lineStyle: ALERT_LINE_STYLE,
+      // short dashes: alert lines have long ones
+      lineStyle: 2,
       // drawn here (more decimals than the price scale)
       axisLabelVisible: false,
       title: ''

@@ -77,6 +77,7 @@ import ChartControl from './controls'
 import grouping from './grouping'
 import PriceLabel from './priceLabel'
 import HighLowLines from './highLowLines'
+import AlertHits from './alertHits'
 import {
   build,
   getBuildedIndicator,
@@ -146,6 +147,7 @@ export default class Chart {
   chartControl: ChartControl
   priceLabel: PriceLabel
   highLowLines: HighLowLines
+  alertHits: AlertHits
   chartInstance: IChartApi
   chartElement: HTMLElement
   loadedIndicators: LoadedIndicator[] = []
@@ -384,6 +386,10 @@ export default class Chart {
       this.highLowLines = new HighLowLines(this)
     }
     this.highLowLines.attach()
+
+    if (!this.alertHits) {
+      this.alertHits = new AlertHits(this)
+    }
   }
 
   /**
@@ -398,6 +404,10 @@ export default class Chart {
 
     if (this.highLowLines) {
       this.highLowLines.detach()
+    }
+
+    if (this.alertHits) {
+      this.alertHits.clear()
     }
 
     this.chartControl.unbindEvents()
@@ -1936,9 +1946,13 @@ export default class Chart {
     for (const index of this.marketsIndexes) {
       const alerts = await alertService.getAlerts(index)
       for (let i = 0; i < alerts.length; i++) {
-        // triggered alerts are only listed in the Alerts tab
+        // triggered alerts are only listed in the Alerts tab, after their
+        // 5 minutes of hit effects
         if (!alerts[i].triggered) {
           this.renderAlert(alerts[i], api)
+        } else if (AlertHits.isRecent(alerts[i])) {
+          this.renderAlert(alerts[i], api)
+          this.alertHits.add(alerts[i])
         }
       }
     }
@@ -1971,6 +1985,10 @@ export default class Chart {
 
     const priceline = api.getPriceLine(newPrice || price, index)
 
+    if (type !== AlertEventType.TRIGGERED && this.alertHits) {
+      this.alertHits.remove(market, price)
+    }
+
     switch (type) {
       case AlertEventType.DELETED:
         if (priceline) {
@@ -1993,7 +2011,10 @@ export default class Chart {
         break
 
       case AlertEventType.TRIGGERED:
-        if (priceline) {
+        // the line stays for its hit effects, then shatters (alertHits.ts)
+        if (this.alertHits && AlertHits.isRecent(existingAlert)) {
+          this.alertHits.add(existingAlert)
+        } else if (priceline) {
           api.removePriceLine(priceline)
         }
         break

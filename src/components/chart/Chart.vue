@@ -843,6 +843,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   overflow: hidden;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
+  border-radius: 3px;
 
   // high / low prices (highLowLines.ts): under the live price
   &.-high-low {
@@ -859,6 +860,25 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   &.-crosshair {
     z-index: 4;
   }
+
+  // triggered alert (alertHits.ts): over the alert's own axis label
+  &.-alert-hit {
+    z-index: 2;
+    font-weight: 600;
+  }
+}
+
+// triggered alerts' sweep, ripples, hit marker and shatter (alertHits.ts),
+// over the candles, not over the price axis
+.chart-alert-hits {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
 }
 
 // logo loader in the middle of the skeleton: the C traces in teal, then

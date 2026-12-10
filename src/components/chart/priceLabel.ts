@@ -25,6 +25,9 @@ const LABEL_TICK_LENGTH = 5
 // the price scale gets wider for them
 const LABEL_FONT_SCALE = 1.15
 
+// the live price label glides to a new price instead of jumping (ms)
+const GLIDE_DURATION = 600
+
 // widest label of each chart so far (px): its price scale is kept that wide
 const labelsWidths = new WeakMap<IChartApi, number>()
 
@@ -41,6 +44,8 @@ export interface PriceLabelBox {
   fontFamily: string
   background: string
   color: string
+  // live price label: glides to its new place when this changes
+  price?: number
 }
 
 let measureContext: CanvasRenderingContext2D
@@ -218,6 +223,12 @@ export default class PriceLabel {
   private frame: number
   private rendered: string
   private colorsCache: { [color: string]: string } = {}
+  private glideState: {
+    from: number
+    start: number
+    shown: number
+    price: number
+  } = null
 
   constructor(private chart: Chart) {}
 
@@ -269,6 +280,7 @@ export default class PriceLabel {
     this.indicatorElements = {}
     this.indicatorsRendered = {}
     this.rendered = null
+    this.glideState = null
     this.crosshairRendered = null
     this.crosshairY = null
   }
@@ -278,7 +290,7 @@ export default class PriceLabel {
     const highLowLines = this.chart.highLowLines
 
     // placed with the high and low labels (in the order of the prices)
-    this.render(highLowLines ? highLowLines.renderLabels(box) : box)
+    this.render(this.glide(highLowLines ? highLowLines.renderLabels(box) : box))
     this.renderCrosshair(this.computeCrosshair())
     this.renderIndicators()
     this.frame = requestAnimationFrame(this.loop)
@@ -564,8 +576,46 @@ export default class PriceLabel {
       ...geometry,
       text: countdownText ? priceText + '\n' + countdownText : priceText,
       background,
-      color: this.getContrastColor(background)
+      color: this.getContrastColor(background),
+      price
     }
+  }
+
+  /**
+   * calm moves: a new price slides the label there (eased, restarting from
+   * where it is on every tick), a scroll or zoom (same price) moves it at once
+   */
+  private glide(box: PriceLabelBox | null): PriceLabelBox | null {
+    if (!box) {
+      this.glideState = null
+      return box
+    }
+
+    const now = performance.now()
+    const state = this.glideState
+
+    if (!state) {
+      this.glideState = {
+        from: box.top,
+        start: 0,
+        shown: box.top,
+        price: box.price
+      }
+      return box
+    }
+
+    if (box.price !== state.price) {
+      state.from = state.shown
+      state.start = now
+      state.price = box.price
+    }
+
+    const t = Math.min(1, (now - state.start) / GLIDE_DURATION)
+    const eased = 1 - Math.pow(1 - t, 3)
+
+    state.shown = t >= 1 ? box.top : state.from + (box.top - state.from) * eased
+
+    return { ...box, top: Math.round(state.shown * 2) / 2 }
   }
 
   private getText(): string {
