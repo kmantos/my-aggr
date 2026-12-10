@@ -334,15 +334,19 @@ export default class AlertHits {
     )
   }
 
-  // teal "✓ hit" over the alert's price on the axis
+  // teal "✓ hit" over the alert's price on the axis, the time left before the
+  // line shatters under it (m:ss, like the live price's candle countdown)
   private drawLabel(hit: AlertHit, y: number, opacity: number) {
-    const geometry = getAxisLabelGeometry(this.chart, y, ['✓ hit'])
+    const left = Math.max(0, Math.ceil((hit.endAt - Date.now()) / 1000))
+    const countdown =
+      Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
+    const geometry = getAxisLabelGeometry(this.chart, y, ['✓ hit', countdown])
 
     drawAxisLabel(
       hit.label,
       geometry && {
         ...geometry,
-        text: '✓ hit',
+        text: '✓ hit\n' + countdown,
         background: ACCENT_COLOR,
         color: '#0b0e17'
       }
