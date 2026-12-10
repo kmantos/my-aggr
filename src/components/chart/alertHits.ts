@@ -22,6 +22,9 @@ const RIPPLE_RADIUS = 60
 const FADE = 400
 const HIT_COLOR = '#ffc53d'
 const SVG_NS = 'http://www.w3.org/2000/svg'
+// check in a circle, in the label's text color
+const CHECK_ICON =
+  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" style="width:1.05em;height:1.05em;vertical-align:-0.16em"><circle cx="12" cy="12" r="10"/><path d="M7.5 12.5l3 3 6-6.5"/></svg>'
 
 interface AlertHit {
   key: string
@@ -33,6 +36,8 @@ interface AlertHit {
   // the candle that hit the line (chart time, seconds)
   time: number
   label: HTMLDivElement
+  // last label drawn (redrawn when it changes only)
+  rendered?: string
   shatter?: Shard[]
 }
 
@@ -245,6 +250,7 @@ export default class AlertHits {
       }
 
       if (y === null || !api) {
+        hit.rendered = ''
         drawAxisLabel(hit.label, null)
         continue
       }
@@ -256,6 +262,7 @@ export default class AlertHits {
       }
 
       if (hit.shatter) {
+        hit.rendered = ''
         drawAxisLabel(hit.label, null)
         markup += this.drawShatter(hit, y, now - hit.endAt)
         continue
@@ -334,29 +341,41 @@ export default class AlertHits {
     )
   }
 
-  // teal "✓ <price>" over the alert's price on the axis, the time left before the
-  // line shatters under it (m:ss, like the live price's candle countdown)
+  // teal "(✓) <price>" over the alert's price on the axis (a check in a
+  // circle, drawn: the same on every device), the time left before the line
+  // shatters under it (m:ss, like the live price's candle countdown)
   private drawLabel(hit: AlertHit, y: number, opacity: number) {
     const left = Math.max(0, Math.ceil((hit.endAt - Date.now()) / 1000))
     const countdown =
       Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
     const api = this.chart.getPriceApi()
     // the alert's price, as on its line's axis label
-    const title =
-      '✓ ' + (api ? api.priceFormatter().format(hit.price) : hit.price)
-    const geometry = getAxisLabelGeometry(this.chart, y, [title, countdown])
-
-    drawAxisLabel(
-      hit.label,
-      geometry && {
-        ...geometry,
-        text: title + '\n' + countdown,
-        background: ACCENT_COLOR,
-        color: '#0b0e17'
-      }
-    )
+    const price = api ? api.priceFormatter().format(hit.price) : hit.price
+    // sized with room for the icon (about 2 characters wide)
+    const geometry = getAxisLabelGeometry(this.chart, y, [
+      '00 ' + price,
+      countdown
+    ])
+    const box = geometry && {
+      ...geometry,
+      text: price + '\n' + countdown,
+      background: ACCENT_COLOR,
+      color: '#0b0e17'
+    }
+    const key = box ? JSON.stringify(box) : ''
 
     hit.label.style.opacity = opacity.toFixed(3)
+
+    if (key === hit.rendered) {
+      return
+    }
+
+    hit.rendered = key
+    drawAxisLabel(hit.label, box)
+
+    if (box) {
+      hit.label.innerHTML = CHECK_ICON + ' ' + price + '\n' + countdown
+    }
   }
 
   // the dashed line breaks into its dashes, they fall and spin away
