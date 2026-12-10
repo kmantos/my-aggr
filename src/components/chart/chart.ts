@@ -114,14 +114,12 @@ type WatermarkPosition =
   | 'center-right'
   | 'bottom-left'
   | 'bottom-right'
+// smart position spots, in order of preference (top left whenever the
+// candles leave it free; never bottom left, center only with smart off)
 const WATERMARK_POSITIONS: WatermarkPosition[] = [
-  'center',
   'top-left',
   'top-right',
-  'bottom-left',
-  'bottom-right',
-  'center-left',
-  'center-right'
+  'bottom-right'
 ]
 
 // pane header height in em (1.5x with "Car mode"), none while
@@ -203,7 +201,7 @@ export default class Chart {
   private _priceWatermarkElement: HTMLElement = null
   private _priceWatermarkText: HTMLElement = null
   // smart position: where the background price sits, last collision check
-  private _priceWatermarkPosition: WatermarkPosition = 'center'
+  private _priceWatermarkPosition: WatermarkPosition = WATERMARK_POSITIONS[0]
   private _priceWatermarkChecked = 0
   private _priceWatermarkFade: number = null
   private _alertsRendered: boolean
@@ -360,7 +358,7 @@ export default class Chart {
     this._priceWatermarkText = document.createElement('span')
     this._priceWatermarkElement.appendChild(this._priceWatermarkText)
     this.chartElement.appendChild(this._priceWatermarkElement)
-    this._priceWatermarkPosition = 'center'
+    this._priceWatermarkPosition = WATERMARK_POSITIONS[0]
 
     // panning / zooming moves the candles under the background price
     this.chartInstance
@@ -813,8 +811,9 @@ export default class Chart {
   }
 
   /**
-   * "Smart position" of the background price: stays where it is until the
-   * candles touch it, then moves (fade) to the spot with the fewest candles
+   * "Smart position" of the background price: top left, or top right then
+   * bottom right when candles are under it (fade), back to the top left once
+   * it is free again
    * @param force check now (not throttled)
    */
   placePriceWatermark(force?: boolean) {
@@ -829,38 +828,43 @@ export default class Chart {
     let position = smart ? this._priceWatermarkPosition : 'center'
     const now = Date.now()
 
+    if (smart && WATERMARK_POSITIONS.indexOf(position) === -1) {
+      // smart just turned on: placed again from the top left
+      position = WATERMARK_POSITIONS[0]
+      force = true
+    }
+
     if (smart && (force || now - this._priceWatermarkChecked > 500)) {
       this._priceWatermarkChecked = now
 
-      const current = this.countPriceWatermarkOverlap(
+      // first spot (in order of preference) with no candles under it, else
+      // the one with the fewest (staying where it is on a tie)
+      let best = position
+      let bestCount = this.countPriceWatermarkOverlap(
         this.getPriceWatermarkBox(position)
       )
 
-      if (current > 0) {
-        let best = position
-        let bestCount = current
+      for (const candidate of WATERMARK_POSITIONS) {
+        const count =
+          candidate === position
+            ? bestCount
+            : this.countPriceWatermarkOverlap(
+                this.getPriceWatermarkBox(candidate)
+              )
 
-        for (const candidate of WATERMARK_POSITIONS) {
-          if (candidate === position) {
-            continue
-          }
-
-          const count = this.countPriceWatermarkOverlap(
-            this.getPriceWatermarkBox(candidate)
-          )
-
-          if (count < bestCount) {
-            best = candidate
-            bestCount = count
-
-            if (!count) {
-              break
-            }
-          }
+        if (!count) {
+          best = candidate
+          bestCount = 0
+          break
         }
 
-        position = best
+        if (count < bestCount) {
+          best = candidate
+          bestCount = count
+        }
       }
+
+      position = best
     }
 
     const box = this.getPriceWatermarkBox(position)

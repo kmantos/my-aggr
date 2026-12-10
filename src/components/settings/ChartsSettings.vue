@@ -82,7 +82,7 @@
             Smart position
             <i
               class="icon-info ml4"
-              title="When the candles touch the background price, it moves to a clear spot (top, middle or bottom, left or right) and stays there until the candles reach it again"
+              title="The background price sits at the top left; when candles are under it, it moves to the top right, else the bottom right, and goes back to the top left once that is clear. Off: centered"
               v-tippy
             ></i>
           </span>
