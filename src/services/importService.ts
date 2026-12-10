@@ -2,6 +2,8 @@ import { Preset } from '@/types/types'
 import dialogService from './dialogService'
 import workspacesService from './workspacesService'
 import SettingsImportConfirmation from '../components/settings/ImportConfirmation.vue'
+import BackupDialog from '../components/settings/BackupDialog.vue'
+import { summarizeTables } from '@/utils/backupSummary'
 import store from '@/store'
 import notificationService from './notificationService'
 import { PaneType } from '../store/panes'
@@ -200,6 +202,10 @@ class ImportService {
       if (json.formatName) {
         await this.importDatabase(file, json)
       } else if (json.type && json.data) {
+        if (!(await this.confirmSingleFile(file, json))) {
+          return
+        }
+
         if (json.type === 'indicator' && json.name.split(':').length < 3) {
           this.importIndicator(json, {
             addToChart: true
@@ -213,6 +219,37 @@ class ImportService {
     }
   }
 
+  // an indicator or a preset file: what it is, before adding it
+  async confirmSingleFile(file: File, json: any) {
+    const isIndicator = json.type === 'indicator'
+    const name = String(json.data.displayName || json.name || file.name)
+      .split(':')
+      .pop()
+    const lines = isIndicator
+      ? (json.data.script || '').split('\n').filter(line => line.trim()).length
+      : 0
+
+    return dialogService.openAsPromise(BackupDialog, {
+      title: isIndicator ? 'Import an indicator' : 'Import a preset',
+      intro: `${file.name} holds:`,
+      sections: [
+        {
+          icon: isIndicator ? 'icon-stamp' : 'icon-save',
+          title: isIndicator ? 'Indicator' : 'Preset',
+          items: [
+            name,
+            ...(isIndicator
+              ? [`Script of ${lines} line${lines === 1 ? '' : 's'}`]
+              : [`For ${String(json.name || '').split(':')[0] || 'charts'}`]),
+            ...(json.data.description ? [json.data.description] : [])
+          ]
+        }
+      ],
+      ok: isIndicator ? 'Add to the chart' : 'Import',
+      okIcon: 'icon-upload'
+    })
+  }
+
   /**
    * backup (Settings > Workspaces > Export): replaces everything, then opens
    * the backup's last updated workspace
@@ -224,16 +261,17 @@ class ImportService {
       throw new Error('This backup has no workspace')
     }
 
+    // what the backup holds, and that it replaces what is here now
     if (
-      !(await dialogService.confirm({
-        message: `This action will override ALL your data (workspaces, indicators, presets, alerts).`,
-        ok: 'Yes override please',
-        cancel: 'Cancel'
-      })) ||
-      !(await dialogService.confirm({
-        message: `Are you sure ?`,
-        ok: 'Proceed with import',
-        cancel: 'Cancel'
+      !(await dialogService.openAsPromise(BackupDialog, {
+        title: 'Import a backup',
+        intro: `${file.name} holds:`,
+        sections: summarizeTables(getBackupTables(json)),
+        warning:
+          'Replaces everything on this device: workspaces, charts, indicators, presets, alerts and settings. Export a backup first if you may want them back.',
+        ok: 'Replace and import',
+        okIcon: 'icon-upload',
+        okClass: '-red'
       }))
     ) {
       return
@@ -267,6 +305,17 @@ class ImportService {
 }
 
 // id of the backup's last updated workspace (dexie export format)
+// rows of each table of a backup file
+function getBackupTables(json: any): { [name: string]: any[] } {
+  const tables = {}
+
+  for (const table of (json && json.data && json.data.data) || []) {
+    tables[table.tableName] = table.rows || []
+  }
+
+  return tables
+}
+
 function getLastWorkspaceId(json: any): string {
   const tables = (json && json.data && json.data.data) || []
   const table = tables.find(table => table.tableName === 'workspaces')

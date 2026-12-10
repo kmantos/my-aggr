@@ -761,6 +761,24 @@ class WorkspacesService {
    * the workspaces in their latest format (charts only), see
    * importService.importDatabase
    */
+  /**
+   * rows of each table a backup holds (the export dialog lists them)
+   */
+  async getBackupTables(): Promise<{ [name: string]: any[] }> {
+    await this.upgradeStoredWorkspaces()
+
+    const tables = {}
+
+    for (const name of Array.from(this.db.objectStoreNames)) {
+      // products are a cache, downloaded again when missing
+      if (name !== 'products') {
+        tables[name] = await this.db.getAll(name as any)
+      }
+    }
+
+    return tables
+  }
+
   async exportDatabase() {
     await this.upgradeStoredWorkspaces()
 

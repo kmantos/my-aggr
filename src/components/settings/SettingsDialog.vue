@@ -184,6 +184,7 @@ import Tab from '@/components/framework/Tab.vue'
 import Btn from '@/components/framework/Btn.vue'
 import importService from '@/services/importService'
 import workspacesService from '@/services/workspacesService'
+import { summarizeTables } from '@/utils/backupSummary'
 
 import DialogMixin from '@/mixins/dialogMixin'
 import { PaneType } from '@/store/panes'
@@ -369,8 +370,25 @@ export default {
       }
     },
 
+    // lists what the file will hold, then downloads it
     async exportDatabase() {
-      return workspacesService.exportDatabase()
+      const tables = await workspacesService.getBackupTables()
+      const current = workspacesService.workspace
+      const BackupDialog = (await import('./BackupDialog.vue')).default
+
+      if (
+        await dialogService.openAsPromise(BackupDialog, {
+          title: 'Export a backup',
+          intro: 'One file with everything saved on this device:',
+          sections: summarizeTables(tables, current && current.id),
+          excluded:
+            'Not included: the exchanges’ market lists (downloaded again when needed).',
+          ok: 'Download backup',
+          okIcon: 'icon-download'
+        })
+      ) {
+        return workspacesService.exportDatabase()
+      }
     },
 
     async reset() {

@@ -1,53 +1,30 @@
 <template>
-  <Dialog @clickOutside="close">
+  <Dialog @clickOutside="close(false)" size="small">
     <template v-slot:header>
-      <div class="dialog__title">Import settings</div>
+      <div class="dialog__title">Import a workspace</div>
     </template>
     <div class="form-group mb16">
       <label>Name</label>
       <input type="text" class="form-control w-100" v-model="workspace.name" />
     </div>
-    <div class="d-flex flex-middle">
-      <i class="icon-info mr16"></i>
-      <div class="mr16">
-        <small class="text-muted">Version</small>
-        <div>v{{ workspace.version || 0 }}</div>
-      </div>
-      <div class="mr16">
-        <small class="text-muted">Created at</small>
-        <div>{{ createdAt }} ago</div>
-      </div>
-      <div>
-        <small class="text-muted">Updated at</small>
-        <div>{{ updatedAt }} ago</div>
-      </div>
-    </div>
-    <div v-if="panes.length" class="form-group mt16">
-      <label>Charts</label>
-      <div v-for="pane in panes" :key="pane.id" class="column flex-middle">
-        <i class="icon-plus mr8 -small"></i>
-        <span>{{ pane.name || pane.id }}</span>
-        <small class="ml4 text-muted">{{ pane.markets.length }} markets</small>
-      </div>
-    </div>
-    <div v-if="panes.length" class="form-group mt16">
-      <label>Markets</label>
-      <button
-        v-for="(market, index) in markets"
-        :key="index"
-        type="button"
-        disabled
-        class="btn -small mr4 mb4"
-      >
-        {{ market }}
+    <p class="import-confirmation__meta">
+      Created {{ createdAt }} ago · updated {{ updatedAt }} ago · v{{
+        workspace.version || 0
+      }}
+    </p>
+    <summary-list :sections="sections" />
+    <p class="import-confirmation__note">
+      <i class="icon-info"></i> Added next to your workspaces and opened;
+      nothing else changes.
+    </p>
+    <template v-slot:footer>
+      <button type="button" class="btn -text mr8" @click="close(false)">
+        Cancel
       </button>
-    </div>
-    <footer class="dialog__footer">
-      <a href="javascript:void(0);" class="btn -text mr8" @click="close(false)"
-        >Cancel</a
-      >
-      <button class="btn -accent" @click="close(workspace)">Import</button>
-    </footer>
+      <button type="button" class="btn -accent" @click="close(workspace)">
+        <i class="icon-upload mr8"></i> Import
+      </button>
+    </template>
   </Dialog>
 </template>
 
@@ -56,6 +33,8 @@ import Dialog from '@/components/framework/Dialog.vue'
 import DialogMixin from '@/mixins/dialogMixin'
 import { Workspace } from '@/types/types'
 import { ago } from '@/utils/helpers'
+import { summarizeWorkspace } from '@/utils/backupSummary'
+import SummaryList from './SummaryList.vue'
 
 export default {
   props: {
@@ -72,35 +51,32 @@ export default {
     updatedAt() {
       return ago(this.workspace.updatedAt)
     },
-    // charts only (an older file's trades panes are left out when it opens)
-    panes() {
-      if (this.workspace.states.panes && this.workspace.states.panes.panes) {
-        return Object.keys(this.workspace.states.panes.panes)
-          .map(id => ({
-            id,
-            name: this.workspace.states.panes.panes[id].name,
-            type: this.workspace.states.panes.panes[id].type,
-            markets: this.workspace.states.panes.panes[id].markets || []
-          }))
-          .filter(pane => pane.type === 'chart')
-      }
-
-      return []
-    },
-    markets() {
-      return this.panes.reduce((markets, pane) => {
-        for (const market of pane.markets) {
-          if (markets.indexOf(market) === -1) {
-            markets.push(market)
-          }
-        }
-
-        return markets
-      }, [])
+    // charts (with their markets), indicators, settings
+    sections() {
+      return summarizeWorkspace(this.workspace)
     }
   },
   components: {
-    Dialog
+    Dialog,
+    SummaryList
   }
 }
 </script>
+
+<style lang="scss" scoped>
+.import-confirmation__meta {
+  margin: -0.5rem 0 1rem;
+  font-size: 0.8125rem;
+  color: var(--theme-color-50);
+}
+
+.import-confirmation__note {
+  margin: 0.75rem 0 0;
+  font-size: 0.8125rem;
+  color: var(--theme-color-50);
+
+  i {
+    margin-right: 0.25rem;
+  }
+}
+</style>
