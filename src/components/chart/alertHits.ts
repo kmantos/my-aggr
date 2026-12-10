@@ -1,7 +1,7 @@
 import { MismatchDirection } from 'lightweight-charts'
 import { MarketAlert } from '@/services/alertService'
 import { floorTimestampToTimeframe } from '@/utils/helpers'
-import { ACCENT_COLOR, ALERT_LINE_COLOR } from '@/utils/constants'
+import { ACCENT_COLOR } from '@/utils/constants'
 import {
   drawAxisLabel,
   formatLabelPrice,
@@ -82,11 +82,11 @@ export default class AlertHits {
       return
     }
 
-    // "✓ hit" takes the place of the line's price on the axis
+    // teal line, "✓ hit" takes the place of its price on the axis
     const line = this.chart.getPriceApi()?.getPriceLine(alert.price)
 
     if (line) {
-      line.applyOptions({ axisLabelVisible: false })
+      line.applyOptions({ axisLabelVisible: false, color: ACCENT_COLOR })
     }
 
     if (this.hits[key]) {
@@ -394,7 +394,7 @@ export default class AlertHits {
       const cx = shard.x + 3 + dx
       const cy = y + dy
 
-      markup += `<line x1="${cx - 3}" x2="${cx + 3}" y1="${cy}" y2="${cy}" stroke="${ALERT_LINE_COLOR}" stroke-width="1.5" opacity="${(
+      markup += `<line x1="${cx - 3}" x2="${cx + 3}" y1="${cy}" y2="${cy}" stroke="${ACCENT_COLOR}" stroke-width="1.5" opacity="${(
         1 - life
       ).toFixed(3)}" transform="rotate(${(shard.spin * t).toFixed(
         1
