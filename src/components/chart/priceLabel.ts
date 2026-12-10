@@ -48,6 +48,8 @@ export interface PriceLabelBox {
   price?: number
   // css border-radius (labels of one scale stacked as one block)
   radius?: string
+  // whole pixels per row (rows of a block: same height, no gap between them)
+  rowHeight?: number
 }
 
 let measureContext: CanvasRenderingContext2D
@@ -180,7 +182,8 @@ export function drawAxisLabel(element: HTMLElement, box: PriceLabelBox) {
   style.width = box.width + 'px'
   style.fontSize = box.fontSize + 'px'
   // one row per line (price, countdown), same height as a price label
-  style.lineHeight = box.fontSize * (1 + LABEL_PADDING_RATIO * 2) + 'px'
+  style.lineHeight =
+    (box.rowHeight || box.fontSize * (1 + LABEL_PADDING_RATIO * 2)) + 'px'
   style.padding = '0'
   style.fontFamily = box.fontFamily
   style.backgroundColor = box.background
@@ -445,7 +448,9 @@ export default class PriceLabel {
         continue
       }
 
-      const rowHeight = first.height
+      // whole pixels: rows of a fraction of a pixel would be rounded to
+      // different heights on screen
+      const rowHeight = Math.round(first.height)
       const height = rowHeight * labels.length
       const rows: { key: string; box: PriceLabelBox }[] = []
 
@@ -466,6 +471,8 @@ export default class PriceLabel {
             text: label.text,
             background,
             color: this.getContrastColor(background),
+            height: rowHeight,
+            rowHeight,
             // one block: rounded on its outer corners only
             radius:
               labels.length === 1
@@ -499,10 +506,12 @@ export default class PriceLabel {
       block.top = this.findFreeTop(block.top, block.height, placed, area)
       placed.push(block)
 
+      const rowHeight = block.height / block.rows.length
+
       block.rows.forEach(({ key, box }, index) => {
         boxes[key] = {
           ...box,
-          top: Math.round(block.top + box.height * index)
+          top: Math.round(block.top) + rowHeight * index
         }
       })
     }
