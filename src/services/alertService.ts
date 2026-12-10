@@ -4,6 +4,7 @@ import dialogService from './dialogService'
 import audioService from './audioService'
 import { formatMarketPrice, stripStablePair } from './productsService'
 import workspacesService from './workspacesService'
+import { ALERT_HIT_DURATION } from '@/utils/constants'
 import MissedAlertsDialog from '@/components/alerts/MissedAlertsDialog.vue'
 
 // site icon in browser notifications
@@ -436,7 +437,10 @@ class AlertService {
     const body =
       alert.message || `Price is now ${formatMarketPrice(price, alert.market)}`
 
-    // stays on screen until closed with its ✕ button
+    // the teal drains from right to left during the alert's 5 minutes on the
+    // chart, then it closes (or with its ✕ button)
+    const left = alert.triggeredAt + ALERT_HIT_DURATION - Date.now()
+
     store.dispatch('app/showNotice', {
       id: 'alert-' + alert.market + alert.price,
       title,
@@ -445,9 +449,11 @@ class AlertService {
         above: alert.above,
         price: formatMarketPrice(alert.price, alert.market),
         // to find the alert again (toast's reactivate button)
-        value: alert.price
+        value: alert.price,
+        drainStart: left > 0 ? alert.triggeredAt : undefined,
+        drainDuration: left > 0 ? ALERT_HIT_DURATION : undefined
       },
-      timeout: 0
+      timeout: left > 0 ? left : 0
     })
 
     this.playSound()

@@ -29,3 +29,5 @@ export const ACCENT_COLOR = 'rgb(0, 209, 178)'
 export const ALERT_LINE_COLOR = 'rgb(195,196,199)'
 export const ALERT_LINE_STYLE = 3 // large dashes (2 is so short it looks dotted)
 export const ALERT_LINE_WIDTH = 1
+// a triggered alert: its line stays (hit effects) and its toast drains, ms
+export const ALERT_HIT_DURATION = 5 * 60 * 1000

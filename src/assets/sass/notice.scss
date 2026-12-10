@@ -132,6 +132,21 @@
   // opens the chart's Alerts tab
   cursor: pointer;
 
+  // teal over a dimmed teal, shrinking from the right until the toast closes
+  &.-draining {
+    background:
+      linear-gradient(var(--theme-accent-base), var(--theme-accent-base)) left /
+        100% 100% no-repeat,
+      color-mix(
+        in srgb,
+        var(--theme-accent-base) 40%,
+        var(--theme-background-base)
+      );
+    animation-name: notice-alert-drain;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+  }
+
   &__bell {
     width: 1.25rem;
     height: 1.25rem;
@@ -169,5 +184,19 @@
         margin-left: -0.25rem;
       }
     }
+  }
+}
+
+@keyframes notice-alert-drain {
+  from {
+    background-size:
+      100% 100%,
+      auto;
+  }
+
+  to {
+    background-size:
+      0% 100%,
+      auto;
   }
 }

@@ -1,7 +1,7 @@
 import { MismatchDirection } from 'lightweight-charts'
 import { MarketAlert } from '@/services/alertService'
 import { floorTimestampToTimeframe } from '@/utils/helpers'
-import { ACCENT_COLOR } from '@/utils/constants'
+import { ACCENT_COLOR, ALERT_HIT_DURATION } from '@/utils/constants'
 import {
   drawAxisLabel,
   formatLabelPrice,
@@ -11,8 +11,8 @@ import type Chart from './chart'
 
 // ripples from the candle that touched the line
 const RIPPLE_DURATION = 60 * 1000
-// hit marker on the candle and "✓ hit" label, then the line shatters
-const HIT_DURATION = 5 * 60 * 1000
+// hit marker on the candle and "✓ 48000" label, then the line shatters
+const HIT_DURATION = ALERT_HIT_DURATION
 const SHATTER_DURATION = 1400
 // a wave of 3 rings
 const RIPPLE_PERIOD = 2000
@@ -51,7 +51,7 @@ function clamp01(t: number) {
 /**
  * A triggered alert's line stays on the chart for 5 minutes: for the first
  * minute rings ripple from the hit candle, an amber marker on that candle and
- * a teal "✓ hit" label on the price axis stay the whole 5 minutes, then the
+ * a teal "✓ <price>" label on the price axis stay the whole 5 minutes, then the
  * line shatters and is gone (at once when the alert's toast is closed).
  */
 export default class AlertHits {
@@ -82,7 +82,7 @@ export default class AlertHits {
       return
     }
 
-    // teal line, "✓ hit" takes the place of its price on the axis
+    // teal line, "✓ <price>" takes the place of its price on the axis
     const line = this.chart.getPriceApi()?.getPriceLine(alert.price)
 
     if (line) {
@@ -334,19 +334,23 @@ export default class AlertHits {
     )
   }
 
-  // teal "✓ hit" over the alert's price on the axis, the time left before the
+  // teal "✓ <price>" over the alert's price on the axis, the time left before the
   // line shatters under it (m:ss, like the live price's candle countdown)
   private drawLabel(hit: AlertHit, y: number, opacity: number) {
     const left = Math.max(0, Math.ceil((hit.endAt - Date.now()) / 1000))
     const countdown =
       Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
-    const geometry = getAxisLabelGeometry(this.chart, y, ['✓ hit', countdown])
+    const api = this.chart.getPriceApi()
+    // the alert's price, as on its line's axis label
+    const title =
+      '✓ ' + (api ? api.priceFormatter().format(hit.price) : hit.price)
+    const geometry = getAxisLabelGeometry(this.chart, y, [title, countdown])
 
     drawAxisLabel(
       hit.label,
       geometry && {
         ...geometry,
-        text: '✓ hit\n' + countdown,
+        text: title + '\n' + countdown,
         background: ACCENT_COLOR,
         color: '#0b0e17'
       }

@@ -11,6 +11,8 @@
       <div
         v-if="notice.alert"
         class="notice__wrapper notice-alert"
+        :class="{ '-draining': notice.alert.drainDuration }"
+        :style="drainStyle(notice)"
         title="Open the alerts"
         @click="openAlerts(notice.alert.market)"
       >
@@ -126,6 +128,21 @@ export default class Notices extends Vue {
     }
 
     this.$store.dispatch('app/hideNotice', notice.id)
+  }
+
+  // teal draining from right to left: started at the hit (negative delay
+  // when shown later)
+  drainStyle(notice) {
+    const { drainStart, drainDuration } = notice.alert
+
+    if (!drainDuration) {
+      return null
+    }
+
+    return {
+      animationDuration: drainDuration + 'ms',
+      animationDelay: -(Date.now() - drainStart) + 'ms'
+    }
   }
 
   // toast closed: the alert's line on the chart shatters now

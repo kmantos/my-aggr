@@ -12,7 +12,15 @@ export interface Notice {
   button: NoticeButton
   _timeoutId?: number
   // price alert notice (bell, coin, price, close button)
-  alert?: { market: string; above: boolean; price: string }
+  alert?: {
+    market: string
+    above: boolean
+    price: string
+    value?: number
+    // teal drains from right to left until it closes (ms)
+    drainStart?: number
+    drainDuration?: number
+  }
 }
 
 interface NoticeButton {
