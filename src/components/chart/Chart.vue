@@ -868,9 +868,19 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   }
 }
 
-// old high / low label turning to dust (highLowLines.ts)
-.chart-price-label.-dust {
+// old high / low label crumbling to dust (highLowLines.ts)
+.chart-price-label.-crumble {
   z-index: 2;
+}
+
+.chart-high-low-dust {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  pointer-events: none;
 }
 
 // triggered alerts' sweep, ripples, hit marker and shatter (alertHits.ts),

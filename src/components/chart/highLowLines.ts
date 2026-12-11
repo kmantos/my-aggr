@@ -13,7 +13,6 @@ import {
   getLabelsArea,
   PriceLabelBox
 } from './priceLabel'
-import { animateDustLayer, DUST_LAYERS, DUST_TOTAL } from '@/utils/dust'
 import type Chart from './chart'
 
 // the candles on screen are scanned again at least this often (live candle,
@@ -27,11 +26,22 @@ type Side = 'high' | 'low'
 
 const SIDES: Side[] = ['high', 'low']
 
-// new high / low printed by the last candle: the old label turns to dust
-// (like the stream's pills) while the new one fades in
-const NEW_LABEL_FADE = 300
-// at most once in this time per label (a fast pump prints a high every tick)
-const DUST_INTERVAL = 2000
+// the high or low changed (new high / low, scrolling, zooming): the old
+// label crumbles to dust from right to left while the new one fades in
+const CRUMBLE_WIPE = 700
+const CRUMBLE_DUST_LIFE = 1200
+const CRUMBLE_FADE_DELAY = 150
+const CRUMBLE_FADE = 500
+const CRUMBLE_DUST = 160
+
+interface Crumble {
+  side: Side
+  start: number
+  ghost: HTMLDivElement
+  left: number
+  width: number
+  dust: { x: number; y: number; vx: number; vy: number; r: number }[]
+}
 
 /**
  * Dashed lines at the highest and lowest price of the candles on screen, with
@@ -46,11 +56,7 @@ const DUST_INTERVAL = 2000
 export default class HighLowLines {
   private frame: number
   private api: ISeriesApi<SeriesType>
-  private extremes: {
-    high: number
-    low: number
-    printed: { [side in Side]: boolean }
-  }
+  private extremes: { [side in Side]: number }
   private lines: { [side in Side]: IPriceLine }
   private labels: { [side in Side]: HTMLDivElement }
   private rendered: { [side in Side]: string }
@@ -58,8 +64,8 @@ export default class HighLowLines {
   placed: PriceLabelBox[] = []
   private rangeKey: string
   private scannedAt = 0
-  private dustedAt: { [side in Side]?: number } = {}
-  private dusts: HTMLElement[] = []
+  private crumbles: Crumble[] = []
+  private dustCanvas: HTMLCanvasElement
 
   constructor(private chart: Chart) {}
 
@@ -88,12 +94,12 @@ export default class HighLowLines {
 
     this.remove()
     this.api = null
+    this.clearCrumbles()
 
-    for (const dust of this.dusts) {
-      dust.remove()
+    if (this.dustCanvas) {
+      this.dustCanvas.remove()
+      this.dustCanvas = null
     }
-
-    this.dusts = []
 
     if (this.labels) {
       for (const side of SIDES) {
@@ -116,6 +122,7 @@ export default class HighLowLines {
   // the labels are drawn with the live price label (renderLabels)
   private loop = () => {
     this.update()
+    this.drawCrumbles()
     this.frame = requestAnimationFrame(this.loop)
   }
 
@@ -169,66 +176,160 @@ export default class HighLowLines {
     }
 
     for (const side of SIDES) {
-      const previous = this.lines[side].options().price
-
-      if (previous !== extremes[side]) {
-        if (
-          extremes.printed[side] &&
-          (side === 'high'
-            ? extremes[side] > previous
-            : extremes[side] < previous)
-        ) {
-          this.turnToDust(side, now)
-        }
-
+      if (this.lines[side].options().price !== extremes[side]) {
+        this.crumble(side, now)
         this.lines[side].applyOptions({ price: extremes[side] })
       }
     }
   }
 
   /**
-   * old label to dust: copies of it, each with a share of the dust, blow
-   * away (the label itself moves to the new price and fades in)
+   * old label to dust: a copy of it is wiped from right to left, dust
+   * falling from the wiped edge, while the label itself (at the new price)
+   * fades in
    */
-  private turnToDust(side: Side, now: number) {
+  private crumble(side: Side, now: number) {
     const label = this.labels && this.labels[side]
 
     if (
       !label ||
       label.style.display === 'none' ||
-      typeof label.animate !== 'function' ||
-      now - (this.dustedAt[side] || 0) < DUST_INTERVAL ||
       window.matchMedia('(prefers-reduced-motion: reduce)').matches
     ) {
       return
     }
 
-    this.dustedAt[side] = now
+    const ghost = label.cloneNode(true) as HTMLDivElement
+    ghost.classList.add('-crumble')
+    label.parentElement.insertBefore(ghost, label)
 
-    const layers: HTMLElement[] = []
+    const left = label.offsetLeft
+    const top = label.offsetTop
+    const width = label.offsetWidth
+    const height = label.offsetHeight
+    const dust = []
 
-    for (let i = 0; i < DUST_LAYERS; i++) {
-      const layer = label.cloneNode(true) as HTMLElement
-      layer.classList.add('-dust')
-      label.parentElement.insertBefore(layer, label)
-      animateDustLayer(layer, i)
-      layers.push(layer)
+    for (let i = 0; i < CRUMBLE_DUST; i++) {
+      dust.push({
+        x: left + Math.random() * width,
+        y: top + Math.random() * height,
+        vx: 8 + Math.random() * 30,
+        vy: -6 + Math.random() * 18,
+        r: 0.6 + Math.random() * 1.1
+      })
     }
 
-    this.dusts.push(...layers)
+    this.crumbles.push({ side, start: now, ghost, left, width, dust })
+    label.style.opacity = '0'
+  }
 
-    label.animate([{ opacity: 0 }, { opacity: 1 }], {
-      duration: NEW_LABEL_FADE,
-      easing: 'ease-out'
-    })
+  private drawCrumbles() {
+    if (!this.crumbles.length) {
+      return
+    }
 
-    setTimeout(() => {
-      for (const layer of layers) {
-        layer.remove()
+    const canvas = this.getDustCanvas()
+    const ctx = canvas.getContext('2d')
+    const ratio = window.devicePixelRatio || 1
+    const now = performance.now()
+
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0)
+    ctx.clearRect(0, 0, canvas.width, canvas.height)
+    ctx.fillStyle = ALERT_LINE_COLOR
+
+    for (const crumble of this.crumbles) {
+      const elapsed = now - crumble.start
+      const wipe = easeOutCubic(Math.min(1, elapsed / CRUMBLE_WIPE))
+
+      crumble.ghost.style.clipPath = `inset(0 ${wipe * 100}% 0 0)`
+
+      for (const grain of crumble.dust) {
+        // born when the wipe passes it
+        const born =
+          ((crumble.left + crumble.width - grain.x) / crumble.width) *
+          CRUMBLE_WIPE
+        const age = (elapsed - born) / 1000
+
+        if (age < 0 || age * 1000 > CRUMBLE_DUST_LIFE) {
+          continue
+        }
+
+        ctx.globalAlpha = 1 - (age * 1000) / CRUMBLE_DUST_LIFE
+        ctx.beginPath()
+        ctx.arc(
+          grain.x + grain.vx * age,
+          grain.y + grain.vy * age + 60 * age * age,
+          grain.r,
+          0,
+          Math.PI * 2
+        )
+        ctx.fill()
       }
+    }
 
-      this.dusts = this.dusts.filter(layer => !layers.includes(layer))
-    }, DUST_TOTAL)
+    ctx.globalAlpha = 1
+
+    // the labels fade in after their latest crumble
+    for (const side of SIDES) {
+      const latest = this.crumbles
+        .filter(crumble => crumble.side === side)
+        .pop()
+
+      if (latest && this.labels) {
+        this.labels[side].style.opacity = Math.max(
+          0,
+          Math.min(1, (now - latest.start - CRUMBLE_FADE_DELAY) / CRUMBLE_FADE)
+        ).toString()
+      }
+    }
+
+    for (const crumble of this.crumbles.slice()) {
+      if (now - crumble.start > CRUMBLE_WIPE + CRUMBLE_DUST_LIFE) {
+        this.endCrumble(crumble)
+      }
+    }
+
+    if (!this.crumbles.length) {
+      ctx.clearRect(0, 0, canvas.width, canvas.height)
+    }
+  }
+
+  private getDustCanvas() {
+    const element = this.chart.chartElement
+    const ratio = window.devicePixelRatio || 1
+    const width = Math.round(element.clientWidth * ratio)
+    const height = Math.round(element.clientHeight * ratio)
+
+    if (!this.dustCanvas) {
+      this.dustCanvas = document.createElement('canvas')
+      this.dustCanvas.className = 'chart-high-low-dust'
+      element.appendChild(this.dustCanvas)
+    }
+
+    if (this.dustCanvas.width !== width || this.dustCanvas.height !== height) {
+      this.dustCanvas.width = width
+      this.dustCanvas.height = height
+    }
+
+    return this.dustCanvas
+  }
+
+  private endCrumble(crumble: Crumble) {
+    crumble.ghost.remove()
+    this.crumbles = this.crumbles.filter(other => other !== crumble)
+
+    if (
+      this.labels &&
+      !this.crumbles.some(other => other.side === crumble.side)
+    ) {
+      this.labels[crumble.side].style.opacity = ''
+    }
+  }
+
+  private clearCrumbles() {
+    for (const crumble of this.crumbles.slice()) {
+      this.endCrumble(crumble)
+    }
   }
 
   /**
@@ -238,9 +339,6 @@ export default class HighLowLines {
   private getExtremes(range: LogicalRange) {
     let high = -Infinity
     let low = Infinity
-    let highIndex = -1
-    let lowIndex = -1
-    let lastIndex = -1
 
     for (let i = Math.max(0, Math.ceil(range.from)); i <= range.to; i++) {
       const bar = this.api.dataByIndex(i) as any
@@ -249,36 +347,19 @@ export default class HighLowLines {
         continue
       }
 
-      lastIndex = i
-
       const barHigh = typeof bar.high === 'number' ? bar.high : bar.value
       const barLow = typeof bar.low === 'number' ? bar.low : bar.value
 
       if (typeof barHigh === 'number' && barHigh > high) {
         high = barHigh
-        highIndex = i
       }
 
       if (typeof barLow === 'number' && barLow < low) {
         low = barLow
-        lowIndex = i
       }
     }
 
-    // printed by the live candle (last one of the chart, on screen), not
-    // brought on screen by scrolling or zooming
-    const live = lastIndex >= 0 && !this.api.dataByIndex(lastIndex + 1)
-
-    return high >= low
-      ? {
-          high,
-          low,
-          printed: {
-            high: live && highIndex === lastIndex,
-            low: live && lowIndex === lastIndex
-          }
-        }
-      : null
+    return high >= low ? { high, low } : null
   }
 
   private createLine(price: number) {
@@ -415,4 +496,8 @@ export default class HighLowLines {
     this.extremes = null
     this.rangeKey = null
   }
+}
+
+function easeOutCubic(t: number) {
+  return 1 - Math.pow(1 - t, 3)
 }
