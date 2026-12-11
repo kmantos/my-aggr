@@ -326,8 +326,25 @@ export function getChartOptions(
     baseChartOptions,
     getChartLayoutOptions(paneId),
     getChartCrosshairOptions(),
-    getChartBorderOptions(paneId)
+    getChartBorderOptions(paneId),
+    getChartTouchOptions()
   )
+}
+
+/**
+ * phones / tablets: one finger only moves the chart (dragging along an axis
+ * zooms otherwise), two fingers zoom
+ */
+function getChartTouchOptions(): DeepPartial<ChartOptions> {
+  if (!window.matchMedia('(pointer: coarse)').matches) {
+    return {}
+  }
+
+  return {
+    handleScale: {
+      axisPressedMouseMove: false
+    }
+  }
 }
 
 export function getDefaultIndicatorOptionValue(
