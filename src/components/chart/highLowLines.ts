@@ -13,6 +13,7 @@ import {
   getLabelsArea,
   PriceLabelBox
 } from './priceLabel'
+import { animateDustLayer, DUST_LAYERS, DUST_TOTAL } from '@/utils/dust'
 import type Chart from './chart'
 
 // the candles on screen are scanned again at least this often (live candle,
@@ -25,6 +26,12 @@ const LABEL_TEXT_COLOR = 'black'
 type Side = 'high' | 'low'
 
 const SIDES: Side[] = ['high', 'low']
+
+// new high / low printed by the last candle: the old label turns to dust
+// (like the stream's pills) while the new one fades in
+const NEW_LABEL_FADE = 300
+// at most once in this time per label (a fast pump prints a high every tick)
+const DUST_INTERVAL = 2000
 
 /**
  * Dashed lines at the highest and lowest price of the candles on screen, with
@@ -39,7 +46,11 @@ const SIDES: Side[] = ['high', 'low']
 export default class HighLowLines {
   private frame: number
   private api: ISeriesApi<SeriesType>
-  private extremes: { [side in Side]: number }
+  private extremes: {
+    high: number
+    low: number
+    printed: { [side in Side]: boolean }
+  }
   private lines: { [side in Side]: IPriceLine }
   private labels: { [side in Side]: HTMLDivElement }
   private rendered: { [side in Side]: string }
@@ -47,6 +58,8 @@ export default class HighLowLines {
   placed: PriceLabelBox[] = []
   private rangeKey: string
   private scannedAt = 0
+  private dustedAt: { [side in Side]?: number } = {}
+  private dusts: HTMLElement[] = []
 
   constructor(private chart: Chart) {}
 
@@ -75,6 +88,12 @@ export default class HighLowLines {
 
     this.remove()
     this.api = null
+
+    for (const dust of this.dusts) {
+      dust.remove()
+    }
+
+    this.dusts = []
 
     if (this.labels) {
       for (const side of SIDES) {
@@ -150,10 +169,66 @@ export default class HighLowLines {
     }
 
     for (const side of SIDES) {
-      if (this.lines[side].options().price !== extremes[side]) {
+      const previous = this.lines[side].options().price
+
+      if (previous !== extremes[side]) {
+        if (
+          extremes.printed[side] &&
+          (side === 'high'
+            ? extremes[side] > previous
+            : extremes[side] < previous)
+        ) {
+          this.turnToDust(side, now)
+        }
+
         this.lines[side].applyOptions({ price: extremes[side] })
       }
     }
+  }
+
+  /**
+   * old label to dust: copies of it, each with a share of the dust, blow
+   * away (the label itself moves to the new price and fades in)
+   */
+  private turnToDust(side: Side, now: number) {
+    const label = this.labels && this.labels[side]
+
+    if (
+      !label ||
+      label.style.display === 'none' ||
+      typeof label.animate !== 'function' ||
+      now - (this.dustedAt[side] || 0) < DUST_INTERVAL ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return
+    }
+
+    this.dustedAt[side] = now
+
+    const layers: HTMLElement[] = []
+
+    for (let i = 0; i < DUST_LAYERS; i++) {
+      const layer = label.cloneNode(true) as HTMLElement
+      layer.classList.add('-dust')
+      label.parentElement.insertBefore(layer, label)
+      animateDustLayer(layer, i)
+      layers.push(layer)
+    }
+
+    this.dusts.push(...layers)
+
+    label.animate([{ opacity: 0 }, { opacity: 1 }], {
+      duration: NEW_LABEL_FADE,
+      easing: 'ease-out'
+    })
+
+    setTimeout(() => {
+      for (const layer of layers) {
+        layer.remove()
+      }
+
+      this.dusts = this.dusts.filter(layer => !layers.includes(layer))
+    }, DUST_TOTAL)
   }
 
   /**
@@ -163,6 +238,9 @@ export default class HighLowLines {
   private getExtremes(range: LogicalRange) {
     let high = -Infinity
     let low = Infinity
+    let highIndex = -1
+    let lowIndex = -1
+    let lastIndex = -1
 
     for (let i = Math.max(0, Math.ceil(range.from)); i <= range.to; i++) {
       const bar = this.api.dataByIndex(i) as any
@@ -171,19 +249,36 @@ export default class HighLowLines {
         continue
       }
 
+      lastIndex = i
+
       const barHigh = typeof bar.high === 'number' ? bar.high : bar.value
       const barLow = typeof bar.low === 'number' ? bar.low : bar.value
 
       if (typeof barHigh === 'number' && barHigh > high) {
         high = barHigh
+        highIndex = i
       }
 
       if (typeof barLow === 'number' && barLow < low) {
         low = barLow
+        lowIndex = i
       }
     }
 
-    return high >= low ? { high, low } : null
+    // printed by the live candle (last one of the chart, on screen), not
+    // brought on screen by scrolling or zooming
+    const live = lastIndex >= 0 && !this.api.dataByIndex(lastIndex + 1)
+
+    return high >= low
+      ? {
+          high,
+          low,
+          printed: {
+            high: live && highIndex === lastIndex,
+            low: live && lowIndex === lastIndex
+          }
+        }
+      : null
   }
 
   private createLine(price: number) {

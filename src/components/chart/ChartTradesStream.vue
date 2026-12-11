@@ -99,6 +99,7 @@ import {
 } from '@/store/panesSettings/chart'
 import { Trade } from '@/types/types'
 import logos from '@/assets/exchanges'
+import { animateDustLayer, DUST_LAYERS, DUST_TOTAL } from '@/utils/dust'
 
 // pills shown at once (the history keeps more, see Total trades)
 const MAX_LIVE = 20
@@ -133,48 +134,6 @@ interface StreamItem {
 type StreamSounds = { buy: AudioFunction; sell: AudioFunction }[]
 
 let uid = 0
-
-// "snap" of an expired pill: copies of it, each showing a share of its
-// "dust" (left side first), drift up and to the right one after another
-const DUST_LAYERS = 16
-// 0.4s in all: 250ms per layer, the last one starting 150ms in
-const DUST_DURATION = 250
-const DUST_STAGGER = 9.375
-let dustMasks: string[] = null
-
-function getDustMasks() {
-  if (dustMasks) {
-    return dustMasks
-  }
-
-  const width = 96
-  const height = 12
-  const canvases = []
-
-  for (let i = 0; i < DUST_LAYERS; i++) {
-    const canvas = document.createElement('canvas')
-    canvas.width = width
-    canvas.height = height
-    canvases.push(canvas.getContext('2d'))
-  }
-
-  for (let x = 0; x < width; x++) {
-    for (let y = 0; y < height; y++) {
-      // mostly by position (left goes first), partly random
-      const layer = Math.min(
-        DUST_LAYERS - 1,
-        Math.floor((DUST_LAYERS * (Math.random() + (2 * x) / width)) / 3)
-      )
-
-      canvases[layer].fillStyle = 'white'
-      canvases[layer].fillRect(x, y, 1, 1)
-    }
-  }
-
-  dustMasks = canvases.map(context => context.canvas.toDataURL())
-
-  return dustMasks
-}
 
 /**
  * trades of the chart's markets (sources), always on: like a stream chat,
@@ -352,7 +311,6 @@ export default class ChartTradesStream extends Vue {
       return
     }
 
-    const masks = getDustMasks()
     const rect = el.getBoundingClientRect()
     const hostRect = host.getBoundingClientRect()
     const dust = document.createElement('div')
@@ -375,33 +333,11 @@ export default class ChartTradesStream extends Vue {
 
     for (let i = 0; i < DUST_LAYERS; i++) {
       const layer = el.cloneNode(true) as HTMLElement
-      const mask = `url(${masks[i]})`
 
       layer.classList.remove('stream-leave-active', 'stream-leave-to')
       layer.classList.add('-dust')
-      layer.style.setProperty('-webkit-mask-image', mask)
-      layer.style.setProperty('mask-image', mask)
       dust.appendChild(layer)
-
-      const x = 40 + Math.random() * 60 + i * 3
-      const y = -(15 + Math.random() * 35)
-      const angle = (Math.random() - 0.5) * 30
-
-      layer.animate(
-        [
-          { transform: 'translate(0, 0) rotate(0deg)', opacity: 1 },
-          {
-            transform: `translate(${x}px, ${y}px) rotate(${angle}deg)`,
-            opacity: 0
-          }
-        ],
-        {
-          duration: DUST_DURATION,
-          delay: i * DUST_STAGGER,
-          easing: 'cubic-bezier(0.4, 0, 0.8, 0.6)',
-          fill: 'both'
-        }
-      )
+      animateDustLayer(layer, i)
     }
 
     host.appendChild(dust)
@@ -411,14 +347,11 @@ export default class ChartTradesStream extends Vue {
     // out of the flow: the pills below don't make room for it any more
     el.style.position = 'absolute'
 
-    setTimeout(
-      () => {
-        dust.remove()
-        this.dusts = this.dusts.filter(d => d !== dust)
-        done()
-      },
-      DUST_DURATION + DUST_LAYERS * DUST_STAGGER
-    )
+    setTimeout(() => {
+      dust.remove()
+      this.dusts = this.dusts.filter(d => d !== dust)
+      done()
+    }, DUST_TOTAL)
   }
 
   @Watch('soundKey', { immediate: true })
@@ -1090,10 +1023,6 @@ export default class ChartTradesStream extends Vue {
     margin: 0;
     visibility: visible;
     animation: none;
-    -webkit-mask-size: 100% 100%;
-    mask-size: 100% 100%;
-    -webkit-mask-repeat: no-repeat;
-    mask-repeat: no-repeat;
   }
 }
 
