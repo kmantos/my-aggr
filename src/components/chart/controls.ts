@@ -2,7 +2,7 @@ import dialogService from '@/services/dialogService'
 import store from '@/store'
 import { createComponent, mountComponent } from '@/utils/helpers'
 import { isTouchSupported } from '@/utils/touchevent'
-import { MouseEventParams } from 'lightweight-charts'
+import { LogicalRange, MouseEventParams } from 'lightweight-charts'
 import Chart from './chart'
 import AlertEventHandler from './controls/alertEventHandler'
 import MeasurementEventHandler from './controls/measurementEventHandler'
@@ -17,6 +17,8 @@ export default class ChartControl {
   private lastCrosshairX: number
   private activeEvent: any
   private isSyncingCrosshairs: boolean
+  // visible range before the last change (max zoom, see clampZoom)
+  private lastRange: LogicalRange
 
   private clickHandler: (event: MouseEvent | TouchEvent) => void
   private clearChartsCrosshairsHandler: (event: MouseEvent) => void
@@ -227,20 +229,53 @@ export default class ChartControl {
     this.lastCrosshairX = event.point.x
   }
 
+  /**
+   * zoomed in past the max: back to the max zoom around the point that
+   * stayed in place (pinch fingers, mouse), so zooming further does nothing
+   * (setting the bar spacing would keep the right edge in place: the chart
+   * would scroll)
+   * @returns true when the visible range was changed
+   */
+  private clampZoom(range: LogicalRange) {
+    const timeScale = this.chart.chartInstance.timeScale()
+    const maxBarSpacing = MAX_ZOOM * DEFAULT_BAR_SPACING
+
+    if (this.chart.getBarSpacing(range) <= maxBarSpacing + 0.01) {
+      return false
+    }
+
+    // visible range = width / barSpacing - 1 bars
+    const width = timeScale.width() / maxBarSpacing - 1
+    const current = range.to - range.from
+    const last = this.lastRange
+    const previous = last ? last.to - last.from : current
+    let anchor = (range.from + range.to) / 2
+
+    // the point at the same place in the previous range and in this one
+    if (last && Math.abs(previous - current) > 0.001) {
+      anchor =
+        (range.from * previous - last.from * current) / (previous - current)
+    }
+
+    const ratio = current ? (anchor - range.from) / current : 0.5
+    const from = anchor - ratio * width
+
+    timeScale.setVisibleLogicalRange({ from, to: from + width })
+
+    return true
+  }
+
   onPan(visibleLogicalRange) {
     if (!visibleLogicalRange) {
       return
     }
 
     // max zoom (lightweight-charts only has a min bar spacing option)
-    const maxBarSpacing = MAX_ZOOM * DEFAULT_BAR_SPACING
-
-    if (this.chart.getBarSpacing(visibleLogicalRange) > maxBarSpacing + 0.01) {
-      this.chart.chartInstance
-        .timeScale()
-        .applyOptions({ barSpacing: maxBarSpacing })
+    if (this.clampZoom(visibleLogicalRange)) {
       return
     }
+
+    this.lastRange = { ...visibleLogicalRange }
 
     if (this.chart.panPrevented || this.chart.isLoading) {
       return
