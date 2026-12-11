@@ -807,6 +807,36 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 </style>
 
 <style lang="scss">
+// zoom level while zooming (see controls.ts showZoomLevel)
+.chart-zoom-level {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  z-index: 4;
+  transform: translate(-50%, -50%) scale(0.9);
+  padding: 0.35em 0.75em;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--theme-background-base) 88%, transparent);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
+  color: var(--theme-color-base);
+  font-family: var(--font-numbers);
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  opacity: 0;
+  transition:
+    opacity 0.3s ease,
+    transform 0.3s ease;
+
+  &.-visible {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+    transition-duration: 0.1s;
+  }
+}
+
 // price watermark (see chart.ts updatePriceWatermark), behind the chart,
 // centered on the whole chart width including the price scale
 .chart-price-watermark {
@@ -871,6 +901,15 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 // old high / low label crumbling to dust (highLowLines.ts)
 .chart-price-label.-crumble {
   z-index: 2;
+}
+
+// its price slides to the new label meanwhile
+.chart-price-label.-no-text {
+  color: transparent !important;
+}
+
+.chart-price-label.-slide {
+  z-index: 4;
 }
 
 .chart-high-low-dust {

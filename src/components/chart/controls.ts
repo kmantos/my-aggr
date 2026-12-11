@@ -19,6 +19,10 @@ export default class ChartControl {
   private isSyncingCrosshairs: boolean
   // visible range before the last change (max zoom, see clampZoom)
   private lastRange: LogicalRange
+  // zoom level shown in the middle of the chart while zooming
+  private zoomLabel: HTMLDivElement
+  private zoomLabelTimeout: number
+  private lastBarSpacing: number
 
   private clickHandler: (event: MouseEvent | TouchEvent) => void
   private clearChartsCrosshairsHandler: (event: MouseEvent) => void
@@ -58,6 +62,13 @@ export default class ChartControl {
 
   unbindEvents() {
     this.unsubscribeStore()
+
+    clearTimeout(this.zoomLabelTimeout)
+
+    if (this.zoomLabel) {
+      this.zoomLabel.remove()
+      this.zoomLabel = null
+    }
 
     // unbind pan
     this.chart.chartInstance
@@ -265,6 +276,38 @@ export default class ChartControl {
     return true
   }
 
+  /**
+   * zoomed in or out (not scrolled): the zoom level (same scale as the
+   * chart settings zoom: x1 to x10) shows in the middle of the chart for a
+   * moment
+   */
+  private showZoomLevel(range: LogicalRange) {
+    const barSpacing = this.chart.getBarSpacing(range)
+    const previous = this.lastBarSpacing
+
+    this.lastBarSpacing = barSpacing
+
+    if (!previous || Math.abs(barSpacing - previous) / previous < 0.001) {
+      return
+    }
+
+    if (!this.zoomLabel) {
+      this.zoomLabel = document.createElement('div')
+      this.zoomLabel.className = 'chart-zoom-level'
+      this.chart.chartElement.appendChild(this.zoomLabel)
+    }
+
+    const zoom = Math.round((barSpacing / DEFAULT_BAR_SPACING) * 10) / 10
+
+    this.zoomLabel.textContent = '×' + zoom
+    this.zoomLabel.classList.add('-visible')
+
+    clearTimeout(this.zoomLabelTimeout)
+    this.zoomLabelTimeout = window.setTimeout(() => {
+      this.zoomLabel && this.zoomLabel.classList.remove('-visible')
+    }, 800)
+  }
+
   onPan(visibleLogicalRange) {
     if (!visibleLogicalRange) {
       return
@@ -276,6 +319,7 @@ export default class ChartControl {
     }
 
     this.lastRange = { ...visibleLogicalRange }
+    this.showZoomLevel(visibleLogicalRange)
 
     if (this.chart.panPrevented || this.chart.isLoading) {
       return

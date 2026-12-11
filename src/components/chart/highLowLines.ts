@@ -27,12 +27,24 @@ type Side = 'high' | 'low'
 const SIDES: Side[] = ['high', 'low']
 
 // the high or low changed (new high / low, scrolling, zooming): the old
-// label crumbles to dust from right to left while the new one fades in
+// label's background crumbles to dust from right to left while its price
+// slides to the new place, where the new background fades in
 const CRUMBLE_WIPE = 700
 const CRUMBLE_DUST_LIFE = 1200
 const CRUMBLE_FADE_DELAY = 150
 const CRUMBLE_FADE = 500
 const CRUMBLE_DUST = 160
+const SLIDE_DURATION = 450
+// price text while sliding over the chart (no background under it): the
+// lines' gray, black again on the new background
+const SLIDE_TEXT_COLOR = [195, 196, 199]
+
+interface Slide {
+  el: HTMLDivElement
+  from: number
+  top: number
+  start: number
+}
 
 interface Crumble {
   side: Side
@@ -65,6 +77,7 @@ export default class HighLowLines {
   private rangeKey: string
   private scannedAt = 0
   private crumbles: Crumble[] = []
+  private slides: { [side in Side]?: Slide } = {}
   private dustCanvas: HTMLCanvasElement
 
   constructor(private chart: Chart) {}
@@ -199,8 +212,10 @@ export default class HighLowLines {
       return
     }
 
+    // background only: the price slides (see slide)
     const ghost = label.cloneNode(true) as HTMLDivElement
     ghost.classList.add('-crumble')
+    ghost.style.color = 'transparent'
     label.parentElement.insertBefore(ghost, label)
 
     const left = label.offsetLeft
@@ -221,6 +236,69 @@ export default class HighLowLines {
 
     this.crumbles.push({ side, start: now, ghost, left, width, dust })
     label.style.opacity = '0'
+    // the price is drawn by the slide meanwhile
+    label.classList.add('-no-text')
+    this.startSlide(side, label, top, now)
+  }
+
+  /**
+   * the price text leaves the old label and slides to the new one (from
+   * where it is when already sliding)
+   */
+  private startSlide(
+    side: Side,
+    label: HTMLDivElement,
+    top: number,
+    now: number
+  ) {
+    let slide = this.slides[side]
+
+    if (slide) {
+      slide.from = slide.top
+      slide.start = now
+      return
+    }
+
+    const el = document.createElement('div')
+    el.className = 'chart-price-label -high-low -slide'
+    label.parentElement.appendChild(el)
+    slide = this.slides[side] = { el, from: top, top, start: now }
+  }
+
+  private drawSlide(side: Side, now: number, background: number) {
+    const slide = this.slides[side]
+    const label = this.labels && this.labels[side]
+
+    if (!slide || !label) {
+      return
+    }
+
+    const progress = easeOutCubic(
+      Math.min(1, (now - slide.start) / SLIDE_DURATION)
+    )
+    const color = SLIDE_TEXT_COLOR.map(value =>
+      Math.round(value * (1 - background))
+    )
+
+    slide.top = slide.from + (label.offsetTop - slide.from) * progress
+    slide.el.style.cssText = label.style.cssText
+    slide.el.style.top = slide.top + 'px'
+    slide.el.style.background = 'transparent'
+    slide.el.style.opacity = ''
+    slide.el.style.color = `rgb(${color.join(',')})`
+
+    if (slide.el.textContent !== label.textContent) {
+      slide.el.textContent = label.textContent
+    }
+  }
+
+  private endSlide(side: Side) {
+    const slide = this.slides[side]
+
+    if (slide) {
+      slide.el.remove()
+      delete this.slides[side]
+    }
   }
 
   private drawCrumbles() {
@@ -276,10 +354,13 @@ export default class HighLowLines {
         .pop()
 
       if (latest && this.labels) {
-        this.labels[side].style.opacity = Math.max(
+        const background = Math.max(
           0,
           Math.min(1, (now - latest.start - CRUMBLE_FADE_DELAY) / CRUMBLE_FADE)
-        ).toString()
+        )
+
+        this.labels[side].style.opacity = background.toString()
+        this.drawSlide(side, now, background)
       }
     }
 
@@ -323,6 +404,8 @@ export default class HighLowLines {
       !this.crumbles.some(other => other.side === crumble.side)
     ) {
       this.labels[crumble.side].style.opacity = ''
+      this.labels[crumble.side].classList.remove('-no-text')
+      this.endSlide(crumble.side)
     }
   }
 
