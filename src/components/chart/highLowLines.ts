@@ -35,9 +35,6 @@ const CRUMBLE_FADE_DELAY = 150
 const CRUMBLE_FADE = 500
 const CRUMBLE_DUST = 160
 const SLIDE_DURATION = 450
-// price text while sliding over the chart (no background under it): the
-// lines' gray, black again on the new background
-const SLIDE_TEXT_COLOR = [195, 196, 199]
 
 interface Slide {
   el: HTMLDivElement
@@ -265,7 +262,8 @@ export default class HighLowLines {
     slide = this.slides[side] = { el, from: top, top, start: now }
   }
 
-  private drawSlide(side: Side, now: number, background: number) {
+  // the price keeps the label's text color (black) all along
+  private drawSlide(side: Side, now: number) {
     const slide = this.slides[side]
     const label = this.labels && this.labels[side]
 
@@ -276,16 +274,12 @@ export default class HighLowLines {
     const progress = easeOutCubic(
       Math.min(1, (now - slide.start) / SLIDE_DURATION)
     )
-    const color = SLIDE_TEXT_COLOR.map(value =>
-      Math.round(value * (1 - background))
-    )
 
     slide.top = slide.from + (label.offsetTop - slide.from) * progress
     slide.el.style.cssText = label.style.cssText
     slide.el.style.top = slide.top + 'px'
     slide.el.style.background = 'transparent'
     slide.el.style.opacity = ''
-    slide.el.style.color = `rgb(${color.join(',')})`
 
     if (slide.el.textContent !== label.textContent) {
       slide.el.textContent = label.textContent
@@ -360,7 +354,7 @@ export default class HighLowLines {
         )
 
         this.labels[side].style.opacity = background.toString()
-        this.drawSlide(side, now, background)
+        this.drawSlide(side, now)
       }
     }
 
