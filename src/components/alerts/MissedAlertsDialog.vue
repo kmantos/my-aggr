@@ -1,10 +1,5 @@
 <template>
-  <Dialog
-    ref="dialog"
-    class="missed-alerts-dialog"
-    size="small"
-    @clickOutside="close"
-  >
+  <Dialog ref="dialog" class="missed-alerts-dialog" @clickOutside="close">
     <template v-slot:header>
       <div class="dialog__title">{{ title }}</div>
     </template>
@@ -28,6 +23,27 @@
           ></span>
           <span v-if="hit.message"> · {{ hit.message }}</span>
         </span>
+        <span v-if="reactivated[index]" class="missed-alerts__done">✓</span>
+        <button
+          v-else
+          type="button"
+          class="missed-alerts__reactivate"
+          title="Reactivate"
+          v-tippy
+          @click="reactivate(index)"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M3 12a9 9 0 1 0 2.64-6.36L3 8" />
+            <path d="M3 3v5h5" />
+          </svg>
+        </button>
       </li>
     </ul>
     <template v-slot:footer>
@@ -46,6 +62,7 @@
 <script lang="ts">
 import Btn from '@/components/framework/Btn.vue'
 import DialogMixin from '@/mixins/dialogMixin'
+import alertService from '@/services/alertService'
 import { formatMarketPrice } from '@/services/productsService'
 import { getCoinIcon } from '@/utils/coinIcons'
 
@@ -58,7 +75,8 @@ const UNITS: [string, number][] = [
 
 /**
  * Price alerts reached while the site was closed (see alertService): coin
- * logo (name on hover), price, how long ago (date on hover)
+ * logo (name on hover), price, how long ago (date on hover), reactivate
+ * button (like the alert toast's)
  */
 export default {
   components: {
@@ -74,7 +92,9 @@ export default {
   },
   data() {
     return {
-      now: Date.now()
+      now: Date.now(),
+      // rows turned back on (by index)
+      reactivated: {}
     }
   },
   computed: {
@@ -109,6 +129,10 @@ export default {
     clearInterval(this.timer)
   },
   methods: {
+    async reactivate(index: number) {
+      await alertService.reactivateAlert(this.hits[index].alert)
+      this.$set(this.reactivated, index, true)
+    },
     /**
      * ex: 1 day 4 hours 50 mins and 13 seconds ago
      */
@@ -138,17 +162,20 @@ export default {
 </script>
 
 <style lang="scss">
-// as wide as its rows (within the screen)
-.dialog.missed-alerts-dialog .dialog__content {
-  width: max-content;
-  min-width: 325px;
-  max-width: calc(100vw - 2rem);
+// desktop: roomy, as wide as its rows (within the screen); phones: full
+// screen like the other dialogs
+@media screen and (min-width: 580px) and (min-height: 421px) {
+  .dialog.missed-alerts-dialog .dialog__content {
+    width: max-content;
+    min-width: 520px;
+    max-width: calc(100vw - 4rem);
+  }
 }
 
-// columns: coin, price, when
+// columns: coin, price, when, reactivate
 .missed-alerts {
   display: grid;
-  grid-template-columns: auto auto 1fr;
+  grid-template-columns: auto auto 1fr auto;
   align-items: center;
   gap: var(--space-2) var(--space-3);
   list-style: none;
@@ -176,6 +203,38 @@ export default {
 
   &__when {
     color: var(--theme-color-100);
+  }
+
+  &__reactivate,
+  &__done {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75em;
+    height: 1.75em;
+  }
+
+  &__reactivate {
+    padding: 0;
+    border: 0;
+    border-radius: 3px;
+    background: none;
+    color: var(--theme-color-100);
+    cursor: pointer;
+
+    svg {
+      width: 0.875rem;
+      height: 0.875rem;
+    }
+
+    &:hover {
+      color: var(--theme-accent-base);
+      background: color-mix(in srgb, var(--theme-accent-base) 12%, transparent);
+    }
+  }
+
+  &__done {
+    color: var(--theme-accent-base);
   }
 }
 </style>
