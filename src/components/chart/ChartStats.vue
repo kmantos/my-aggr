@@ -1,77 +1,37 @@
 <template>
-  <div v-if="coin && (hasStats || rsi !== null)" class="chart-stats">
-    <span
-      v-if="typeof stats.changeDay === 'number'"
-      class="chart-stats__item"
-      title="Change since today's daily open at 00:00 UTC (Binance spot), like TradingView"
-      v-tippy
-    >
-      <em>1D</em>
-      <b :class="stats.changeDay >= 0 ? '-up' : '-down'">
-        {{ stats.changeDay >= 0 ? '+' : '' }}{{ stats.changeDay.toFixed(2) }}%
-      </b>
-    </span>
-    <span
-      v-if="rsi !== null"
-      class="chart-stats__item"
-      title="RSI (14) of this chart's candles, live: 70+ overbought, 30 and below oversold"
-      v-tippy
-    >
-      <em>RSI</em>
-      <b :class="rsi >= 70 ? '-down' : rsi <= 30 ? '-up' : ''">{{ rsi }}</b>
-    </span>
-    <span
-      v-if="typeof stats.funding === 'number'"
-      class="chart-stats__item"
-      :title="`Funding rate (Binance perp), next in ${nextFunding}`"
-      v-tippy
-    >
-      <em class="chart-stats__long">Funding</em>
-      <em class="chart-stats__short">Fund</em>
-      <b :class="stats.funding >= 0 ? '-up' : '-down'">
-        {{ stats.funding.toFixed(4) }}%
-      </b>
-      <i v-if="nextFunding" class="chart-stats__countdown">{{ nextFunding }}</i>
-    </span>
-    <span
-      v-if="typeof stats.openInterest === 'number'"
-      class="chart-stats__item"
-      title="Open interest (Binance perp)"
-      v-tippy
-    >
-      <em>OI</em>
-      <b>${{ formatAmount(stats.openInterest) }}</b>
-    </span>
-    <span
-      v-if="typeof stats.coinbasePremium === 'number'"
-      class="chart-stats__item"
-      title="Coinbase premium: Coinbase USD price minus Binance USDT price"
-      v-tippy
-    >
-      <em>CB</em>
-      <b :class="stats.coinbasePremium >= 0 ? '-up' : '-down'">
-        {{ stats.coinbasePremium >= 0 ? '+' : '-' }}${{ premiumLabel }}
-      </b>
-    </span>
-    <span
-      v-if="typeof stats.usdtDominance === 'number'"
-      class="chart-stats__item"
-      title="USDT dominance: USDT's share of the whole crypto market cap (CoinGecko, every minute)"
-      v-tippy
-    >
-      <em>USDT.D</em>
-      <b>{{ stats.usdtDominance.toFixed(2) }}%</b>
-    </span>
-    <span
-      v-if="typeof stats.btcOverUsdtDominance === 'number'"
-      class="chart-stats__item"
-      title="BTC price divided by USDT dominance (BTCUSD / USDT.D), live"
-      v-tippy
-    >
-      <em class="chart-stats__long">BTC/USDT.D</em>
-      <em class="chart-stats__short">BTC/D</em>
-      <b>{{ Math.round(stats.btcOverUsdtDominance) }}</b>
-    </span>
+  <div
+    v-if="coin && (hasStats || rsi !== null)"
+    class="chart-stats"
+    :class="{ '-ticker': ticker }"
+  >
+    <!-- too long for the header: a second copy follows the first and both
+    scroll by like a ticker (see fit) -->
+    <div class="chart-stats__track" :style="trackStyle">
+      <div
+        v-for="copy in ticker ? 2 : 1"
+        :key="copy"
+        :ref="copy === 1 ? 'set' : null"
+        class="chart-stats__set"
+        :aria-hidden="copy > 1 ? 'true' : null"
+      >
+        <span
+          v-for="item of items"
+          :key="item.key"
+          class="chart-stats__item"
+          :class="item.tint"
+          :title="item.title"
+          v-tippy
+        >
+          <em v-if="item.short" class="chart-stats__long">{{ item.label }}</em>
+          <em v-if="item.short" class="chart-stats__short">{{ item.short }}</em>
+          <em v-else>{{ item.label }}</em>
+          <b :class="item.color">{{ item.value }}</b>
+          <i v-if="item.countdown" class="chart-stats__countdown">{{
+            item.countdown
+          }}</i>
+        </span>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -79,6 +39,25 @@
 import { Component, Prop, Vue, Watch } from 'vue-property-decorator'
 import marketStatsService, { CoinStats } from '@/services/marketStatsService'
 import { formatAmount } from '@/services/productsService'
+
+interface StatItem {
+  key: string
+  label: string
+  // phones
+  short?: string
+  value: string
+  color?: string
+  tint?: string
+  countdown?: string
+  title: string
+}
+
+// px per second
+const TICKER_SPEED = 40
+
+function getGap(el: HTMLElement) {
+  return parseFloat(getComputedStyle(el).paddingRight) || 0
+}
 
 /**
  * coin stats in the chart header: daily change (since 00:00 UTC), funding, open interest,
@@ -94,6 +73,10 @@ export default class ChartStats extends Vue {
 
   stats: CoinStats = {}
   now = Date.now()
+  // the chips don't fit the header: they scroll by (see fit)
+  ticker = false
+  // seconds for one full round of the ticker
+  tickerDuration = 0
 
   private unsubscribe: () => void
   private clock: number
@@ -134,8 +117,115 @@ export default class ChartStats extends Vue {
     return value >= 100 ? value.toFixed(0) : value.toFixed(2)
   }
 
-  formatAmount(value: number) {
-    return formatAmount(value)
+  get trackStyle() {
+    return this.ticker
+      ? { '--ticker-duration': this.tickerDuration + 's' }
+      : null
+  }
+
+  // the chips, in order: label (short one on phones), value and its color,
+  // chip tint (green / red by state, teal for market-wide values)
+  get items(): StatItem[] {
+    const stats = this.stats
+    const items: StatItem[] = []
+    const side = (value: number) => (value >= 0 ? '-up' : '-down')
+
+    if (typeof stats.changeDay === 'number') {
+      items.push({
+        key: 'day',
+        label: '1D',
+        value:
+          (stats.changeDay >= 0 ? '+' : '') + stats.changeDay.toFixed(2) + '%',
+        color: side(stats.changeDay),
+        tint: '-tint' + side(stats.changeDay),
+        title:
+          "Change since today's daily open at 00:00 UTC (Binance spot), like TradingView"
+      })
+    }
+
+    if (this.rsi !== null) {
+      // oversold green, overbought red, getting close orange
+      const zone =
+        this.rsi <= 30
+          ? '-up'
+          : this.rsi < 40
+            ? '-warn'
+            : this.rsi < 60
+              ? ''
+              : this.rsi < 70
+                ? '-warn'
+                : '-down'
+
+      items.push({
+        key: 'rsi',
+        label: 'RSI',
+        value: String(this.rsi),
+        color: zone,
+        tint: zone && '-tint' + zone,
+        title:
+          "RSI (14) of this chart's candles, live: 70+ overbought, 30 and below oversold, orange when getting close"
+      })
+    }
+
+    if (typeof stats.funding === 'number') {
+      // in %: red under 0.001, plain up to 0.006, green from 0.006
+      const fundingZone =
+        stats.funding < 0.001 ? '-down' : stats.funding < 0.006 ? '' : '-up'
+
+      items.push({
+        key: 'funding',
+        label: 'Funding',
+        short: 'Fund',
+        value: stats.funding.toFixed(4) + '%',
+        color: fundingZone,
+        tint: fundingZone && '-tint' + fundingZone,
+        countdown: this.nextFunding,
+        title: `Funding rate (Binance perp), next in ${this.nextFunding}`
+      })
+    }
+
+    if (typeof stats.openInterest === 'number') {
+      items.push({
+        key: 'oi',
+        label: 'OI',
+        value: '$' + formatAmount(stats.openInterest),
+        title: 'Open interest (Binance perp)'
+      })
+    }
+
+    if (typeof stats.coinbasePremium === 'number') {
+      items.push({
+        key: 'cb',
+        label: 'CB',
+        value:
+          (stats.coinbasePremium >= 0 ? '+' : '-') + '$' + this.premiumLabel,
+        color: side(stats.coinbasePremium),
+        tint: '-tint' + side(stats.coinbasePremium),
+        title: 'Coinbase premium: Coinbase USD price minus Binance USDT price'
+      })
+    }
+
+    if (typeof stats.usdtDominance === 'number') {
+      items.push({
+        key: 'usdtd',
+        label: 'USDT.D',
+        value: stats.usdtDominance.toFixed(2) + '%',
+        title:
+          "USDT dominance: USDT's share of the whole crypto market cap (CoinGecko, every minute)"
+      })
+    }
+
+    if (typeof stats.btcOverUsdtDominance === 'number') {
+      items.push({
+        key: 'btcd',
+        label: 'BTC/USDT.D',
+        short: 'BTC/D',
+        value: String(Math.round(stats.btcOverUsdtDominance)),
+        title: 'BTC price divided by USDT dominance (BTCUSD / USDT.D), live'
+      })
+    }
+
+    return items
   }
 
   @Watch('coin', { immediate: true })
@@ -202,21 +292,35 @@ export default class ChartStats extends Vue {
     this.fitFrame = requestAnimationFrame(() => this.fit())
   }
 
-  // not enough room: values only (labels in the tooltips), then without
-  // the funding countdown
+  // the chips scroll by only when they don't fit (phones, car screens,
+  // narrow windows), at the same speed whatever their width
   fit() {
     const el = this.$el
+    const sets = this.$refs.set as HTMLElement[]
+    const set = sets && sets[0]
 
-    if (!(el instanceof HTMLElement)) {
+    if (!(el instanceof HTMLElement) || !set) {
       return
     }
 
-    for (let level = 0; level <= 2; level++) {
-      el.classList.toggle('-values', level >= 1)
-      el.classList.toggle('-no-countdown', level >= 2)
+    // the ticker's set has a gap after its last chip (to the next copy)
+    const width = set.offsetWidth - (this.ticker ? getGap(set) : 0)
+    const ticker = width > el.clientWidth + 1
 
-      if (el.scrollWidth <= el.clientWidth + 1) {
-        break
+    if (ticker !== this.ticker) {
+      this.ticker = ticker
+    }
+
+    if (ticker) {
+      const duration = Math.round(set.offsetWidth / TICKER_SPEED)
+
+      // a new duration restarts the scroll from elsewhere: only on a real
+      // change of width
+      if (
+        !this.tickerDuration ||
+        Math.abs(duration - this.tickerDuration) / this.tickerDuration > 0.15
+      ) {
+        this.tickerDuration = duration
       }
     }
   }
@@ -241,7 +345,6 @@ export default class ChartStats extends Vue {
 .chart-stats {
   display: inline-flex;
   align-items: center;
-  gap: 0.75em;
   margin: 0 0.5em;
   font-family: var(--font-numbers);
   font-size: 0.875em;
@@ -264,7 +367,6 @@ export default class ChartStats extends Vue {
     right: 0;
     margin: 0;
     padding: 0.25em 0.5em;
-    gap: 0.75em;
     font-size: 0.75em;
     background-color: var(--theme-background-o75);
     backdrop-filter: var(--glass);
@@ -312,16 +414,86 @@ export default class ChartStats extends Vue {
     display: none;
   }
 
-  &.-values em,
-  &.-no-countdown &__countdown {
-    display: none !important;
+  &__track {
+    display: inline-flex;
+    flex-shrink: 0;
   }
 
+  &__set {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4em;
+    flex-shrink: 0;
+  }
+
+  // too long: the two copies scroll by, fading in and out at the edges,
+  // paused under the mouse
+  &.-ticker {
+    -webkit-mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 1.5em,
+      #000 calc(100% - 1.5em),
+      transparent
+    );
+    mask-image: linear-gradient(
+      90deg,
+      transparent,
+      #000 1.5em,
+      #000 calc(100% - 1.5em),
+      transparent
+    );
+
+    .chart-stats__set {
+      padding-right: 2em;
+    }
+
+    .chart-stats__track {
+      animation: chart-stats-ticker var(--ticker-duration) linear infinite;
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    &:hover .chart-stats__track {
+      animation-play-state: paused;
+    }
+  }
+
+  // chips: green / red / orange by state, plain otherwise
   &__item {
     display: inline-flex;
     align-items: baseline;
     gap: 0.3em;
     flex-shrink: 0;
+    padding: 0.1em 0.45em;
+    border-radius: 3px;
+    background-color: color-mix(
+      in srgb,
+      var(--theme-color-base) 7%,
+      transparent
+    );
+
+    &.-tint-up {
+      background-color: color-mix(
+        in srgb,
+        var(--theme-buy-base) 14%,
+        transparent
+      );
+    }
+
+    &.-tint-down {
+      background-color: color-mix(
+        in srgb,
+        var(--theme-sell-base) 16%,
+        transparent
+      );
+    }
+
+    &.-tint-warn {
+      background-color: color-mix(in srgb, #f5a623 16%, transparent);
+    }
 
     @media screen and (max-width: 600px) {
       gap: 0.2em;
@@ -349,6 +521,16 @@ export default class ChartStats extends Vue {
 
   .-down {
     color: var(--theme-sell-base);
+  }
+
+  .-warn {
+    color: #f5a623;
+  }
+}
+
+@keyframes chart-stats-ticker {
+  to {
+    transform: translateX(-50%);
   }
 }
 </style>
