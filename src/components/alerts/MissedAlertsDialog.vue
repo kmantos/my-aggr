@@ -54,7 +54,7 @@
           :title="reactivated[index] ? 'Active again' : 'Reactivate'"
           :disabled="reactivated[index]"
           v-tippy
-          @click="reactivate(index)"
+          @click="reactivate(+index)"
         >
           <svg
             v-if="reactivated[index]"
@@ -283,9 +283,9 @@ export default {
     gap: var(--space-3);
     padding: var(--space-3);
     border: 1px solid var(--border-soft);
-    // the default color of the chart header chips
+    // teal, a bit muted
     border-left: 3px solid
-      color-mix(in srgb, var(--theme-accent-base) 12%, transparent);
+      color-mix(in srgb, var(--theme-accent-base) 55%, transparent);
     border-radius: 8px;
     background: var(--theme-background-150);
   }
