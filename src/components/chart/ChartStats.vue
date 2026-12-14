@@ -131,20 +131,29 @@ export default class ChartStats extends Vue {
     const side = (value: number) => (value >= 0 ? '-up' : '-down')
 
     if (typeof stats.changeDay === 'number') {
+      // over +5% / under -5%: solid bright chip, glowing
+      const hot =
+        stats.changeDay > 5
+          ? '-hot-up'
+          : stats.changeDay < -5
+            ? '-hot-down'
+            : ''
+
       items.push({
         key: 'day',
         label: '1D',
         value:
           (stats.changeDay >= 0 ? '+' : '') + stats.changeDay.toFixed(2) + '%',
-        color: side(stats.changeDay),
-        tint: '-tint' + side(stats.changeDay),
+        color: hot ? '' : side(stats.changeDay),
+        tint: hot || '-tint' + side(stats.changeDay),
         title:
           "Change since today's daily open at 00:00 UTC (Binance spot), like TradingView"
       })
     }
 
     if (this.rsi !== null) {
-      // oversold green, overbought red, getting close orange
+      // oversold green, overbought red, getting close orange, over 80 /
+      // under 20 bright
       const zone =
         this.rsi <= 30
           ? '-up'
@@ -155,30 +164,37 @@ export default class ChartStats extends Vue {
               : this.rsi < 70
                 ? '-warn'
                 : '-down'
+      // extremes: solid bright chip, glowing (like extreme funding)
+      const hot = this.rsi > 80 ? '-hot-down' : this.rsi < 20 ? '-hot-up' : ''
 
       items.push({
         key: 'rsi',
         label: 'RSI',
         value: String(this.rsi),
-        color: zone,
-        tint: zone && '-tint' + zone,
+        color: hot ? '' : zone,
+        tint: hot || (zone && '-tint' + zone),
         title:
           "RSI (14) of this chart's candles, live: 70+ overbought, 30 and below oversold, orange when getting close"
       })
     }
 
     if (typeof stats.funding === 'number') {
-      // in %: red under 0.001, plain up to 0.006, green from 0.006
+      // in % (as shown, 4 decimals): bright red and glowing under -0.005,
+      // red under 0.001, plain up to 0.006, green from 0.006, bright green
+      // and glowing from 0.01
+      const funding = Math.round(stats.funding * 1e4) / 1e4
+      const hot =
+        funding >= 0.01 ? '-hot-up' : funding < -0.005 ? '-hot-down' : ''
       const fundingZone =
-        stats.funding < 0.001 ? '-down' : stats.funding < 0.006 ? '' : '-up'
+        funding < 0.001 ? '-down' : funding < 0.006 ? '' : '-up'
 
       items.push({
         key: 'funding',
         label: 'Funding',
         short: 'Fund',
         value: stats.funding.toFixed(4) + '%',
-        color: fundingZone,
-        tint: fundingZone && '-tint' + fundingZone,
+        color: hot ? '' : fundingZone,
+        tint: hot || (fundingZone && '-tint' + fundingZone),
         countdown: this.nextFunding,
         title: `Funding rate (Binance perp), next in ${this.nextFunding}`
       })
@@ -345,7 +361,9 @@ export default class ChartStats extends Vue {
 .chart-stats {
   display: inline-flex;
   align-items: center;
-  margin: 0 0.5em;
+  // room for the glow of extreme funding (overflow hidden), layout unchanged
+  margin: -0.4em 0.5em;
+  padding: 0.4em 0;
   font-family: var(--font-numbers);
   font-size: 0.875em;
   white-space: nowrap;
@@ -469,11 +487,8 @@ export default class ChartStats extends Vue {
     flex-shrink: 0;
     padding: 0.1em 0.45em;
     border-radius: 3px;
-    background-color: color-mix(
-      in srgb,
-      var(--theme-color-base) 7%,
-      transparent
-    );
+    // dark blue-gray (not a teal), as in the header stats mock-up
+    background-color: #1c2333;
 
     &.-tint-up {
       background-color: color-mix(
@@ -489,6 +504,28 @@ export default class ChartStats extends Vue {
         var(--theme-sell-base) 16%,
         transparent
       );
+    }
+
+    // extreme 1D / RSI / funding: solid bright chip, glowing
+    &.-hot-up,
+    &.-hot-down {
+      --hot: var(--theme-buy-base);
+      background-color: var(--hot);
+      animation: chart-stats-hot 1.6s ease-in-out infinite;
+
+      em,
+      b,
+      i {
+        color: #fff;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        animation: none;
+      }
+    }
+
+    &.-hot-down {
+      --hot: var(--theme-sell-base);
     }
 
     &.-tint-warn {
@@ -525,6 +562,20 @@ export default class ChartStats extends Vue {
 
   .-warn {
     color: #f5a623;
+  }
+}
+
+@keyframes chart-stats-hot {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--hot) 70%, transparent);
+    filter: brightness(1);
+  }
+
+  50% {
+    box-shadow: 0 0 0.45em 0.05em
+      color-mix(in srgb, var(--hot) 70%, transparent);
+    filter: brightness(1.25);
   }
 }
 
