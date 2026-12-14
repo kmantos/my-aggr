@@ -300,15 +300,18 @@ export default class PriceLabel {
     const box = this.compute()
     const highLowLines = this.chart.highLowLines
     const alertLabels = this.chart.alertLabels
+    const alertHits = this.chart.alertHits
+    const hits = alertHits ? alertHits.labelBoxes() : []
     const alerts = alertLabels ? alertLabels.compute() : []
 
     // placed with the high, low and alert labels (in the order of the prices)
     const live = this.glide(
-      highLowLines ? highLowLines.renderLabels(box, alerts) : box
+      highLowLines ? highLowLines.renderLabels(box, [...alerts, ...hits]) : box
     )
 
     this.render(live)
     alertLabels && alertLabels.render(alerts)
+    alertHits && alertHits.renderLabels(hits)
     this.renderCrosshair(this.computeCrosshair())
     // kept clear of the live price and the high / low labels
     this.renderIndicators(

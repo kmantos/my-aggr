@@ -5,7 +5,8 @@ import { ACCENT_COLOR, ALERT_HIT_DURATION } from '@/utils/constants'
 import {
   drawAxisLabel,
   formatLabelPrice,
-  getAxisLabelGeometry
+  getAxisLabelGeometry,
+  PriceLabelBox
 } from './priceLabel'
 import type Chart from './chart'
 
@@ -38,6 +39,11 @@ interface AlertHit {
   label: HTMLDivElement
   // last label drawn (redrawn when it changes only)
   rendered?: string
+  // label at the alert's price, placed with the other labels before it is
+  // drawn (labelBoxes, renderLabels)
+  box?: PriceLabelBox
+  opacity?: number
+  boxText?: string
   shatter?: Shard[]
 }
 
@@ -250,8 +256,7 @@ export default class AlertHits {
       }
 
       if (y === null || !api) {
-        hit.rendered = ''
-        drawAxisLabel(hit.label, null)
+        hit.box = null
         continue
       }
 
@@ -262,8 +267,7 @@ export default class AlertHits {
       }
 
       if (hit.shatter) {
-        hit.rendered = ''
-        drawAxisLabel(hit.label, null)
+        hit.box = null
         markup += this.drawShatter(hit, y, now - hit.endAt)
         continue
       }
@@ -286,7 +290,7 @@ export default class AlertHits {
         markup += this.drawMarker(api, hit, x, y, width, opacity)
       }
 
-      this.drawLabel(hit, y, opacity)
+      this.computeLabel(hit, y, opacity)
     }
 
     this.svg.innerHTML = markup
@@ -341,10 +345,59 @@ export default class AlertHits {
     )
   }
 
-  // teal "(✓) <price>" over the alert's price on the axis (a check in a
-  // circle, drawn: the same on every device), the time left before the line
-  // shatters under it (m:ss, like the live price's candle countdown)
-  private drawLabel(hit: AlertHit, y: number, opacity: number) {
+  /**
+   * labels of the hits on screen, placed with the live price, high / low and
+   * alert labels (priceLabel.ts), then drawn by renderLabels
+   */
+  labelBoxes(): PriceLabelBox[] {
+    const boxes: PriceLabelBox[] = []
+
+    for (const key in this.hits) {
+      const box = this.hits[key].box
+
+      if (box) {
+        // a copy: moved by the placement
+        boxes.push({ ...box, hitKey: key } as PriceLabelBox)
+      }
+    }
+
+    return boxes
+  }
+
+  /**
+   * @param boxes labelBoxes, placed
+   */
+  renderLabels(boxes: PriceLabelBox[]) {
+    const placed: { [key: string]: PriceLabelBox } = {}
+
+    for (const box of boxes) {
+      placed[(box as any).hitKey] = box
+    }
+
+    for (const key in this.hits) {
+      const hit = this.hits[key]
+      const box = hit.box && placed[key]
+      const rendered = box ? JSON.stringify(box) : ''
+
+      hit.label.style.opacity = (hit.opacity || 0).toFixed(3)
+
+      if (rendered === hit.rendered) {
+        continue
+      }
+
+      hit.rendered = rendered
+      drawAxisLabel(hit.label, box)
+
+      if (box) {
+        hit.label.innerHTML = CHECK_ICON + ' ' + hit.boxText
+      }
+    }
+  }
+
+  // teal "(✓) <price>" at the alert's price on the axis (a check in a circle,
+  // drawn: the same on every device), the time left before the line shatters
+  // under it (m:ss, like the live price's candle countdown)
+  private computeLabel(hit: AlertHit, y: number, opacity: number) {
     const left = Math.max(0, Math.ceil((hit.endAt - Date.now()) / 1000))
     const countdown =
       Math.floor(left / 60) + ':' + String(left % 60).padStart(2, '0')
@@ -356,25 +409,15 @@ export default class AlertHits {
       '00 ' + price,
       countdown
     ])
-    const box = geometry && {
+
+    hit.opacity = opacity
+    hit.boxText = price + '\n' + countdown
+    hit.box = geometry && {
       ...geometry,
-      text: price + '\n' + countdown,
+      text: hit.boxText,
+      price: hit.price,
       background: ACCENT_COLOR,
       color: '#0b0e17'
-    }
-    const key = box ? JSON.stringify(box) : ''
-
-    hit.label.style.opacity = opacity.toFixed(3)
-
-    if (key === hit.rendered) {
-      return
-    }
-
-    hit.rendered = key
-    drawAxisLabel(hit.label, box)
-
-    if (box) {
-      hit.label.innerHTML = CHECK_ICON + ' ' + price + '\n' + countdown
     }
   }
 

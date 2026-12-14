@@ -457,11 +457,14 @@ export default class HighLowLines {
    * high and low labels, following the price scale (zoom, autoscale), and
    * places the live price label with them
    * @param live live price label (null when hidden)
-   * @param alerts alert labels (alertLabels.ts), moved here if needed
+   * @param alerts alert and hit alert labels (alertLabels.ts, alertHits.ts),
+   * moved here if needed
    * @returns the live price label, moved if needed
    */
   renderLabels(live: PriceLabelBox, alerts: PriceLabelBox[] = []) {
     if (!this.labels) {
+      // high / low lines off: the live price and the alerts still stacked
+      this.placeLabels([live, ...alerts].filter(Boolean))
       this.placed = alerts
       return live
     }
