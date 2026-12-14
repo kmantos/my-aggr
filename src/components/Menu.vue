@@ -415,7 +415,8 @@ html.-calm {
   &__pill {
     display: block;
     padding: 0.75em 1.5em;
-    border-radius: 999px;
+    // like the price labels on the axis
+    border-radius: 3px;
     background-color: color-mix(
       in srgb,
       var(--theme-accent-base) 35%,
