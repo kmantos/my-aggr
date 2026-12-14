@@ -6,6 +6,8 @@ import aggregatorService from './aggregatorService'
  * rate and open interest (Binance USDⓈ-M perp), refreshed every 30s while a
  * chart shows that coin. The Coinbase premium is computed from the live
  * prices already received (Coinbase USD vs Binance USDT).
+ * BTC only: USDT dominance (USDT.D, CoinGecko, refreshed every minute) and
+ * the BTC price divided by it (like TradingView's BTCUSD / USDT.D).
  */
 
 export interface CoinStats {
@@ -15,11 +17,19 @@ export interface CoinStats {
   nextFunding?: number
   openInterest?: number
   coinbasePremium?: number
+  // % of the whole crypto market cap (BTC only)
+  usdtDominance?: number
+  // BTC price / USDT.D (in %), live with the Binance price (BTC only)
+  btcOverUsdtDominance?: number
 }
 
 const REFRESH_INTERVAL = 30000
 const SPOT_API = 'https://data-api.binance.vision/api/v3'
 const FUTURES_API = 'https://fapi.binance.com/fapi/v1'
+const GLOBAL_API = 'https://api.coingecko.com/api/v3/global'
+// CoinGecko's free API: about 30 calls a minute for everyone on that IP
+const DOMINANCE_REFRESH_INTERVAL = 60000
+const DOMINANCE_COINS = ['BTC']
 
 type Listener = (stats: CoinStats) => void
 
@@ -27,7 +37,10 @@ interface Subscription {
   stats: CoinStats
   listeners: Listener[]
   timer: number
+  dominanceTimer?: number
   dailyOpen?: number
+  // last Binance price from the API (no live Binance trades yet)
+  lastPrice?: number
 }
 
 class MarketStatsService {
@@ -45,6 +58,14 @@ class MarketStatsService {
         () => this.fetchStats(coin),
         REFRESH_INTERVAL
       )
+
+      if (DOMINANCE_COINS.includes(coin)) {
+        this.fetchDominance(coin)
+        this.subscriptions[coin].dominanceTimer = window.setInterval(
+          () => this.fetchDominance(coin),
+          DOMINANCE_REFRESH_INTERVAL
+        )
+      }
     }
 
     const subscription = this.subscriptions[coin]
@@ -72,6 +93,7 @@ class MarketStatsService {
 
     if (!subscription.listeners.length) {
       clearInterval(subscription.timer)
+      clearInterval(subscription.dominanceTimer)
       delete this.subscriptions[coin]
     }
 
@@ -127,6 +149,7 @@ class MarketStatsService {
 
     if (candle && +candle[1] && subscription) {
       subscription.dailyOpen = +candle[1]
+      subscription.lastPrice = +candle[4]
       values.changeDay = this.getChange(
         subscription.dailyOpen,
         this.prices[`BINANCE:${coin.toLowerCase()}usdt`] || +candle[4]
@@ -143,7 +166,41 @@ class MarketStatsService {
       values.openInterest = +openInterest.openInterest * +premium.markPrice
     }
 
+    if (subscription && subscription.stats.usdtDominance) {
+      values.btcOverUsdtDominance = this.getOverDominance(
+        coin,
+        subscription.stats.usdtDominance
+      )
+    }
+
     this.update(coin, values)
+  }
+
+  private async fetchDominance(coin: string) {
+    const global = await this.getJSON(GLOBAL_API)
+    const dominance =
+      global &&
+      global.data &&
+      global.data.market_cap_percentage &&
+      +global.data.market_cap_percentage.usdt
+
+    if (!dominance || !this.subscriptions[coin]) {
+      return
+    }
+
+    this.update(coin, {
+      usdtDominance: dominance,
+      btcOverUsdtDominance: this.getOverDominance(coin, dominance)
+    })
+  }
+
+  private getOverDominance(coin: string, dominance: number) {
+    const subscription = this.subscriptions[coin]
+    const price =
+      this.prices[`BINANCE:${coin.toLowerCase()}usdt`] ||
+      (subscription && subscription.lastPrice)
+
+    return price && dominance ? price / dominance : undefined
   }
 
   private getChange(open: number, price: number) {
@@ -169,6 +226,16 @@ class MarketStatsService {
 
         if (change !== subscription.stats.changeDay) {
           this.update(coin, { changeDay: change })
+        }
+      }
+
+      const dominance = subscription.stats.usdtDominance
+
+      if (binance && dominance) {
+        const ratio = binance / dominance
+
+        if (ratio !== subscription.stats.btcOverUsdtDominance) {
+          this.update(coin, { btcOverUsdtDominance: ratio })
         }
       }
 

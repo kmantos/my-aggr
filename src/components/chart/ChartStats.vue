@@ -53,6 +53,25 @@
         {{ stats.coinbasePremium >= 0 ? '+' : '-' }}${{ premiumLabel }}
       </b>
     </span>
+    <span
+      v-if="typeof stats.usdtDominance === 'number'"
+      class="chart-stats__item"
+      title="USDT dominance: USDT's share of the whole crypto market cap (CoinGecko, every minute)"
+      v-tippy
+    >
+      <em>USDT.D</em>
+      <b>{{ stats.usdtDominance.toFixed(2) }}%</b>
+    </span>
+    <span
+      v-if="typeof stats.btcOverUsdtDominance === 'number'"
+      class="chart-stats__item"
+      title="BTC price divided by USDT dominance (BTCUSD / USDT.D), live"
+      v-tippy
+    >
+      <em class="chart-stats__long">BTC/USDT.D</em>
+      <em class="chart-stats__short">BTC/D</em>
+      <b>{{ Math.round(stats.btcOverUsdtDominance) }}</b>
+    </span>
   </div>
 </template>
 
@@ -62,8 +81,8 @@ import marketStatsService, { CoinStats } from '@/services/marketStatsService'
 import { formatAmount } from '@/services/productsService'
 
 /**
- * coin stats in the chart header: daily change (since 00:00 UTC), funding, open interest and
- * Coinbase premium
+ * coin stats in the chart header: daily change (since 00:00 UTC), funding, open interest,
+ * Coinbase premium and, on BTC, USDT dominance and BTC / USDT.D
  */
 @Component({
   name: 'ChartStats'
