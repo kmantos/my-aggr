@@ -1,10 +1,15 @@
 <template>
   <Dialog ref="dialog" class="missed-alerts-dialog" @clickOutside="close">
     <template v-slot:header>
-      <div class="dialog__title">{{ title }}</div>
+      <div class="missed-alerts__header">
+        <div class="dialog__title">{{ title }}</div>
+        <div class="missed-alerts__subtitle">
+          Last one {{ formatAgo(now - lastTime) }}
+        </div>
+      </div>
     </template>
     <ul class="missed-alerts">
-      <li v-for="(hit, index) in rows" :key="index" class="missed-alerts__row">
+      <li v-for="(hit, index) in rows" :key="index" class="missed-alerts__card">
         <img
           v-if="hit.icon"
           :src="hit.icon"
@@ -13,26 +18,57 @@
           class="missed-alerts__coin"
           alt=""
         />
-        <span v-else class="missed-alerts__name">{{ hit.market }}</span>
-        <strong class="missed-alerts__price">{{ hit.price }}</strong>
-        <span class="missed-alerts__when">
-          <span
-            :title="hit.date"
-            v-tippy
-            v-text="formatAgo(now - hit.time)"
-          ></span>
-          <span v-if="hit.message"> · {{ hit.message }}</span>
-        </span>
-        <span v-if="reactivated[index]" class="missed-alerts__done">✓</span>
+        <span v-else class="missed-alerts__name">{{ hit.coin }}</span>
+        <div class="missed-alerts__info">
+          <div class="missed-alerts__top">
+            <strong class="missed-alerts__price">{{ hit.price }}</strong>
+            <span
+              class="missed-alerts__dir"
+              :class="hit.above ? '-up' : '-down'"
+            >
+              {{ hit.above ? '▲ crossed up' : '▼ crossed down' }}
+            </span>
+          </div>
+          <div class="missed-alerts__sub">
+            <span :title="hit.date" v-tippy>{{
+              formatAgo(now - hit.time)
+            }}</span>
+            <template v-if="getNow(hit, now)">
+              · now
+              <span class="missed-alerts__num">{{
+                getNow(hit, now).price
+              }}</span>
+              <span
+                class="missed-alerts__num"
+                :class="getNow(hit, now).change < 0 ? '-down' : '-up'"
+                >{{ getNow(hit, now).text }}</span
+              >
+            </template>
+            <span v-if="hit.message"> · {{ hit.message }}</span>
+          </div>
+        </div>
         <button
-          v-else
           type="button"
           class="missed-alerts__reactivate"
-          title="Reactivate"
+          :class="{ '-done': reactivated[index] }"
+          :title="reactivated[index] ? 'Active again' : 'Reactivate'"
+          :disabled="reactivated[index]"
           v-tippy
           @click="reactivate(index)"
         >
           <svg
+            v-if="reactivated[index]"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="3"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M5 12l5 5 9-10" />
+          </svg>
+          <svg
+            v-else
             viewBox="0 0 24 24"
             fill="none"
             stroke="currentColor"
@@ -47,6 +83,15 @@
       </li>
     </ul>
     <template v-slot:footer>
+      <Btn
+        v-if="hits.length > 1"
+        type="button"
+        class="-text"
+        :disabled="allReactivated"
+        @click="reactivateAll"
+      >
+        Reactivate all
+      </Btn>
       <Btn
         type="button"
         v-autofocus
@@ -67,16 +112,16 @@ import { formatMarketPrice } from '@/services/productsService'
 import { getCoinIcon } from '@/utils/coinIcons'
 
 const UNITS: [string, number][] = [
-  ['day', 86400],
-  ['hour', 3600],
-  ['min', 60],
-  ['second', 1]
+  ['d', 86400],
+  ['h', 3600],
+  ['m', 60],
+  ['s', 1]
 ]
 
 /**
- * Price alerts reached while the site was closed (see alertService): coin
- * logo (name on hover), price, how long ago (date on hover), reactivate
- * button (like the alert toast's)
+ * Price alerts reached while the site was closed (see alertService), as
+ * cards: coin logo (name when it has none), price and direction, how long ago
+ * (date on hover), the price now, reactivate button (like the alert toast's)
  */
 export default {
   components: {
@@ -84,7 +129,7 @@ export default {
   },
   mixins: [DialogMixin],
   props: {
-    // { alert, time } (time: ms)
+    // { alert, time } (time: ms), oldest first
     hits: {
       type: Array,
       required: true
@@ -93,20 +138,33 @@ export default {
   data() {
     return {
       now: Date.now(),
-      // rows turned back on (by index)
+      // cards turned back on (by index)
       reactivated: {}
     }
   },
   computed: {
     title() {
-      return `Alert${this.hits.length > 1 ? 's' : ''} hit while you were away`
+      const count = this.hits.length
+
+      return count > 1
+        ? `${count} alerts hit while you were away`
+        : 'Alert hit while you were away'
+    },
+    lastTime() {
+      return Math.max(...this.hits.map(hit => hit.time))
+    },
+    allReactivated() {
+      return this.hits.every((hit, index) => this.reactivated[index])
     },
     rows() {
       return this.hits.map(({ alert, time }) => ({
         market: alert.market,
         // ex: BTCUSD -> BTC
+        coin: alert.market.replace(/USD$/, ''),
         icon: getCoinIcon(alert.market.replace(/USD$/, '')),
+        alertPrice: alert.price,
         price: formatMarketPrice(alert.price, alert.market),
+        above: alert.above,
         time,
         date: new Date(time).toLocaleString(undefined, {
           dateStyle: 'medium',
@@ -130,11 +188,41 @@ export default {
   },
   methods: {
     async reactivate(index: number) {
-      await alertService.reactivateAlert(this.hits[index].alert)
+      if (this.reactivated[index]) {
+        return
+      }
+
       this.$set(this.reactivated, index, true)
+      await alertService.reactivateAlert(this.hits[index].alert)
+    },
+    async reactivateAll() {
+      for (let i = 0; i < this.hits.length; i++) {
+        await this.reactivate(i)
+      }
     },
     /**
-     * ex: 1 day 4 hours 50 mins and 13 seconds ago
+     * the coin's price now and how far it is from the alert (null until the
+     * markets are listened to)
+     * @param now only to refresh it every second
+     */
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    getNow(hit, now: number) {
+      const price = alertService.getCoinPrice(hit.market)
+
+      if (!price) {
+        return null
+      }
+
+      const change = ((price - hit.alertPrice) / hit.alertPrice) * 100
+
+      return {
+        price: formatMarketPrice(price, hit.market),
+        change,
+        text: (change > 0 ? '+' : '') + change.toFixed(2) + '%'
+      }
+    },
+    /**
+     * ex: 1d 4h ago, 5h 20m ago, 12m ago (2 units at most)
      */
     formatAgo(ms: number) {
       let seconds = Math.max(0, Math.floor(ms / 1000))
@@ -144,8 +232,8 @@ export default {
         const value = Math.floor(seconds / size)
         seconds -= value * size
 
-        if (value) {
-          parts.push(`${value} ${unit}${value > 1 ? 's' : ''}`)
+        if (value || parts.length) {
+          parts.push(value + unit)
         }
       }
 
@@ -153,16 +241,14 @@ export default {
         return 'just now'
       }
 
-      const last = parts.pop()
-
-      return (parts.length ? parts.join(' ') + ' and ' : '') + last + ' ago'
+      return parts.slice(0, 2).join(' ') + ' ago'
     }
   }
 }
 </script>
 
 <style lang="scss">
-// desktop: roomy, as wide as its rows (within the screen); phones: full
+// desktop: roomy, as wide as its cards (within the screen); phones: full
 // screen like the other dialogs
 @media screen and (min-width: 580px) and (min-height: 421px) {
   .dialog.missed-alerts-dialog .dialog__content {
@@ -172,69 +258,139 @@ export default {
   }
 }
 
-// columns: coin, price, when, reactivate
+// title and "last one" line
+.dialog.missed-alerts-dialog .dialog__header {
+  height: auto;
+}
+
 .missed-alerts {
   display: grid;
-  grid-template-columns: auto auto 1fr auto;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
+  gap: var(--space-2);
   list-style: none;
   margin: 0;
   padding: 0;
 
-  &__row {
-    display: contents;
+  &__subtitle {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
+    color: var(--theme-color-100);
+  }
+
+  &__card {
+    display: grid;
+    grid-template-columns: 2rem minmax(0, 1fr) auto;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border: 1px solid var(--border-soft);
+    // the default color of the chart header chips
+    border-left: 3px solid
+      color-mix(in srgb, var(--theme-accent-base) 12%, transparent);
+    border-radius: 8px;
+    background: var(--theme-background-150);
   }
 
   &__coin {
-    width: 1.25em;
-    height: 1.25em;
+    width: 1.75rem;
+    height: 1.75rem;
+    justify-self: center;
   }
 
   &__name {
-    color: var(--theme-color-100);
+    font-weight: 600;
+    font-size: 0.8125rem;
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  &__top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
   }
 
   &__price {
+    font-size: 1.125rem;
     font-family: var(--font-numbers, inherit);
     font-variant-numeric: tabular-nums;
-    text-align: right;
   }
 
-  &__when {
+  &__dir {
+    padding: 0.1em 0.45em;
+    border-radius: 3px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+
+    &.-up {
+      color: var(--theme-buy-base);
+      background: color-mix(in srgb, var(--theme-buy-base) 14%, transparent);
+    }
+
+    &.-down {
+      color: var(--theme-sell-base);
+      background: color-mix(in srgb, var(--theme-sell-base) 16%, transparent);
+    }
+  }
+
+  &__sub {
+    margin-top: 0.125rem;
+    font-size: 0.8125rem;
     color: var(--theme-color-100);
   }
 
-  &__reactivate,
-  &__done {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.75em;
-    height: 1.75em;
+  &__num {
+    font-family: var(--font-numbers, inherit);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+
+    + .missed-alerts__num {
+      margin-left: 0.35em;
+    }
+
+    &.-up {
+      color: var(--theme-buy-base);
+    }
+
+    &.-down {
+      color: var(--theme-sell-base);
+    }
   }
 
   &__reactivate {
+    display: grid;
+    place-items: center;
+    width: 2.125rem;
+    height: 2.125rem;
     padding: 0;
-    border: 0;
-    border-radius: 3px;
+    border: 1px solid var(--border-soft);
+    border-radius: 6px;
     background: none;
     color: var(--theme-color-100);
     cursor: pointer;
 
     svg {
-      width: 0.875rem;
-      height: 0.875rem;
+      width: 0.9375rem;
+      height: 0.9375rem;
     }
 
-    &:hover {
+    &:hover:not(.-done) {
       color: var(--theme-accent-base);
-      background: color-mix(in srgb, var(--theme-accent-base) 12%, transparent);
+      border-color: color-mix(
+        in srgb,
+        var(--theme-accent-base) 50%,
+        transparent
+      );
+      background: color-mix(in srgb, var(--theme-accent-base) 10%, transparent);
     }
-  }
 
-  &__done {
-    color: var(--theme-accent-base);
+    &.-done {
+      color: var(--theme-accent-base);
+      border-color: transparent;
+      background: color-mix(in srgb, var(--theme-accent-base) 14%, transparent);
+      cursor: default;
+    }
   }
 }
 </style>
