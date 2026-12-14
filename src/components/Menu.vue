@@ -37,12 +37,17 @@
         <i class="icon-cog"></i>
       </button>
     </div>
+    <transition name="fullscreen-hint">
+      <div v-if="fullscreenArmed" class="fullscreen-hint">
+        <span class="fullscreen-hint__pill">Tap for full screen</span>
+      </div>
+    </transition>
   </div>
 </template>
 
 <script lang="ts">
 import dialogService from '@/services/dialogService'
-import { Component, Vue } from 'vue-property-decorator'
+import { Component, Vue, Watch } from 'vue-property-decorator'
 import SettingsDialog from './settings/SettingsDialog.vue'
 
 @Component({
@@ -67,6 +72,49 @@ export default class Menu extends Vue {
   waking = false
   private pressing = false
   private wakingTimeout: number
+
+  // "Car mode", not fullscreen, 10s without a touch: the next tap goes
+  // fullscreen (browsers only allow it right after a tap)
+  fullscreenArmed = false
+  private carTimeout: number
+
+  get carMode() {
+    return !!this.$store.state.settings.largeHeaders
+  }
+
+  @Watch('carMode')
+  onCarModeChange() {
+    this.fullscreenArmed = false
+    this.waitForCarFullscreen()
+  }
+
+  waitForCarFullscreen() {
+    clearTimeout(this.carTimeout)
+
+    if (!this.carMode || this.isFullscreen || this.fullscreenArmed) {
+      return
+    }
+
+    this.carTimeout = window.setTimeout(() => {
+      if (this.carMode && !this.isFullscreen) {
+        this.fullscreenArmed = true
+      }
+    }, 10000)
+  }
+
+  // in the tap itself (a mouse press, the lift of a finger): the only
+  // moments the browser allows fullscreen
+  enterArmedFullscreen() {
+    if (!this.fullscreenArmed) {
+      return
+    }
+
+    this.fullscreenArmed = false
+
+    if (!this.isFullscreen) {
+      this.toggleFullscreen()
+    }
+  }
 
   mounted() {
     document.addEventListener(
@@ -119,6 +167,7 @@ export default class Menu extends Vue {
 
     clearTimeout(this.idleTimeout)
     clearTimeout(this.wakingTimeout)
+    clearTimeout(this.carTimeout)
     this.setCalm(false)
 
     if (this.barObserver) {
@@ -126,13 +175,22 @@ export default class Menu extends Vue {
     }
   }
 
-  onPress() {
+  onPress(event: PointerEvent) {
     this.pressing = true
+
+    if (event.pointerType === 'mouse') {
+      this.enterArmedFullscreen()
+    }
+
     this.wakeUp()
   }
 
-  onRelease() {
+  onRelease(event: PointerEvent) {
     this.pressing = false
+
+    if (event.type === 'pointerup' && event.pointerType !== 'mouse') {
+      this.enterArmedFullscreen()
+    }
 
     if (this.waking) {
       this.endWaking()
@@ -158,6 +216,7 @@ export default class Menu extends Vue {
 
     this.idle = false
     this.setCalm(false)
+    this.waitForCarFullscreen()
 
     clearTimeout(this.idleTimeout)
 
@@ -214,7 +273,11 @@ export default class Menu extends Vue {
       doc.cancelFullscreen()
       this.isFullscreen = false
     } else {
-      body.requestFullscreen()
+      // refused (no tap): handleFullScreenChange never comes
+      Promise.resolve(body.requestFullscreen()).catch(() => {
+        this.isFullscreen = false
+        this.waitForCarFullscreen()
+      })
       this.isFullscreen = true
     }
   }
@@ -262,6 +325,7 @@ export default class Menu extends Vue {
       (document as any).webkitFullscreenElement
     ) {
       this.isFullscreen = true
+      this.fullscreenArmed = false
     } else {
       this.isFullscreen = false
     }
@@ -336,6 +400,72 @@ html.-calm {
   &.-waking .action-bar {
     pointer-events: none;
   }
+}
+
+// "Car mode": the next tap goes fullscreen (see waitForCarFullscreen), in
+// the middle of the screen, muted teal, pulsing
+.fullscreen-hint {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 11;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+
+  &__pill {
+    display: block;
+    padding: 0.75em 1.5em;
+    border-radius: 999px;
+    background-color: color-mix(
+      in srgb,
+      var(--theme-accent-base) 35%,
+      var(--theme-background-base)
+    );
+    border: 1px solid
+      color-mix(in srgb, var(--theme-accent-base) 55%, transparent);
+    color: var(--theme-color-base);
+    font-size: 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+    animation: fullscreen-hint-pulse 2s ease-in-out infinite;
+
+    #app.-large-headers & {
+      font-size: 1.75rem;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+// breathes, a ring going out of it
+@keyframes fullscreen-hint-pulse {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0
+      color-mix(in srgb, var(--theme-accent-base) 45%, transparent);
+  }
+
+  50% {
+    transform: scale(1.05);
+  }
+
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 1.25rem
+      color-mix(in srgb, var(--theme-accent-base) 0%, transparent);
+  }
+}
+
+.fullscreen-hint-enter-active,
+.fullscreen-hint-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fullscreen-hint-enter,
+.fullscreen-hint-leave-to {
+  opacity: 0;
 }
 
 .action-bar {
