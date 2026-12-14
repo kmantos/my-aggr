@@ -40,38 +40,6 @@
       </button>
     </div>
 
-    <!-- Chrome notifications (also with the tab in the background) -->
-    <p class="chart-alerts__notifications text-color-50">
-      <template v-if="notificationPermission === 'granted'">
-        <span>Chrome notifications on</span>
-        <button
-          type="button"
-          class="btn -text -small"
-          @click="testNotification"
-        >
-          Test
-        </button>
-      </template>
-      <template v-else-if="notificationPermission === 'denied'">
-        Chrome notifications blocked: allow them from the lock icon in the
-        address bar, then reload
-      </template>
-      <template v-else-if="notificationPermission === 'default'">
-        <span>Chrome notifications off</span>
-        <button
-          type="button"
-          class="btn -accent -small"
-          @click="allowNotifications"
-        >
-          Allow
-        </button>
-      </template>
-      <template v-else>This browser can't show notifications</template>
-    </p>
-    <p v-if="testResult" class="chart-alerts__hint text-color-50">
-      {{ testResult }}
-    </p>
-
     <p v-if="!alerts.length" class="text-color-50 mb0">
       No {{ market }} alert yet.
     </p>
@@ -178,9 +146,6 @@ export default class ChartAlerts extends Vue {
   // edited prices, by original price
   drafts: { [price: string]: string } = {}
   priceFormat: (price: number) => string = null
-  notificationPermission = this.getNotificationPermission()
-  // after a test: where to look when Chrome's notification didn't show
-  testResult = ''
 
   /**
    * the coin's round step: 1000 above 1000 (BTC), 100 above 100, 10 above
@@ -294,27 +259,6 @@ export default class ChartAlerts extends Vue {
   // no float noise (0.1 + 0.05), no useless decimals
   formatStep(value: number) {
     return String(+value.toFixed(4))
-  }
-
-  getNotificationPermission() {
-    return 'Notification' in window ? Notification.permission : 'unsupported'
-  }
-
-  async allowNotifications() {
-    await alertService.requestNotificationPermission()
-    this.notificationPermission = this.getNotificationPermission()
-  }
-
-  // sample alert: pop up, sound and Chrome notification
-  async testNotification() {
-    const shown = await alertService.testAlert(
-      this.market || undefined,
-      this.currentPrice || undefined
-    )
-
-    this.testResult = shown
-      ? "Chrome notification sent. Not on screen? Turn on notifications for Chrome in the computer's settings (Windows: Notifications, Focus assist / Do not disturb off; Mac: System Settings › Notifications › Google Chrome)"
-      : "Chrome refused the notification: check this site's notification permission (lock icon in the address bar)"
   }
 
   parsePrice(value: string) {
@@ -466,19 +410,6 @@ export default class ChartAlerts extends Vue {
       min-width: 0;
       font-family: $font-monospace;
     }
-  }
-
-  &__notifications {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin: 0.75rem 0 0.5rem;
-    font-size: 0.875em;
-  }
-
-  &__hint {
-    margin: 0 0 0.5rem;
-    font-size: 0.8125em;
   }
 
   &__nudges {

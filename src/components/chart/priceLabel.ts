@@ -299,11 +299,16 @@ export default class PriceLabel {
   private loop = () => {
     const box = this.compute()
     const highLowLines = this.chart.highLowLines
+    const alertLabels = this.chart.alertLabels
+    const alerts = alertLabels ? alertLabels.compute() : []
 
-    // placed with the high and low labels (in the order of the prices)
-    const live = this.glide(highLowLines ? highLowLines.renderLabels(box) : box)
+    // placed with the high, low and alert labels (in the order of the prices)
+    const live = this.glide(
+      highLowLines ? highLowLines.renderLabels(box, alerts) : box
+    )
 
     this.render(live)
+    alertLabels && alertLabels.render(alerts)
     this.renderCrosshair(this.computeCrosshair())
     // kept clear of the live price and the high / low labels
     this.renderIndicators(

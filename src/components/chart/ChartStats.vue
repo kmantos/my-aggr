@@ -487,8 +487,12 @@ export default class ChartStats extends Vue {
     flex-shrink: 0;
     padding: 0.1em 0.45em;
     border-radius: 3px;
-    // dark blue-gray (not a teal), as in the header stats mock-up
-    background-color: #1c2333;
+    // a faint teal, as the BTC/D chip of the header stats mock-up
+    background-color: color-mix(
+      in srgb,
+      var(--theme-accent-base) 12%,
+      transparent
+    );
 
     &.-tint-up {
       background-color: color-mix(
@@ -509,7 +513,8 @@ export default class ChartStats extends Vue {
     // extreme 1D / RSI / funding: solid bright chip, glowing
     &.-hot-up,
     &.-hot-down {
-      --hot: var(--theme-buy-base);
+      // vivid (the theme's green / red are muted)
+      --hot: #16c784;
       background-color: var(--hot);
       animation: chart-stats-hot 1.6s ease-in-out infinite;
 
@@ -525,7 +530,7 @@ export default class ChartStats extends Vue {
     }
 
     &.-hot-down {
-      --hot: var(--theme-sell-base);
+      --hot: #ea3943;
     }
 
     &.-tint-warn {

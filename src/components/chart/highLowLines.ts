@@ -457,11 +457,12 @@ export default class HighLowLines {
    * high and low labels, following the price scale (zoom, autoscale), and
    * places the live price label with them
    * @param live live price label (null when hidden)
+   * @param alerts alert labels (alertLabels.ts), moved here if needed
    * @returns the live price label, moved if needed
    */
-  renderLabels(live: PriceLabelBox): PriceLabelBox {
+  renderLabels(live: PriceLabelBox, alerts: PriceLabelBox[] = []) {
     if (!this.labels) {
-      this.placed = []
+      this.placed = alerts
       return live
     }
 
@@ -470,8 +471,8 @@ export default class HighLowLines {
       low: this.getLabelBox('low')
     }
 
-    this.placeLabels([boxes.high, live, boxes.low].filter(Boolean))
-    this.placed = [boxes.high, boxes.low].filter(Boolean)
+    this.placeLabels([boxes.high, live, boxes.low, ...alerts].filter(Boolean))
+    this.placed = [boxes.high, boxes.low, ...alerts].filter(Boolean)
 
     for (const side of SIDES) {
       const box = boxes[side]
@@ -522,7 +523,8 @@ export default class HighLowLines {
    * labels in the order of their prices on screen (same price: high, live
    * price, low), one next to the other when they would cover each other,
    * inside the chart (out of its header and time axis)
-   * @param labels high, live price and low labels (when shown), in this order
+   * @param labels high, live price, low and alert labels (when shown), in
+   * this order
    */
   private placeLabels(labels: PriceLabelBox[]) {
     if (!labels.length) {

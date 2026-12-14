@@ -78,6 +78,7 @@ import grouping from './grouping'
 import PriceLabel from './priceLabel'
 import HighLowLines from './highLowLines'
 import AlertHits from './alertHits'
+import AlertLabels from './alertLabels'
 import {
   build,
   getBuildedIndicator,
@@ -146,6 +147,7 @@ export default class Chart {
   priceLabel: PriceLabel
   highLowLines: HighLowLines
   alertHits: AlertHits
+  alertLabels: AlertLabels
   chartInstance: IChartApi
   chartElement: HTMLElement
   loadedIndicators: LoadedIndicator[] = []
@@ -375,6 +377,10 @@ export default class Chart {
     }
     this.chartControl.bindEvents()
 
+    if (!this.alertLabels) {
+      this.alertLabels = new AlertLabels(this)
+    }
+
     if (!this.priceLabel) {
       this.priceLabel = new PriceLabel(this)
     }
@@ -398,6 +404,10 @@ export default class Chart {
 
     if (this.priceLabel) {
       this.priceLabel.detach()
+    }
+
+    if (this.alertLabels) {
+      this.alertLabels.detach()
     }
 
     if (this.highLowLines) {
@@ -2093,7 +2103,8 @@ export default class Chart {
       lineStyle: ALERT_LINE_STYLE,
       color,
       title: title.length ? title : null,
-      axisLabelVisible: showLabel
+      // its price is drawn by alertLabels.ts, stacked with the other labels
+      axisLabelVisible: false
     } as any)
   }
 
