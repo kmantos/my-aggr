@@ -815,7 +815,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   z-index: 4;
   transform: translate(-50%, -50%) scale(0.9);
   padding: 0.35em 0.75em;
-  border-radius: 999px;
+  // like the price labels on the axis
+  border-radius: 3px;
   background: color-mix(in srgb, var(--theme-background-base) 88%, transparent);
   -webkit-backdrop-filter: blur(4px);
   backdrop-filter: blur(4px);
