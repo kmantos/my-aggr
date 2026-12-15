@@ -407,6 +407,10 @@ export default class ChartStats extends Vue {
 
   #app.-large-headers & {
     @include own-row;
+    // the room the chart keeps for it (STATS_ROW_EM, statsRow.ts)
+    box-sizing: border-box;
+    height: 30px;
+    padding-block: 0;
   }
 
   #app.-large-headers.-chart-footer & {
