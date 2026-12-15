@@ -54,6 +54,9 @@ export interface AppState {
   focusedPaneId: string
   // fullscreen calm: the faded header gives its space to the chart
   headerHidden: boolean
+  // fullscreen calm: axes, indicators and their labels dimmed
+  calm: boolean
+  isFullscreen: boolean
 }
 
 const state = {
@@ -65,7 +68,9 @@ const state = {
   version: 'DEV',
   buildDate: 'now',
   focusedPaneId: null,
-  headerHidden: false
+  headerHidden: false,
+  calm: false,
+  isFullscreen: false
 } as AppState
 
 const actions = {
@@ -177,6 +182,12 @@ const actions = {
 const mutations = {
   SET_HEADER_HIDDEN: (state, value: boolean) => {
     state.headerHidden = value
+  },
+  SET_CALM: (state, value: boolean) => {
+    state.calm = value
+  },
+  SET_FULLSCREEN: (state, value: boolean) => {
+    state.isFullscreen = value
   },
   SET_BOOTED: (state, value: boolean) => {
     state.isBooted = value

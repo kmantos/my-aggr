@@ -167,8 +167,12 @@ export default class ChartControl {
         case this.chart.paneId + '/REMOVE_INDICATOR':
           this.chart.removeIndicator(mutation.payload)
           break
+        case 'app/SET_CALM':
+          this.chart.dimIndicators()
+          break
         case 'settings/TOGGLE_LARGE_HEADERS':
         case 'app/SET_HEADER_HIDDEN':
+        case 'app/SET_FULLSCREEN':
         case 'settings/TOGGLE_MARKET_STATS':
           this.chart.refreshChartDimensions()
           break

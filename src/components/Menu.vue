@@ -76,22 +76,36 @@ export default class Menu extends Vue {
   // "Car mode", not fullscreen, 10s without a touch: the next tap goes
   // fullscreen (browsers only allow it right after a tap)
   fullscreenArmed = false
+  // left fullscreen on purpose: not asked again until the next app load (or
+  // car mode turned off and on)
+  fullscreenDeclined = false
   private carTimeout: number
 
   get carMode() {
     return !!this.$store.state.settings.largeHeaders
   }
 
+  @Watch('isFullscreen')
+  onFullscreenChange(value: boolean) {
+    this.$store.commit('app/SET_FULLSCREEN', value)
+  }
+
   @Watch('carMode')
   onCarModeChange() {
     this.fullscreenArmed = false
+    this.fullscreenDeclined = false
     this.waitForCarFullscreen()
   }
 
   waitForCarFullscreen() {
     clearTimeout(this.carTimeout)
 
-    if (!this.carMode || this.isFullscreen || this.fullscreenArmed) {
+    if (
+      !this.carMode ||
+      this.isFullscreen ||
+      this.fullscreenArmed ||
+      this.fullscreenDeclined
+    ) {
       return
     }
 
@@ -272,6 +286,7 @@ export default class Menu extends Vue {
     if (this.isFullscreen) {
       doc.cancelFullscreen()
       this.isFullscreen = false
+      this.fullscreenDeclined = true
     } else {
       // refused (no tap): handleFullScreenChange never comes
       Promise.resolve(body.requestFullscreen()).catch(() => {
@@ -298,6 +313,10 @@ export default class Menu extends Vue {
   // once the header faded out, the chart (and its indicators) takes its space
   setCalm(calm: boolean) {
     document.documentElement.classList.toggle('-calm', calm)
+
+    if (this.$store.state.app.calm !== calm) {
+      this.$store.commit('app/SET_CALM', calm)
+    }
 
     clearTimeout(this.calmTimeout)
 
@@ -327,6 +346,11 @@ export default class Menu extends Vue {
       this.isFullscreen = true
       this.fullscreenArmed = false
     } else {
+      // left (button, Esc, back gesture)
+      if (this.isFullscreen) {
+        this.fullscreenDeclined = true
+      }
+
       this.isFullscreen = false
     }
 
@@ -348,6 +372,13 @@ html.-calm {
   .pane-header {
     opacity: 0;
     pointer-events: none;
+  }
+
+  // indicators' price labels and the high / low ones dimmed with their
+  // series (chart.ts dimIndicators); the live price and alerts stay bright
+  .chart-price-label.-indicator,
+  .chart-price-label.-high-low {
+    opacity: 0.3;
   }
 
   // faded out: over the chart instead of above it (the chart grows into it)

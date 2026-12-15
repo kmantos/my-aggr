@@ -25,11 +25,18 @@
       </Btn>
       <hr />
       <chart-stats
-        v-if="$store.state.settings.showMarketStats"
+        v-if="$store.state.settings.showMarketStats && !statsOnTop"
         :pane-id="paneId"
         :rsi="rsi"
       />
     </pane-header>
+    <!-- "Car mode" fullscreen: over the top of the chart -->
+    <chart-stats
+      v-if="$store.state.settings.showMarketStats && statsOnTop"
+      class="-top"
+      :pane-id="paneId"
+      :rsi="rsi"
+    />
     <chart-layout
       v-if="layouting"
       :pane-id="paneId"
@@ -236,7 +243,7 @@ import ChartScaleEdges from '@/components/chart/ScaleEdges.vue'
 import Btn from '@/components/framework/Btn.vue'
 import ChartStats from '@/components/chart/ChartStats.vue'
 import { getRsi } from '@/utils/rsi'
-import { getStatsRowEm } from '@/utils/statsRow'
+import { getStatsRowEm, isStatsRowOnTop } from '@/utils/statsRow'
 import ChartTradesStream from '@/components/chart/ChartTradesStream.vue'
 
 import { ConnectingState, Trade } from '@/types/types'
@@ -341,6 +348,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   get layouting() {
     this.refreshAxisSize()
     return (this.$store.state[this.paneId] as ChartPaneState).layouting
+  }
+
+  get statsOnTop() {
+    return isStatsRowOnTop()
   }
 
   // go to latest button: above the time axis (and the header when it's at

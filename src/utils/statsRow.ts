@@ -11,7 +11,22 @@ export function getStatsRowEm() {
 
   return settings.largeHeaders &&
     settings.showMarketStats &&
-    !store.state.app.headerHidden
+    !store.state.app.headerHidden &&
+    !isStatsRowOnTop()
     ? 1.875
     : 0
+}
+
+/**
+ * "Car mode" in fullscreen, header at the bottom: the stats row floats over
+ * the top of the chart (the chart runs under it, no room kept for it)
+ */
+export function isStatsRowOnTop() {
+  const settings = store.state.settings
+
+  return (
+    store.state.app.isFullscreen &&
+    settings.largeHeaders &&
+    settings.chartHeaderAtBottom
+  )
 }

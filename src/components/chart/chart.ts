@@ -117,6 +117,9 @@ type WatermarkPosition =
   | 'bottom-right'
 // smart position spots, in order of preference (top left whenever the
 // candles leave it free; never bottom left, center only with smart off)
+// series other than the price candles while the chart is calm (fullscreen)
+const DIMMED_OPACITY = 0.3
+
 const WATERMARK_POSITIONS: WatermarkPosition[] = [
   'top-left',
   'top-right',
@@ -1819,6 +1822,10 @@ export default class Chart {
 
       indicator.apis.push(api)
 
+      if (store.state.app.calm) {
+        this.dimIndicators()
+      }
+
       this.ensurePriceScale(serieOptions)
     }
 
@@ -2347,6 +2354,23 @@ export default class Chart {
     }
 
     return totals
+  }
+
+  /**
+   * fullscreen calm (no activity for 5s): every series but the price
+   * candles dimmed (volume, liquidations...), back when it wakes up
+   */
+  dimIndicators() {
+    const priceApi = this.getPriceApi()
+    const opacity = store.state.app.calm ? DIMMED_OPACITY : 1
+
+    for (const indicator of this.loadedIndicators) {
+      for (const api of indicator.apis) {
+        if (api !== priceApi && (api.options() as any).opacity !== opacity) {
+          api.applyOptions({ opacity } as any)
+        }
+      }
+    }
   }
 
   getPriceApi() {

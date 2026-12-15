@@ -413,6 +413,14 @@ export default class ChartStats extends Vue {
     @include own-row-above;
   }
 
+  // "Car mode" fullscreen: at the top of the chart, over it (Chart.vue)
+  #app.-large-headers.-chart-footer &.-top {
+    top: 0;
+    bottom: auto;
+    z-index: 4;
+    box-shadow: inset 0 -1px 0 var(--border-soft);
+  }
+
   &__short {
     display: none;
   }
