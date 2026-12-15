@@ -31,24 +31,33 @@ export interface Threshold {
   max?: boolean
 }
 
-// the stream's 3 lists (the thresholds component edits them by "type"):
-// spot trades, futures trades and liquidations
+// the stream's 3 lists and the bubbles' 3 lists (the thresholds component
+// edits them by "type"): spot trades, futures trades and liquidations
 export type StreamThresholdsType =
   | 'streamSpot'
   | 'streamFutures'
   | 'streamLiquidations'
+  | 'bubbleSpot'
+  | 'bubbleFutures'
+  | 'bubbleLiquidations'
 
 export const STREAM_THRESHOLDS_TYPES: StreamThresholdsType[] = [
   'streamSpot',
   'streamFutures',
-  'streamLiquidations'
+  'streamLiquidations',
+  'bubbleSpot',
+  'bubbleFutures',
+  'bubbleLiquidations'
 ]
 
 // default amounts of each list
 const DEFAULT_STREAM_AMOUNTS: { [type in StreamThresholdsType]: number[] } = {
   streamSpot: defaultThresholds.spot,
   streamFutures: defaultThresholds.futures,
-  streamLiquidations: defaultThresholds.liquidations
+  streamLiquidations: defaultThresholds.liquidations,
+  bubbleSpot: defaultThresholds.bubbleSpot,
+  bubbleFutures: defaultThresholds.bubbleFutures,
+  bubbleLiquidations: defaultThresholds.bubbleLiquidations
 }
 
 export function getDefaultStreamThresholds(
@@ -128,6 +137,15 @@ export interface ChartPaneState {
   streamSpot: Threshold[]
   streamFutures: Threshold[]
   streamLiquidations: Threshold[]
+  // very big trades as bubbles on the chart (Stream > Bubbles), from the
+  // first amount of their list, bigger for each next amount
+  bubbles: boolean
+  bubbleShowSpot: boolean
+  bubbleShowFutures: boolean
+  bubbleShowLiquidations: boolean
+  bubbleSpot: Threshold[]
+  bubbleFutures: Threshold[]
+  bubbleLiquidations: Threshold[]
 }
 
 const getters = {
@@ -171,7 +189,14 @@ const state = {
   streamDuration: 10,
   streamSpot: [],
   streamFutures: [],
-  streamLiquidations: []
+  streamLiquidations: [],
+  bubbles: false,
+  bubbleShowSpot: true,
+  bubbleShowFutures: true,
+  bubbleShowLiquidations: true,
+  bubbleSpot: [],
+  bubbleFutures: [],
+  bubbleLiquidations: []
 } as ChartPaneState
 
 const actions = {

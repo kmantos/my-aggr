@@ -78,6 +78,7 @@ import grouping from './grouping'
 import PriceLabel from './priceLabel'
 import HighLowLines from './highLowLines'
 import AlertHits from './alertHits'
+import TradeBubbles from './tradeBubbles'
 import AlertLabels from './alertLabels'
 import {
   build,
@@ -150,6 +151,7 @@ export default class Chart {
   priceLabel: PriceLabel
   highLowLines: HighLowLines
   alertHits: AlertHits
+  tradeBubbles: TradeBubbles
   alertLabels: AlertLabels
   chartInstance: IChartApi
   chartElement: HTMLElement
@@ -397,6 +399,10 @@ export default class Chart {
     if (!this.alertHits) {
       this.alertHits = new AlertHits(this)
     }
+
+    if (!this.tradeBubbles) {
+      this.tradeBubbles = new TradeBubbles(this)
+    }
   }
 
   /**
@@ -419,6 +425,10 @@ export default class Chart {
 
     if (this.alertHits) {
       this.alertHits.clear()
+    }
+
+    if (this.tradeBubbles) {
+      this.tradeBubbles.clear()
     }
 
     this.chartControl.unbindEvents()

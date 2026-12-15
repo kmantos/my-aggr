@@ -167,6 +167,15 @@ export default class ChartControl {
         case this.chart.paneId + '/REMOVE_INDICATOR':
           this.chart.removeIndicator(mutation.payload)
           break
+        case this.chart.paneId + '/TOGGLE_STREAM_PREFERENCE':
+          if (
+            mutation.payload === 'bubbles' &&
+            !store.state[this.chart.paneId].bubbles &&
+            this.chart.tradeBubbles
+          ) {
+            this.chart.tradeBubbles.clear()
+          }
+          break
         case 'app/SET_CALM':
           this.chart.dimIndicators()
           break

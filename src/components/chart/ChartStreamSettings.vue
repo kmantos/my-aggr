@@ -4,6 +4,7 @@
       <tabs :value="subTab" @input="subTab = $event">
         <tab name="general">General</tab>
         <tab name="trades">Trades</tab>
+        <tab name="bubbles">Bubbles</tab>
         <tab name="audio">Audio</tab>
       </tabs>
     </div>
@@ -87,9 +88,25 @@
       </div>
     </div>
 
-    <template v-else-if="subTab === 'trades'">
+    <template v-else-if="subTab === 'trades' || subTab === 'bubbles'">
+      <label v-if="subTab === 'bubbles'" class="checkbox-control mb16">
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="paneState.bubbles"
+          @change="toggle('bubbles')"
+        />
+        <div></div>
+        <span>Show bubbles on this chart</span>
+        <i
+          class="icon-info ml8 info-tap"
+          title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The border runs out in a minute, then the bubble pops"
+          v-tippy
+          @click.stop.prevent
+        ></i>
+      </label>
       <ToggableSection
-        v-for="section of sections"
+        v-for="section of subTab === 'bubbles' ? bubbleSections : sections"
         :key="section.type"
         class="thresholds"
         :id="'chart-stream-' + section.id"
@@ -217,6 +234,31 @@ const SECTIONS = [
   }
 ]
 
+// Bubbles sub tab: their own lists (very big trades)
+const BUBBLE_SECTIONS = [
+  {
+    id: 'bubble-spot',
+    label: 'Spot',
+    type: 'bubbleSpot',
+    show: 'bubbleShowSpot',
+    info: 'Spot trades from the first amount get a bubble, bigger for each next amount'
+  },
+  {
+    id: 'bubble-futures',
+    label: 'Futures',
+    type: 'bubbleFutures',
+    show: 'bubbleShowFutures',
+    info: 'Futures trades from the first amount get a bubble, bigger for each next amount'
+  },
+  {
+    id: 'bubble-liquidations',
+    label: 'Liquidations',
+    type: 'bubbleLiquidations',
+    show: 'bubbleShowLiquidations',
+    info: 'Liquidations from the first amount get an orange bubble, bigger for each next amount'
+  }
+]
+
 // Audio sub tab: one minimum per list
 const AUDIO_MINIMUMS = [
   {
@@ -239,7 +281,8 @@ const AUDIO_MINIMUMS = [
 /**
  * chart settings > Stream: the live trades shown over the chart and their
  * history (General sub tab), the amounts shown for spot, futures and
- * liquidations (Trades sub tab) and the sounds they play (Audio sub tab)
+ * liquidations (Trades sub tab), the very big ones shown as bubbles on the
+ * chart (Bubbles sub tab) and the sounds they play (Audio sub tab)
  */
 @Component({
   name: 'ChartStreamSettings',
@@ -257,6 +300,7 @@ export default class ChartStreamSettings extends Vue {
 
   subTab = 'general'
   sections = SECTIONS
+  bubbleSections = BUBBLE_SECTIONS
   audioMinimums = AUDIO_MINIMUMS
 
   get paneState(): ChartPaneState {

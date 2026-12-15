@@ -661,6 +661,11 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   onTrades(trades: Trade[]) {
     this.chart.queueTrades(trades)
+
+    // very big ones as bubbles (Stream > Bubbles)
+    if (this.chart.tradeBubbles) {
+      this.chart.tradeBubbles.addTrades(trades)
+    }
   }
 
   // closes of the price series (the last 300 candles: plenty for Wilder's
@@ -935,8 +940,10 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 }
 
 // triggered alerts' sweep, ripples, hit marker and shatter (alertHits.ts),
-// over the candles, not over the price axis
-.chart-alert-hits {
+// over the candles, not over the price axis (and the very big trades'
+// bubbles, tradeBubbles.ts)
+.chart-alert-hits,
+.chart-trade-bubbles {
   position: absolute;
   top: 0;
   left: 0;

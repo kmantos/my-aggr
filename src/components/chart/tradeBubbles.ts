@@ -1,0 +1,371 @@
+import { MismatchDirection } from 'lightweight-charts'
+import store from '@/store'
+import { formatAmount, getMarketProduct } from '@/services/productsService'
+import { ChartPaneState, Threshold } from '@/store/panesSettings/chart'
+import { Trade } from '@/types/types'
+import type Chart from './chart'
+
+type BubbleCategory = 'spot' | 'futures' | 'liquidations'
+
+interface Bubble {
+  // the candle of the trade (chart time, seconds) and its price
+  time: number
+  price: number
+  amount: number
+  side: 'buy' | 'sell'
+  liquidation: boolean
+  // index of the amount reached in its list (bigger bubble for each)
+  step: number
+  // ms
+  bornAt: number
+  // the pop's droplets (angle, speed)
+  drops?: { angle: number; speed: number }[]
+}
+
+// the border runs out in a minute, then the bubble pops
+const LIFETIME = 60 * 1000
+const GROW = 250
+const POP = 450
+// a busy market: the oldest ones go first
+const MAX_BUBBLES = 60
+const LIQUIDATION_COLOR = '#ff9f1a'
+const SVG_NS = 'http://www.w3.org/2000/svg'
+
+function clamp01(t: number) {
+  return Math.max(0, Math.min(1, t))
+}
+
+function easeOutBack(t: number) {
+  const c = 1.70158
+
+  return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2)
+}
+
+/**
+ * Very big trades of the chart's markets as bubbles at their candle and
+ * price (chart settings > Stream > Bubbles): sized by the amount reached in
+ * their list, green buys, red sells, orange liquidations. The border is a
+ * one minute countdown, once it has run out the bubble pops.
+ */
+export default class TradeBubbles {
+  private bubbles: Bubble[] = []
+  private svg: SVGSVGElement
+  private frame: number
+  private categories: { [market: string]: BubbleCategory } = {}
+  private colors: { buy: string; sell: string; at: number }
+
+  constructor(private chart: Chart) {}
+
+  private get state(): ChartPaneState {
+    return store.state[this.chart.paneId] as ChartPaneState
+  }
+
+  addTrades(trades: Trade[]) {
+    const state = this.state
+
+    if (!state || !state.bubbles || !this.chart.chartInstance) {
+      return
+    }
+
+    const pane = store.state.panes.panes[this.chart.paneId]
+    const markets = pane ? pane.markets : []
+    let time: number = null
+
+    for (let i = 0; i < trades.length; i++) {
+      const trade = trades[i]
+      const market = trade.exchange + ':' + trade.pair
+
+      if (markets.indexOf(market) === -1) {
+        continue
+      }
+
+      const thresholds = this.getThresholds(this.getCategory(trade, market))
+
+      if (!thresholds || !thresholds.length) {
+        continue
+      }
+
+      const step = getStep(trade.amount, thresholds)
+
+      if (step === null) {
+        continue
+      }
+
+      if (time === null) {
+        time = this.getLastTime()
+
+        if (time === null) {
+          return
+        }
+      }
+
+      this.bubbles.push({
+        time,
+        price: trade.avgPrice || trade.price,
+        amount: trade.amount,
+        side: trade.side,
+        liquidation: !!trade.liquidation,
+        step,
+        bornAt: Date.now()
+      })
+    }
+
+    if (this.bubbles.length > MAX_BUBBLES) {
+      this.bubbles.splice(0, this.bubbles.length - MAX_BUBBLES)
+    }
+
+    if (this.bubbles.length) {
+      this.start()
+    }
+  }
+
+  clear() {
+    this.bubbles = []
+    this.stop()
+  }
+
+  private getCategory(trade: Trade, market: string): BubbleCategory {
+    if (trade.liquidation) {
+      return 'liquidations'
+    }
+
+    if (!this.categories[market]) {
+      const product =
+        store.state.panes.marketsListeners[market] ||
+        getMarketProduct(trade.exchange, trade.pair)
+
+      this.categories[market] =
+        product && product.type === 'spot' ? 'spot' : 'futures'
+    }
+
+    return this.categories[market]
+  }
+
+  private getThresholds(category: BubbleCategory): Threshold[] {
+    const state = this.state
+
+    switch (category) {
+      case 'spot':
+        return state.bubbleShowSpot !== false ? state.bubbleSpot : null
+      case 'futures':
+        return state.bubbleShowFutures !== false ? state.bubbleFutures : null
+      default:
+        return state.bubbleShowLiquidations !== false
+          ? state.bubbleLiquidations
+          : null
+    }
+  }
+
+  // the live candle: the trade is in it
+  private getLastTime(): number {
+    const api = this.chart.getPriceApi()
+    const last = api
+      ? (api.dataByIndex(
+          Number.MAX_SAFE_INTEGER,
+          MismatchDirection.NearestLeft
+        ) as any)
+      : null
+
+    return last ? (last.time as number) : null
+  }
+
+  private start() {
+    if (!this.svg) {
+      this.svg = document.createElementNS(SVG_NS, 'svg')
+      this.svg.setAttribute('class', 'chart-trade-bubbles')
+      this.chart.chartElement.appendChild(this.svg)
+    }
+
+    if (!this.frame) {
+      this.frame = requestAnimationFrame(this.loop)
+    }
+  }
+
+  private stop() {
+    if (this.frame) {
+      cancelAnimationFrame(this.frame)
+      this.frame = null
+    }
+
+    if (this.svg) {
+      this.svg.remove()
+      this.svg = null
+    }
+  }
+
+  private loop = () => {
+    this.frame = null
+
+    if (!this.bubbles.length || !this.chart.chartInstance) {
+      this.stop()
+      return
+    }
+
+    this.draw()
+
+    if (this.bubbles.length) {
+      this.frame = requestAnimationFrame(this.loop)
+    } else {
+      this.stop()
+    }
+  }
+
+  // the stream's colors, else the app's buy / sell colors (read once a second)
+  private getColors() {
+    const now = Date.now()
+
+    if (!this.colors || now - this.colors.at > 1000) {
+      const state = this.state
+      const style = getComputedStyle(document.documentElement)
+
+      this.colors = {
+        buy:
+          state.streamBuyColor ||
+          style.getPropertyValue('--theme-buy-base').trim() ||
+          '#16c784',
+        sell:
+          state.streamSellColor ||
+          style.getPropertyValue('--theme-sell-base').trim() ||
+          '#ea3943',
+        at: now
+      }
+    }
+
+    return this.colors
+  }
+
+  private draw() {
+    const chart = this.chart
+    const api = chart.getPriceApi()
+    const timeScale = chart.chartInstance.timeScale()
+    const width =
+      chart.chartElement.clientWidth -
+      chart.chartInstance.priceScale('right').width()
+    const height = chart.chartElement.clientHeight - timeScale.height()
+    const now = Date.now()
+    const colors = this.getColors()
+    let markup = ''
+
+    this.svg.setAttribute('width', String(Math.max(0, width)))
+    this.svg.setAttribute('height', String(Math.max(0, height)))
+    // fullscreen calm: dimmed with the indicators
+    this.svg.style.opacity = store.state.app.calm ? '0.3' : '1'
+
+    this.bubbles = this.bubbles.filter(
+      bubble => now - bubble.bornAt < LIFETIME + POP
+    )
+
+    // the big ones first: the smaller ones stay visible over them
+    const ordered = this.bubbles
+      .slice()
+      .sort((a, b) => b.step - a.step || a.bornAt - b.bornAt)
+
+    for (const bubble of ordered) {
+      const x = timeScale.timeToCoordinate(bubble.time as any)
+      const y = api ? api.priceToCoordinate(bubble.price) : null
+
+      if (x === null || y === null || x < -40 || x > width + 40) {
+        continue
+      }
+
+      const color = bubble.liquidation ? LIQUIDATION_COLOR : colors[bubble.side]
+
+      markup += this.drawBubble(bubble, x, y, color, now)
+    }
+
+    this.svg.innerHTML = markup
+  }
+
+  private drawBubble(
+    bubble: Bubble,
+    x: number,
+    y: number,
+    color: string,
+    now: number
+  ) {
+    const age = now - bubble.bornAt
+    const radius = 15 + bubble.step * 7
+
+    // popped: a ring that grows and fades, droplets flying out
+    if (age >= LIFETIME) {
+      const t = clamp01((age - LIFETIME) / POP)
+
+      if (!bubble.drops) {
+        bubble.drops = Array.from({ length: 8 }, (_, i) => ({
+          angle: (i / 8) * Math.PI * 2 + Math.random() * 0.4,
+          speed: 0.6 + Math.random() * 0.5
+        }))
+      }
+
+      let markup =
+        `<g opacity="${(1 - t).toFixed(3)}">` +
+        `<circle cx="${x}" cy="${y}" r="${(radius * (1 + t * 0.6)).toFixed(
+          1
+        )}" fill="none" stroke="${color}" stroke-width="${(2 * (1 - t)).toFixed(
+          2
+        )}"/>`
+
+      for (const drop of bubble.drops) {
+        const distance = radius * (1 + t * 1.2 * drop.speed)
+
+        markup += `<circle cx="${(x + Math.cos(drop.angle) * distance).toFixed(
+          1
+        )}" cy="${(y + Math.sin(drop.angle) * distance).toFixed(
+          1
+        )}" r="${(2 * (1 - t) + 0.5).toFixed(2)}" fill="${color}"/>`
+      }
+
+      return markup + '</g>'
+    }
+
+    // grows in, then the border (time left) runs out clockwise from the top
+    const r = radius * easeOutBack(clamp01(age / GROW))
+    const left = 1 - age / LIFETIME
+    const circumference = 2 * Math.PI * r
+    const label = '$' + String(formatAmount(bubble.amount)).replace(/\s+/g, '')
+    // inside the circle (about 0.6em a character)
+    const fontSize = Math.max(
+      8,
+      Math.min(r * 0.5, (r * 1.6) / (label.length * 0.6))
+    ).toFixed(1)
+    let markup =
+      `<g>` +
+      `<circle cx="${x}" cy="${y}" r="${r.toFixed(
+        1
+      )}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.25" stroke-width="2"/>` +
+      `<circle cx="${x}" cy="${y}" r="${r.toFixed(
+        1
+      )}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${(
+        circumference * left
+      ).toFixed(1)} ${circumference.toFixed(
+        1
+      )}" transform="rotate(-90 ${x} ${y})"/>`
+
+    // the amount, once grown in
+    if (r >= 12) {
+      markup += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-weight="700" fill="#fff">${label}</text>`
+    }
+
+    return markup + '</g>'
+  }
+}
+
+// index of the amount reached in the list, null below the first one (or
+// above a maximum)
+function getStep(amount: number, thresholds: Threshold[]) {
+  const last = thresholds[thresholds.length - 1]
+
+  if (amount < thresholds[0].amount || (last.max && amount > last.amount)) {
+    return null
+  }
+
+  let step = 0
+
+  for (let i = 1; i < thresholds.length; i++) {
+    if (amount >= thresholds[i].amount) {
+      step = i
+    }
+  }
+
+  return step
+}
