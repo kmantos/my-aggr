@@ -1334,6 +1334,36 @@ export const workspaceUpgrades = {
         }
       }
     }
+  },
+  53: (workspace: Workspace) => {
+    // bubbles: on by default, new default amounts for futures and
+    // liquidations (the lists still on the first ones get the new ones)
+    const panes = workspace.states.panes && workspace.states.panes.panes
+
+    for (const paneId in panes || {}) {
+      const state = workspace.states[paneId]
+
+      if (!state || panes[paneId].type !== 'chart') {
+        continue
+      }
+
+      state.bubbles = true
+
+      if (
+        isFirstStreamDefault(state.bubbleFutures, [2500000, 5000000, 10000000])
+      ) {
+        delete state.bubbleFutures
+      }
+
+      if (
+        isFirstStreamDefault(
+          state.bubbleLiquidations,
+          [100000, 500000, 1000000]
+        )
+      ) {
+        delete state.bubbleLiquidations
+      }
+    }
   }
 }
 

@@ -3,12 +3,17 @@ import store from '@/store'
 import { formatAmount, getMarketProduct } from '@/services/productsService'
 import { ChartPaneState, Threshold } from '@/store/panesSettings/chart'
 import { Trade } from '@/types/types'
+import { floorTimestampToTimeframe } from '@/utils/helpers'
 import type Chart from './chart'
 
 type BubbleCategory = 'spot' | 'futures' | 'liquidations'
 
 interface Bubble {
-  // the candle of the trade (chart time, seconds) and its price
+  // ms: placed by it on time charts (any timeframe: its candle, where in
+  // the candle)
+  timestamp: number
+  // the live candle when it came (chart time, seconds): placed by it on the
+  // other charts (ticks, volume...)
   time: number
   price: number
   amount: number
@@ -100,6 +105,7 @@ export default class TradeBubbles {
       }
 
       this.bubbles.push({
+        timestamp: trade.timestamp || Date.now(),
         time,
         price: trade.avgPrice || trade.price,
         amount: trade.amount,
@@ -261,7 +267,7 @@ export default class TradeBubbles {
       .sort((a, b) => b.step - a.step || a.bornAt - b.bornAt)
 
     for (const bubble of ordered) {
-      const x = timeScale.timeToCoordinate(bubble.time as any)
+      const x = this.getX(bubble, timeScale)
       const y = api ? api.priceToCoordinate(bubble.price) : null
 
       if (x === null || y === null || x < -40 || x > width + 40) {
@@ -274,6 +280,36 @@ export default class TradeBubbles {
     }
 
     this.svg.innerHTML = markup
+  }
+
+  /**
+   * time charts: at the trade's candle in the current timeframe, as far in
+   * it as the trade was in its time (a 10:37 trade on 1h candles: a bit
+   * right of the 10:00 candle's middle)
+   */
+  private getX(bubble: Bubble, timeScale: any): number {
+    const chart = this.chart
+    const timeframe = chart.timeframe
+
+    if (chart.type === 'time' && timeframe) {
+      const seconds = bubble.timestamp / 1000
+      const start = floorTimestampToTimeframe(
+        seconds,
+        timeframe,
+        chart.isOddTimeframe
+      )
+      // bars are in the chart's timezone
+      const x = timeScale.timeToCoordinate(start + chart.timezoneOffset)
+
+      if (x !== null) {
+        const spacing = timeScale.options().barSpacing || 6
+        const offset = Math.max(0, Math.min(1, (seconds - start) / timeframe))
+
+        return x + (offset - 0.5) * spacing
+      }
+    }
+
+    return timeScale.timeToCoordinate(bubble.time as any)
   }
 
   private drawBubble(

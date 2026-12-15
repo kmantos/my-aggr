@@ -190,7 +190,7 @@ const state = {
   streamSpot: [],
   streamFutures: [],
   streamLiquidations: [],
-  bubbles: false,
+  bubbles: true,
   bubbleShowSpot: true,
   bubbleShowFutures: true,
   bubbleShowLiquidations: true,
