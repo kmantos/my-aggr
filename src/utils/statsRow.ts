@@ -1,5 +1,8 @@
 import store from '@/store'
 
+// height of the stats row in em
+export const STATS_ROW_EM = 1.875
+
 /**
  * "Car mode": the chart stats (1D, RSI...) are a
  * row of their own, under the header (above it when the header is at the
@@ -13,7 +16,7 @@ export function getStatsRowEm() {
     settings.showMarketStats &&
     !store.state.app.headerHidden &&
     !isStatsRowOnTop()
-    ? 1.875
+    ? STATS_ROW_EM
     : 0
 }
 
@@ -27,6 +30,7 @@ export function isStatsRowOnTop() {
   return (
     store.state.app.isFullscreen &&
     settings.largeHeaders &&
+    settings.showMarketStats &&
     settings.chartHeaderAtBottom
   )
 }

@@ -1,5 +1,5 @@
 import store from '@/store'
-import { getStatsRowEm } from '@/utils/statsRow'
+import { getStatsRowEm, isStatsRowOnTop, STATS_ROW_EM } from '@/utils/statsRow'
 
 import {
   Bar,
@@ -733,9 +733,10 @@ export default class Chart {
     // header when it's at the bottom
     const scaleWidth = this.chartInstance.priceScale('right').width() || 0
     const margin = 8
-    const top = margin
-    let bottom = areaHeight - margin
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
+    // under the stats row when it floats over the top ("Car mode" fullscreen)
+    const top = margin + (isStatsRowOnTop() ? STATS_ROW_EM * zoom * 16 : 0)
+    let bottom = areaHeight - margin
     const header = getHeaderEm() * zoom * 16
 
     if (isHeaderAtBottom()) {
