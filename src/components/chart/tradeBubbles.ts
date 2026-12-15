@@ -49,8 +49,9 @@ function easeOutBack(t: number) {
 /**
  * Very big trades of the chart's markets as bubbles at their candle and
  * price (chart settings > Stream > Bubbles): sized by the amount reached in
- * their list, green buys, red sells, orange liquidations. The border is a
- * one minute countdown, once it has run out the bubble pops.
+ * their list, green buys, red sells, orange liquidations. The fill is a
+ * one minute countdown (a pie that empties), once it is empty the bubble
+ * pops.
  */
 export default class TradeBubbles {
   private bubbles: Bubble[] = []
@@ -354,28 +355,33 @@ export default class TradeBubbles {
       return markup + '</g>'
     }
 
-    // grows in, then the border (time left) runs out clockwise from the top
+    // grows in, then its fill is the clock: it empties like a pie,
+    // clockwise from the top, the outline stays
     const r = radius * easeOutBack(clamp01(age / GROW))
     const left = 1 - age / LIFETIME
-    const circumference = 2 * Math.PI * r
     const label = '$' + String(formatAmount(bubble.amount)).replace(/\s+/g, '')
     // inside the circle (about 0.6em a character)
     const fontSize = Math.max(
       8,
       Math.min(r * 0.5, (r * 1.6) / (label.length * 0.6))
     ).toFixed(1)
+    const radiusText = r.toFixed(1)
+    const angle = left * Math.PI * 2
+    const pie =
+      left >= 0.999
+        ? `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.5"/>`
+        : `<path d="M${x} ${y} L${x} ${(y - r).toFixed(
+            1
+          )} A${radiusText} ${radiusText} 0 ${angle > Math.PI ? 1 : 0} 1 ${(
+            x +
+            Math.sin(angle) * r
+          ).toFixed(1)} ${(y - Math.cos(angle) * r).toFixed(
+            1
+          )} Z" fill="${color}" fill-opacity="0.5"/>`
     let markup =
       `<g>` +
-      `<circle cx="${x}" cy="${y}" r="${r.toFixed(
-        1
-      )}" fill="${color}" fill-opacity="0.22" stroke="${color}" stroke-opacity="0.25" stroke-width="2"/>` +
-      `<circle cx="${x}" cy="${y}" r="${r.toFixed(
-        1
-      )}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-dasharray="${(
-        circumference * left
-      ).toFixed(1)} ${circumference.toFixed(
-        1
-      )}" transform="rotate(-90 ${x} ${y})"/>`
+      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.1" stroke="${color}" stroke-width="1.5"/>` +
+      pie
 
     // the amount, once grown in
     if (r >= 12) {

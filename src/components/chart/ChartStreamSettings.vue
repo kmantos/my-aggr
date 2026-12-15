@@ -100,7 +100,7 @@
         <span>Show bubbles on this chart</span>
         <i
           class="icon-info ml8 info-tap"
-          title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The border runs out in a minute, then the bubble pops"
+          title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The fill empties like a clock in a minute, then the bubble pops"
           v-tippy
           @click.stop.prevent
         ></i>
