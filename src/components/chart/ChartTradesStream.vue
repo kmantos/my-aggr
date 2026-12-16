@@ -308,7 +308,7 @@ export default class ChartTradesStream extends Vue {
       return
     }
 
-    const ids = []
+    let overflowing = 0
 
     for (const child of Array.from(live.children) as HTMLElement[]) {
       if (
@@ -318,13 +318,29 @@ export default class ChartTradesStream extends Vue {
         !child.classList.contains('stream-enter-active') &&
         child.getBoundingClientRect().top < top - 1
       ) {
-        ids.push(+child.dataset.id)
+        overflowing++
       }
     }
 
-    if (ids.length) {
-      this.live = this.live.filter(item => ids.indexOf(item.id) === -1)
+    if (!overflowing) {
+      return
     }
+
+    // as many pills out, oldest first, the bubbles' trades last (they stay
+    // their minute unless the stream is full of them)
+    const ids = []
+    const others = this.live.filter(item => !item.keep)
+    const kept = this.live.filter(item => item.keep)
+
+    for (const item of others.concat(kept)) {
+      if (ids.length >= overflowing) {
+        break
+      }
+
+      ids.push(item.id)
+    }
+
+    this.live = this.live.filter(item => ids.indexOf(item.id) === -1)
   }
 
   // a live pill leaving: turns to dust (fades when motion is reduced)

@@ -26,11 +26,15 @@ interface Cache {
   values: { [key in OnchainKey]?: CachedValue }
   // last failed call per value (ms)
   failedAt: { [key in OnchainKey]?: number }
+  // why it failed (Settings > Status)
+  errors?: { [key in OnchainKey]?: string }
 }
 
 export const ONCHAIN_API = 'https://bitcoin-data.com/v1'
 const STORAGE_KEY = 'btcOnchain'
-const RETRY_DELAY = 60 * 60 * 1000
+// over the limit: the API's hour; any other error: sooner
+const LIMIT_RETRY_DELAY = 60 * 60 * 1000
+const ERROR_RETRY_DELAY = 10 * 60 * 1000
 const ENDPOINTS: { [key in OnchainKey]: string } = {
   realizedPrice: 'realized-price',
   balancedPrice: 'balanced-price'
@@ -70,22 +74,40 @@ function parseValue(key: OnchainKey, json: any) {
 
 class OnchainService {
   private pending: Promise<OnchainValues>
+  private memory: Cache
+  private listeners: ((values: OnchainValues) => void)[] = []
+
+  // new values fetched (a retry): returns the unsubscribe
+  onChange(listener: (values: OnchainValues) => void) {
+    this.listeners.push(listener)
+
+    return () => {
+      this.listeners = this.listeners.filter(other => other !== listener)
+    }
+  }
 
   private readCache(): Cache {
     try {
       const cache = JSON.parse(localStorage.getItem(STORAGE_KEY))
 
       if (cache && cache.values) {
-        return { values: cache.values, failedAt: cache.failedAt || {} }
+        return {
+          values: cache.values,
+          failedAt: cache.failedAt || {},
+          errors: cache.errors || {}
+        }
       }
     } catch (error) {
       // no storage (private window): fetched again on the next load
     }
 
-    return { values: {}, failedAt: {} }
+    return this.memory || { values: {}, failedAt: {}, errors: {} }
   }
 
   private writeCache(cache: Cache) {
+    // no storage: at least not asked again until the page reloads
+    this.memory = cache
+
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(cache))
     } catch (error) {
@@ -103,49 +125,86 @@ class OnchainService {
     return values
   }
 
-  // today's values: the saved ones, else fetched (once for every chart)
-  get(): Promise<OnchainValues> {
+  // today's values: the saved ones, else fetched (once for every chart).
+  // retry: Settings > Status "Check" asks again right away after a failure
+  get(retry = false): Promise<OnchainValues> {
     if (!this.pending) {
-      this.pending = this.load().finally(() => (this.pending = null))
+      this.pending = this.load(retry).finally(() => (this.pending = null))
     }
 
     return this.pending
   }
 
-  private async load() {
+  private async load(retry: boolean) {
     const cache = this.readCache()
     const today = getDay()
     const now = Date.now()
-    const keys = (Object.keys(ENDPOINTS) as OnchainKey[]).filter(
-      key =>
-        (!cache.values[key] || cache.values[key].day !== today) &&
-        !(cache.failedAt[key] && now - cache.failedAt[key] < RETRY_DELAY)
-    )
+    const keys = (Object.keys(ENDPOINTS) as OnchainKey[]).filter(key => {
+      if (cache.values[key] && cache.values[key].day === today) {
+        return false
+      }
+
+      const delay = /429/.test(cache.errors[key] || '')
+        ? LIMIT_RETRY_DELAY
+        : ERROR_RETRY_DELAY
+
+      return retry || !cache.failedAt[key] || now - cache.failedAt[key] >= delay
+    })
 
     if (keys.length) {
       await Promise.all(keys.map(key => this.fetchValue(key, cache, today)))
       this.writeCache(cache)
+
+      // the charts already showing BTC (a retry from Settings > Status)
+      const values = this.toValues(cache)
+
+      for (const listener of this.listeners) {
+        listener(values)
+      }
     }
 
     return this.toValues(cache)
   }
 
   private async fetchValue(key: OnchainKey, cache: Cache, today: string) {
+    const url = `${ONCHAIN_API}/${ENDPOINTS[key]}/last`
+    let json: any = null
+    let error: string
+
     try {
-      const response = await fetch(`${ONCHAIN_API}/${ENDPOINTS[key]}/last`)
-      const json = response.ok ? await response.json() : null
-      const value = parseValue(key, json)
+      const response = await fetch(url, { cache: 'no-store' })
+      json = await response.json().catch(() => null)
 
-      if (!value) {
-        throw new Error('no value')
+      if (!response.ok) {
+        error =
+          'HTTP ' +
+          response.status +
+          (json && json.error && json.error.message
+            ? ': ' + json.error.message
+            : '')
       }
+    } catch (fetchError) {
+      // over the limit the API answers without CORS headers: the browser
+      // only sees a network error (the console shows the 429)
+      error = 'Network or CORS error (' + fetchError.message + ')'
+    }
 
+    const value = !error && parseValue(key, json)
+
+    if (value) {
       cache.values[key] = { day: today, value, date: json.d }
       delete cache.failedAt[key]
-    } catch (error) {
-      // the day's values stay until new ones come (yesterday's are close)
-      cache.failedAt[key] = Date.now()
+      delete cache.errors[key]
+      return
     }
+
+    error = error || 'No value in ' + JSON.stringify(json).slice(0, 200)
+
+    console.warn(`[bitcoin-data] ${url} failed: ${error}`)
+
+    // the day's values stay until new ones come (yesterday's are close)
+    cache.failedAt[key] = Date.now()
+    cache.errors[key] = error
   }
 
   // Settings > Status, without calling the API (15 calls a day)
@@ -153,12 +212,20 @@ class OnchainService {
     const cache = this.readCache()
     const today = getDay()
     const values = Object.values(cache.values)
-    const failed = Object.keys(cache.failedAt).length > 0
+    const errors = Object.values(cache.errors)
+    const failed = errors.length > 0
+    const reason = failed
+      ? /429/.test(errors[0])
+        ? 'Limit reached (429)'
+        : /CORS|Network/.test(errors[0])
+          ? 'Network error (blocked, offline or limit)'
+          : errors[0].slice(0, 60)
+      : ''
 
     if (!values.length) {
       return {
         state: 'down',
-        label: failed ? 'Limit reached, retry in 1h' : 'Not asked yet'
+        label: failed ? reason : 'Not asked yet'
       }
     }
 
@@ -169,7 +236,8 @@ class OnchainService {
       state: fresh && !failed ? 'up' : 'down',
       label:
         (fresh ? 'Fetched today' : 'Fetched ' + values[0].day) +
-        (date ? ` · data of ${date}` : '')
+        (date ? ` · data of ${date}` : '') +
+        (failed ? ' · ' + reason : '')
     }
   }
 }

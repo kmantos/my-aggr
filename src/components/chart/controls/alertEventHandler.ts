@@ -23,6 +23,8 @@ export default class AlertEventHandler {
   }
   private referencePrice: number
   private moved: boolean
+  // the line's color before a drag (dimmed while dragged)
+  private originalColor: string
 
   private levelDragMoveHandler: (event) => {}
   private levelDragEndHandler: (event) => {}
@@ -58,6 +60,10 @@ export default class AlertEventHandler {
 
     if (!this.priceline && !canCreate) {
       return false
+    }
+
+    if (this.priceline) {
+      this.originalColor = (this.priceline.options() as any).color
     }
 
     this.referencePrice = this.chart.getPrice()
@@ -198,8 +204,12 @@ export default class AlertEventHandler {
             )
           }
           this.api.removePriceLine(this.priceline)
-        } else {
-          await alertService.removeAlert(this.alert)
+        } else if (this.moved) {
+          // dragged back where it was: as it was (a click does nothing)
+          this.priceline.applyOptions({
+            price: this.alert.price,
+            color: this.originalColor
+          })
         }
       } else if (canCreate) {
         const timestamp = this.chart.chartInstance

@@ -218,6 +218,8 @@ export default class StatusSettings extends Vue {
   lastTrades: { [exchange: string]: number } = {}
   now = Date.now()
   checking = false
+  // the first check runs on opening, later ones from the Check button
+  checkedOnce = false
   screenInfo = this.getScreenInfo()
   notificationPermission = this.getNotificationPermission()
   // after a test: where to look when Chrome's notification didn't show
@@ -235,9 +237,11 @@ export default class StatusSettings extends Vue {
       id: 'relay',
       name: 'Market lists relay',
       role: import.meta.env.VITE_APP_PROXY_URL || 'not set',
+      // the relay only serves the exchanges' market lists: one of them
+      // (headers only)
       url: import.meta.env.VITE_APP_PROXY_URL
         ? import.meta.env.VITE_APP_PROXY_URL +
-          'https://data-api.binance.vision/api/v3/ping'
+          'https://www.bitstamp.net/api/v2/trading-pairs-info/'
         : null,
       state: 'checking',
       label: ''
@@ -568,6 +572,11 @@ export default class StatusSettings extends Vue {
 
         // 15 calls a day for free: the last daily fetch, not a new call
         if (service.id === 'onchain') {
+          // Check after a failure: asked again (Status opening: not)
+          if (this.checkedOnce) {
+            await onchainService.get(true)
+          }
+
           Object.assign(service, onchainService.getStatus())
           return
         }
@@ -577,16 +586,26 @@ export default class StatusSettings extends Vue {
         const timeout = setTimeout(() => controller.abort(), 8000)
 
         try {
-          await fetch(service.url, {
-            mode: 'no-cors',
+          // the relay: read (it answers with CORS headers only when it
+          // serves the request)
+          const relay = service.id === 'relay'
+          const response = await fetch(service.url, {
+            mode: relay ? 'cors' : 'no-cors',
+            method: relay ? 'HEAD' : 'GET',
             cache: 'no-store',
             signal: controller.signal
           })
+
+          if (relay && !response.ok) {
+            throw new Error('HTTP ' + response.status)
+          }
+
           service.state = 'up'
           service.label = `OK · ${Math.round(performance.now() - start)} ms`
         } catch (error) {
           service.state = 'down'
-          service.label = 'Unreachable'
+          service.label =
+            service.id === 'relay' ? 'Refuses this site' : 'Unreachable'
         } finally {
           clearTimeout(timeout)
         }
@@ -594,6 +613,7 @@ export default class StatusSettings extends Vue {
     )
 
     this.checking = false
+    this.checkedOnce = true
   }
 }
 </script>

@@ -19,6 +19,8 @@ interface Bubble {
   amount: number
   side: 'buy' | 'sell'
   liquidation: boolean
+  // spot, futures or liquidations: only the same kind merge
+  category: BubbleCategory
   // index of the amount reached in its list (bigger bubble for each)
   step: number
   // ms
@@ -87,7 +89,8 @@ export default class TradeBubbles {
         continue
       }
 
-      const thresholds = this.getThresholds(this.getCategory(trade, market))
+      const category = this.getCategory(trade, market)
+      const thresholds = this.getThresholds(category)
 
       if (!thresholds || !thresholds.length) {
         continue
@@ -111,7 +114,7 @@ export default class TradeBubbles {
 
       // same kind on top of another one of the live candle: one bubble with
       // the total (its clock starts again)
-      const merged = this.findOverlap(trade, price, step, time)
+      const merged = this.findOverlap(trade, category, price, step, time)
 
       if (merged) {
         const amount = merged.amount + trade.amount
@@ -131,6 +134,7 @@ export default class TradeBubbles {
         amount: trade.amount,
         side: trade.side,
         liquidation: !!trade.liquidation,
+        category,
         step,
         bornAt: Date.now()
       })
@@ -147,7 +151,13 @@ export default class TradeBubbles {
 
   // a live bubble of the same side (or liquidation) on the same candle that
   // the new one would cover
-  private findOverlap(trade: Trade, price: number, step: number, time: number) {
+  private findOverlap(
+    trade: Trade,
+    category: BubbleCategory,
+    price: number,
+    step: number,
+    time: number
+  ) {
     const api = this.chart.getPriceApi()
     const y = api && api.priceToCoordinate(price)
 
@@ -160,7 +170,7 @@ export default class TradeBubbles {
     for (const bubble of this.bubbles) {
       if (
         bubble.time !== time ||
-        bubble.liquidation !== !!trade.liquidation ||
+        bubble.category !== category ||
         bubble.side !== trade.side ||
         now - bubble.bornAt >= LIFETIME
       ) {

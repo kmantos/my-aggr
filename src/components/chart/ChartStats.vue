@@ -121,6 +121,7 @@ export default class ChartStats extends Vue {
   tickerDuration = 0
 
   private unsubscribe: () => void
+  private offOnchain: () => void
   private clock: number
   private observer: ResizeObserver
   private observed: Element
@@ -338,6 +339,11 @@ export default class ChartStats extends Vue {
   }
 
   mounted() {
+    this.offOnchain = onchainService.onChange(values => {
+      if (ONCHAIN_COINS.includes(this.coin)) {
+        this.onchain = values
+      }
+    })
     this.clock = window.setInterval(() => (this.now = Date.now()), 30000)
   }
 
@@ -419,6 +425,7 @@ export default class ChartStats extends Vue {
   }
 
   beforeDestroy() {
+    this.offOnchain()
     clearInterval(this.clock)
     cancelAnimationFrame(this.fitFrame)
 
