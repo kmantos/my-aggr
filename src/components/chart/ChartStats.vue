@@ -488,6 +488,8 @@ export default class ChartStats extends Vue {
     box-sizing: border-box;
     height: 33px;
     padding-block: 0;
+    // as much bigger as the row (30 to 33px)
+    font-size: 0.825em;
   }
 
   #app.-large-headers.-chart-footer & {
