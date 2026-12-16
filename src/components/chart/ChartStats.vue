@@ -41,7 +41,6 @@
 <script lang="ts">
 import { Component, Prop, Vue, Watch } from 'vue-property-decorator'
 import marketStatsService, { CoinStats } from '@/services/marketStatsService'
-import { formatAmount } from '@/services/productsService'
 import onchainService, { OnchainValues } from '@/services/onchainService'
 
 interface StatItem {
@@ -299,7 +298,7 @@ export default class ChartStats extends Vue {
         items.push({
           key: onchainItem.key,
           label: onchainItem.label,
-          value: String(formatAmount(level)).replace(/\s/g, ''),
+          value: String(Math.round(level)),
           distance:
             (distance >= 0 ? '+' : '−') +
             Math.abs(distance).toFixed(Math.abs(distance) < 10 ? 1 : 0) +
