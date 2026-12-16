@@ -106,7 +106,12 @@
                 class="status-settings__dot"
                 :class="'-' + service.state"
               ></span>
-              {{ service.label }}
+              {{ service.label.split('\n')[0] }}
+              <small
+                v-if="service.label.indexOf('\n') !== -1"
+                class="status-settings__sublabel"
+                >{{ service.label.split('\n').slice(1).join(' ') }}</small
+              >
             </td>
           </tr>
         </tbody>
@@ -643,9 +648,7 @@ export default class StatusSettings extends Vue {
       vertical-align: top;
     }
 
-    // labels with a second line (\n)
     &.-services td:last-child {
-      white-space: pre-line;
       width: 45%;
       padding-right: 0;
     }
@@ -762,6 +765,14 @@ export default class StatusSettings extends Vue {
     word-break: break-all;
     user-select: text;
     white-space: normal !important;
+  }
+
+  // second line of a state (after \n): data of ...
+  &__sublabel {
+    display: block;
+    margin-top: 0.15rem;
+    color: var(--theme-color-50);
+    font-size: 0.75em;
   }
 
   &__role {
