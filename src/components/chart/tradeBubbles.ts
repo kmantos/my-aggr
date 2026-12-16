@@ -33,7 +33,8 @@ const GROW = 250
 const POP = 450
 // a busy market: the oldest ones go first
 const MAX_BUBBLES = 60
-const LIQUIDATION_COLOR = '#ff9f1a'
+// amber, apart from the sells' red (and a second ring, drawBubble)
+const LIQUIDATION_COLOR = '#ffb31a'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
 function clamp01(t: number) {
@@ -105,10 +106,27 @@ export default class TradeBubbles {
         }
       }
 
+      const price = trade.avgPrice || trade.price
+
+      // same kind on top of another one of the live candle: one bubble with
+      // the total (its clock starts again)
+      const merged = this.findOverlap(trade, price, step, time)
+
+      if (merged) {
+        const amount = merged.amount + trade.amount
+
+        merged.price =
+          (merged.price * merged.amount + price * trade.amount) / amount
+        merged.amount = amount
+        merged.step = Math.max(merged.step, getStep(amount, thresholds) ?? 0)
+        merged.bornAt = Date.now() - GROW
+        continue
+      }
+
       this.bubbles.push({
         timestamp: trade.timestamp || Date.now(),
         time,
-        price: trade.avgPrice || trade.price,
+        price,
         amount: trade.amount,
         side: trade.side,
         liquidation: !!trade.liquidation,
@@ -124,6 +142,41 @@ export default class TradeBubbles {
     if (this.bubbles.length) {
       this.start()
     }
+  }
+
+  // a live bubble of the same side (or liquidation) on the same candle that
+  // the new one would cover
+  private findOverlap(trade: Trade, price: number, step: number, time: number) {
+    const api = this.chart.getPriceApi()
+    const y = api && api.priceToCoordinate(price)
+
+    if (y === null || y === undefined) {
+      return null
+    }
+
+    const now = Date.now()
+
+    for (const bubble of this.bubbles) {
+      if (
+        bubble.time !== time ||
+        bubble.liquidation !== !!trade.liquidation ||
+        bubble.side !== trade.side ||
+        now - bubble.bornAt >= LIFETIME
+      ) {
+        continue
+      }
+
+      const other = api.priceToCoordinate(bubble.price)
+
+      if (
+        other !== null &&
+        Math.abs(other - y) < getRadius(bubble.step) + getRadius(step)
+      ) {
+        return bubble
+      }
+    }
+
+    return null
   }
 
   clear() {
@@ -255,23 +308,58 @@ export default class TradeBubbles {
 
     this.svg.setAttribute('width', String(Math.max(0, width)))
     this.svg.setAttribute('height', String(Math.max(0, height)))
-    // fullscreen calm: dimmed with the indicators
-    this.svg.style.opacity = store.state.app.calm ? '0.3' : '1'
 
     this.bubbles = this.bubbles.filter(
       bubble => now - bubble.bornAt < LIFETIME + POP
     )
 
-    // the big ones first: the smaller ones stay visible over them
-    const ordered = this.bubbles
-      .slice()
-      .sort((a, b) => b.step - a.step || a.bornAt - b.bornAt)
+    const placed: { bubble: Bubble; x: number; y: number; r: number }[] = []
 
-    for (const bubble of ordered) {
-      const x = this.getX(bubble, timeScale)
+    // the oldest keep their place, a newer one that would cover another
+    // moves right next to it (each amount stays readable)
+    for (const bubble of this.bubbles) {
+      let x = this.getX(bubble, timeScale)
       const y = api ? api.priceToCoordinate(bubble.price) : null
 
-      if (x === null || y === null || x < -40 || x > width + 40) {
+      if (x === null || y === null) {
+        continue
+      }
+
+      const r = getRadius(bubble.step) + (bubble.liquidation ? 4 : 0)
+
+      for (let pass = 0; pass < 4; pass++) {
+        let moved = false
+
+        for (const other of placed) {
+          const gap = r + other.r + 2
+          const dy = y - other.y
+
+          if (Math.abs(dy) < gap && Math.abs(x - other.x) < gap) {
+            const dx = Math.sqrt(gap * gap - dy * dy)
+
+            if (Math.abs(x - other.x) < dx - 0.5) {
+              x = other.x + dx
+              moved = true
+            }
+          }
+        }
+
+        if (!moved) {
+          break
+        }
+      }
+
+      placed.push({ bubble, x, y, r })
+    }
+
+    // the big ones first: the smaller ones stay visible over them
+    placed.sort(
+      (a, b) =>
+        b.bubble.step - a.bubble.step || a.bubble.bornAt - b.bubble.bornAt
+    )
+
+    for (const { bubble, x, y } of placed) {
+      if (x < -40 || x > width + 40) {
         continue
       }
 
@@ -321,7 +409,7 @@ export default class TradeBubbles {
     now: number
   ) {
     const age = now - bubble.bornAt
-    const radius = 15 + bubble.step * 7
+    const radius = getRadius(bubble.step)
 
     // popped: a ring that grows and fades, droplets flying out
     if (age >= LIFETIME) {
@@ -380,16 +468,28 @@ export default class TradeBubbles {
           )} Z" fill="${color}" fill-opacity="0.5"/>`
     let markup =
       `<g>` +
-      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.1" stroke="${color}" stroke-width="1.5"/>` +
-      pie
+      // dark base: the candles under it don't show through
+      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="#0b0e17" fill-opacity="0.85"/>` +
+      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="1.5"/>` +
+      pie +
+      // liquidation: a second ring outside, told apart from a sell at once
+      (bubble.liquidation
+        ? `<circle cx="${x}" cy="${y}" r="${(r + 3.5).toFixed(
+            1
+          )}" fill="none" stroke="${color}" stroke-width="1.5"/>`
+        : '')
 
     // the amount, once grown in
     if (r >= 12) {
-      markup += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-weight="700" fill="#fff">${label}</text>`
+      markup += `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${fontSize}" font-weight="700" fill="#fff" stroke="#0b0e17" stroke-width="3" stroke-linejoin="round" paint-order="stroke">${label}</text>`
     }
 
     return markup + '</g>'
   }
+}
+
+function getRadius(step: number) {
+  return 15 + step * 7
 }
 
 // index of the amount reached in the list, null below the first one (or
