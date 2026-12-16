@@ -614,6 +614,11 @@ export default class ChartStats extends Vue {
       b,
       i {
         color: #fff;
+        // readable on the bright green / red (brighter still while glowing)
+        text-shadow:
+          0 0 1px rgba(0, 0, 0, 0.9),
+          0 1px 2px rgba(0, 0, 0, 0.75),
+          0 0 4px rgba(0, 0, 0, 0.45);
       }
 
       @media (prefers-reduced-motion: reduce) {
