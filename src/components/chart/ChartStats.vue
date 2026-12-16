@@ -194,29 +194,17 @@ export default class ChartStats extends Vue {
     }
 
     if (this.rsi !== null) {
-      // oversold green, overbought red, getting close orange, over 80 /
-      // under 20 bright
-      const zone =
-        this.rsi <= 30
-          ? '-up'
-          : this.rsi < 40
-            ? '-warn'
-            : this.rsi < 60
-              ? ''
-              : this.rsi < 70
-                ? '-warn'
-                : '-down'
-      // extremes: solid bright chip, glowing (like extreme funding)
-      const hot = this.rsi > 80 ? '-hot-down' : this.rsi < 20 ? '-hot-up' : ''
+      // oversold (under 30) solid green, overbought (over 70) solid red,
+      // both glowing, plain in between
+      const hot = this.rsi > 70 ? '-hot-down' : this.rsi < 30 ? '-hot-up' : ''
 
       items.push({
         key: 'rsi',
         label: 'RSI',
         value: String(this.rsi),
-        color: hot ? '' : zone,
-        tint: hot || (zone && '-tint' + zone),
+        tint: hot,
         title:
-          "RSI (14) of this chart's candles, live: 70+ overbought, 30 and below oversold, orange when getting close"
+          "RSI (14) of this chart's candles, live: over 70 overbought, under 30 oversold"
       })
     }
 
@@ -291,9 +279,15 @@ export default class ChartStats extends Vue {
           continue
         }
 
-        // the level under the price (support) green, above it red
+        // the level under the price (support) green, above it red. The
+        // price under the realized price, or within 10% of the balanced
+        // price (or under it): solid green, glowing (a cheap zone)
         const distance = ((level - stats.price) / stats.price) * 100
         const color = level <= stats.price ? '-up' : '-down'
+        const hot =
+          onchainItem.key === 'realizedPrice'
+            ? level > stats.price
+            : distance > -10
 
         items.push({
           key: onchainItem.key,
@@ -303,8 +297,8 @@ export default class ChartStats extends Vue {
             (distance >= 0 ? '+' : '−') +
             Math.abs(distance).toFixed(Math.abs(distance) < 10 ? 1 : 0) +
             '%',
-          distanceColor: color,
-          tint: '-tint' + color,
+          distanceColor: hot ? '' : color,
+          tint: hot ? '-hot-up' : '-tint' + color,
           title: onchainItem.title
         })
       }
@@ -574,7 +568,7 @@ export default class ChartStats extends Vue {
     }
   }
 
-  // chips: green / red / orange by state, plain otherwise
+  // chips: green / red by state, plain otherwise
   &__item {
     display: inline-flex;
     align-items: baseline;
@@ -605,7 +599,8 @@ export default class ChartStats extends Vue {
       );
     }
 
-    // extreme 1D / RSI / funding: solid bright chip, glowing
+    // extreme 1D / RSI / funding, RP / BP cheap zone: solid bright chip,
+    // glowing
     &.-hot-up,
     &.-hot-down {
       // vivid (the theme's green / red are muted)
@@ -626,10 +621,6 @@ export default class ChartStats extends Vue {
 
     &.-hot-down {
       --hot: #ea3943;
-    }
-
-    &.-tint-warn {
-      background-color: color-mix(in srgb, #f5a623 16%, transparent);
     }
 
     @media screen and (max-width: 600px) {
@@ -658,10 +649,6 @@ export default class ChartStats extends Vue {
 
   .-down {
     color: var(--theme-sell-base);
-  }
-
-  .-warn {
-    color: #f5a623;
   }
 }
 
