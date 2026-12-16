@@ -732,6 +732,22 @@ export default class Chart {
   /**
    * background price box (relative to the candles area) at a position
    */
+  /**
+   * px of the chart covered at the top and bottom by the header and the
+   * stats row (things drawn over the chart stay out of them)
+   */
+  getOverlayInsets() {
+    const zoom = store.state.panes.panes[this.paneId].zoom || 1
+    const px = 16 * zoom
+    const header = getHeaderEm() * px
+    const stats = getStatsRowEm() * px
+    const statsOnTop = isStatsRowOnTop() ? STATS_ROW_EM * px : 0
+
+    return isHeaderAtBottom()
+      ? { top: statsOnTop, bottom: header + stats }
+      : { top: header + stats, bottom: 0 }
+  }
+
   getPriceWatermarkBox(position: WatermarkPosition) {
     const text = this._priceWatermarkText
     const width = text.offsetWidth

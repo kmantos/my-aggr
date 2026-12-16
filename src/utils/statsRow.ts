@@ -1,7 +1,7 @@
 import store from '@/store'
 
-// height of the stats row in em
-export const STATS_ROW_EM = 1.875
+// height of the stats row in em (33px)
+export const STATS_ROW_EM = 2.0625
 
 /**
  * "Car mode": the chart stats (1D, RSI...) are a

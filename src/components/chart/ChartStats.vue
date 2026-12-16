@@ -486,7 +486,7 @@ export default class ChartStats extends Vue {
     @include own-row;
     // the room the chart keeps for it (STATS_ROW_EM, statsRow.ts)
     box-sizing: border-box;
-    height: 30px;
+    height: 33px;
     padding-block: 0;
   }
 

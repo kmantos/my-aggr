@@ -40,7 +40,7 @@ const GROW = 250
 const POP = 450
 // a busy market: the oldest ones go first
 const MAX_BUBBLES = 60
-// amber, apart from the sells' red (and a second ring, drawBubble)
+// amber, apart from the sells' red
 const LIQUIDATION_COLOR = '#ffb31a'
 const SVG_NS = 'http://www.w3.org/2000/svg'
 
@@ -337,19 +337,29 @@ export default class TradeBubbles {
     )
 
     const placed: { bubble: Bubble; x: number; y: number; r: number }[] = []
+    // the header and stats row cover the chart there
+    const insets = chart.getOverlayInsets()
 
     // the oldest keep their place, a newer one that would cover another
     // moves right next to it, or left (each amount stays readable)
     for (const bubble of this.bubbles) {
       let x = this.getX(bubble, timeScale)
-      const y = api ? api.priceToCoordinate(bubble.price) : null
+      let y = api ? api.priceToCoordinate(bubble.price) : null
 
       if (x === null || y === null) {
         continue
       }
 
-      const r = this.getRadius(bubble) + (bubble.liquidation ? 4 : 0)
+      const r = this.getRadius(bubble)
 
+      // whole inside the candles' area: a price off the visible range (or
+      // under the header) puts it at the edge, a live candle by the price
+      // axis keeps it left of it
+      y = Math.max(
+        insets.top + r + 2,
+        Math.min(height - insets.bottom - r - 2, y)
+      )
+      x = Math.min(x, width - r - 2)
       x = findFreeX(x, y, r, placed, width)
 
       placed.push({ bubble, x, y, r })
@@ -457,7 +467,7 @@ export default class TradeBubbles {
     const angle = left * Math.PI * 2
     const pie =
       left >= 0.999
-        ? `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.5"/>`
+        ? `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.4"/>`
         : `<path d="M${x} ${y} L${x} ${(y - r).toFixed(
             1
           )} A${radiusText} ${radiusText} 0 ${angle > Math.PI ? 1 : 0} 1 ${(
@@ -465,19 +475,13 @@ export default class TradeBubbles {
             Math.sin(angle) * r
           ).toFixed(1)} ${(y - Math.cos(angle) * r).toFixed(
             1
-          )} Z" fill="${color}" fill-opacity="0.5"/>`
+          )} Z" fill="${color}" fill-opacity="0.4"/>`
     let markup =
       `<g>` +
       // dark base: the candles under it don't show through
-      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="#0b0e17" fill-opacity="0.85"/>` +
-      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.15" stroke="${color}" stroke-width="1.5"/>` +
-      pie +
-      // liquidation: a second ring outside, told apart from a sell at once
-      (bubble.liquidation
-        ? `<circle cx="${x}" cy="${y}" r="${(r + 3.5).toFixed(
-            1
-          )}" fill="none" stroke="${color}" stroke-width="1.5"/>`
-        : '')
+      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="#0b0e17" fill-opacity="0.68"/>` +
+      `<circle cx="${x}" cy="${y}" r="${radiusText}" fill="${color}" fill-opacity="0.12" stroke="${color}" stroke-width="1.5"/>` +
+      pie
 
     // the amount, once grown in
     if (r >= 12) {
