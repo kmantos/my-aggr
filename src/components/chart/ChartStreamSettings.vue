@@ -68,6 +68,27 @@
           @click.stop.prevent
         ></i>
       </label>
+      <!-- the amount is always shown -->
+      <label
+        v-for="part of streamParts"
+        :key="part.key"
+        class="checkbox-control mt16"
+      >
+        <input
+          type="checkbox"
+          class="form-control"
+          :checked="paneState[part.key] !== false"
+          @change="toggle(part.key)"
+        />
+        <div></div>
+        <span>{{ part.label }}</span>
+        <i
+          class="icon-info ml8 info-tap"
+          :title="part.info"
+          v-tippy
+          @click.stop.prevent
+        ></i>
+      </label>
       <div class="stream-settings__row mt16">
         <label class="mb0 mr8">Colors</label>
         <color-picker-control
@@ -89,22 +110,47 @@
     </div>
 
     <template v-else-if="subTab === 'trades' || subTab === 'bubbles'">
-      <label v-if="subTab === 'bubbles'" class="checkbox-control mb16">
-        <input
-          type="checkbox"
-          class="form-control"
-          :checked="paneState.bubbles"
-          @change="toggle('bubbles')"
-        />
-        <div></div>
-        <span>Show bubbles on this chart</span>
-        <i
-          class="icon-info ml8 info-tap"
-          title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The fill empties like a clock in a minute, then the bubble pops"
-          v-tippy
-          @click.stop.prevent
-        ></i>
-      </label>
+      <div v-if="subTab === 'bubbles'" class="form-group mb8">
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :checked="paneState.bubbles"
+            @change="toggle('bubbles')"
+          />
+          <div></div>
+          <span>Show bubbles on this chart</span>
+          <i
+            class="icon-info ml8 info-tap"
+            title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The fill empties like a clock in a minute, then the bubble pops"
+            v-tippy
+            @click.stop.prevent
+          ></i>
+        </label>
+      </div>
+      <div
+        v-if="subTab === 'bubbles'"
+        class="form-group mb16 settings-suboption"
+        :class="{ '-disabled': !paneState.bubbles }"
+      >
+        <label class="checkbox-control">
+          <input
+            type="checkbox"
+            class="form-control"
+            :disabled="!paneState.bubbles"
+            :checked="paneState.bubbleStreamKeep !== false"
+            @change="toggle('bubbleStreamKeep')"
+          />
+          <div></div>
+          <span>Keep their trades in the stream for 1 minute</span>
+          <i
+            class="icon-info ml8 info-tap"
+            title="A trade that gets a bubble stays in the stream as long as its bubble (1 minute) instead of fading out. Its background shrinks from right to left with the time left, then it turns to dust"
+            v-tippy
+            @click.stop.prevent
+          ></i>
+        </label>
+      </div>
       <ToggableSection
         v-for="section of subTab === 'bubbles' ? bubbleSections : sections"
         :key="section.type"
@@ -234,6 +280,25 @@ const SECTIONS = [
   }
 ]
 
+// General sub tab: the parts of a streamed trade (the amount always shows)
+const STREAM_PARTS = [
+  {
+    key: 'streamShowIcon',
+    label: 'Show icon',
+    info: "The exchange's logo on each trade"
+  },
+  {
+    key: 'streamShowPrice',
+    label: 'Show price',
+    info: 'The price of each trade'
+  },
+  {
+    key: 'streamShowPill',
+    label: 'Show pill',
+    info: 'SPOT, PERPS or LIQ at the end of each trade'
+  }
+]
+
 // Bubbles sub tab: their own lists (very big trades)
 const BUBBLE_SECTIONS = [
   {
@@ -301,6 +366,7 @@ export default class ChartStreamSettings extends Vue {
   subTab = 'general'
   sections = SECTIONS
   bubbleSections = BUBBLE_SECTIONS
+  streamParts = STREAM_PARTS
   audioMinimums = AUDIO_MINIMUMS
 
   get paneState(): ChartPaneState {

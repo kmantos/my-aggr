@@ -119,10 +119,6 @@
           @reset="$store.commit('settings/SET_CHART_REFRESH_RATE', 200)"
         ></slider>
       </div>
-      <p v-if="refreshRate < 200" class="form-feedback">
-        <i class="icon-warning"></i> Low refresh rate can be <u>very</u> CPU
-        intensive
-      </p>
       <!-- trades: fills grouped into one trade (none, 1 to 100 ms) -->
       <div class="form-group mt16">
         <label>
@@ -229,16 +225,3 @@ export default class ChartsSettings extends Vue {
   }
 }
 </script>
-
-<style lang="scss" scoped>
-// option of the one above it: indented, dimmed while that one is off
-.settings-suboption {
-  margin-left: 1.75rem;
-  transition: opacity 0.15s;
-
-  &.-disabled {
-    opacity: 0.4;
-    pointer-events: none;
-  }
-}
-</style>

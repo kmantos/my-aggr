@@ -374,7 +374,6 @@ export default class Chart {
 
     this.addPaneIndicators()
     this.updateFontSize()
-    this.applyFlip()
     this.updatePriceWatermark(true)
 
     if (!this.chartControl) {
@@ -2689,24 +2688,6 @@ export default class Chart {
     return this.chartElement.querySelector(
       'tr:first-child td:nth-child(2) canvas:nth-child(2)'
     )
-  }
-
-  /**
-   * flip (invert) the price scale according to the "Flip" setting (main settings > Charts)
-   */
-  applyFlip() {
-    if (!this.chartInstance) {
-      return
-    }
-
-    const api = this.getPriceApi()
-    const priceScale = api
-      ? api.priceScale()
-      : this.chartInstance.priceScale('right')
-
-    priceScale.applyOptions({
-      invertScale: !!store.state.settings.flipCharts
-    })
   }
 
   restart() {

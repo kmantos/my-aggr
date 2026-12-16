@@ -182,6 +182,7 @@ import aggregatorService from '@/services/aggregatorService'
 import alertService from '@/services/alertService'
 import audioService from '@/services/audioService'
 import liquidationsService from '@/services/liquidationsService'
+import onchainService, { ONCHAIN_API } from '@/services/onchainService'
 import { getExchangeName, parseMarket } from '@/services/productsService'
 import logos from '@/assets/exchanges'
 import { Trade } from '@/types/types'
@@ -270,6 +271,14 @@ export default class StatusSettings extends Vue {
       name: 'Past liquidations',
       role: 'coinalyze.net, via GitHub every 5 min',
       url: liquidationsService.isEnabled ? 'status.json' : null,
+      state: 'checking',
+      label: ''
+    },
+    {
+      id: 'onchain',
+      name: 'Bitcoin data',
+      role: 'bitcoin-data.com: realized and balanced price, once a day',
+      url: ONCHAIN_API,
       state: 'checking',
       label: ''
     }
@@ -554,6 +563,12 @@ export default class StatusSettings extends Vue {
         // published data: its age
         if (service.id === 'liquidations') {
           Object.assign(service, await this.checkLiquidations())
+          return
+        }
+
+        // 15 calls a day for free: the last daily fetch, not a new call
+        if (service.id === 'onchain') {
+          Object.assign(service, onchainService.getStatus())
           return
         }
 

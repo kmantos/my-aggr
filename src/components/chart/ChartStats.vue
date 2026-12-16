@@ -29,6 +29,9 @@
           <i v-if="item.countdown" class="chart-stats__countdown">{{
             item.countdown
           }}</i>
+          <i v-if="item.distance" :class="item.distanceColor">{{
+            item.distance
+          }}</i>
         </span>
       </div>
     </div>
@@ -39,6 +42,7 @@
 import { Component, Prop, Vue, Watch } from 'vue-property-decorator'
 import marketStatsService, { CoinStats } from '@/services/marketStatsService'
 import { formatAmount } from '@/services/productsService'
+import onchainService, { OnchainValues } from '@/services/onchainService'
 
 interface StatItem {
   key: string
@@ -49,8 +53,45 @@ interface StatItem {
   color?: string
   tint?: string
   countdown?: string
+  // realized / balanced price: % from the live price
+  distance?: string
+  distanceColor?: string
   title: string
 }
+
+// 8.50B, 912.30M: always 2 decimals
+function formatFixed(value: number) {
+  const units: [number, string][] = [
+    [1e9, 'B'],
+    [1e6, 'M'],
+    [1e3, 'K']
+  ]
+
+  for (const [size, unit] of units) {
+    if (value >= size) {
+      return (value / size).toFixed(2) + unit
+    }
+  }
+
+  return value.toFixed(2)
+}
+
+// realized / balanced price chips (BTC charts only)
+const ONCHAIN_COINS = ['BTC']
+const ONCHAIN_ITEMS = [
+  {
+    key: 'realizedPrice',
+    label: 'RP',
+    title:
+      'Realized price: the average price every BTC last moved at (the cost basis of the market), and how far it is from the price. Daily value from bitcoin-data.com, a few days behind'
+  },
+  {
+    key: 'balancedPrice',
+    label: 'BP',
+    title:
+      'Balanced price: realized price minus transferred price, a level the price rarely stays under (cycle bottoms), and how far it is from the price. Daily value from bitcoin-data.com, a few days behind'
+  }
+]
 
 // px per second
 const TICKER_SPEED = 40
@@ -72,6 +113,7 @@ export default class ChartStats extends Vue {
   @Prop({ default: null }) readonly rsi: number
 
   stats: CoinStats = {}
+  onchain: OnchainValues = {}
   now = Date.now()
   // the chips don't fit the header: they scroll by (see fit)
   ticker = false
@@ -204,7 +246,7 @@ export default class ChartStats extends Vue {
       items.push({
         key: 'oi',
         label: 'OI',
-        value: '$' + formatAmount(stats.openInterest),
+        value: '$' + formatFixed(stats.openInterest),
         title: 'Open interest (Binance perp)'
       })
     }
@@ -241,6 +283,33 @@ export default class ChartStats extends Vue {
       })
     }
 
+    if (ONCHAIN_COINS.includes(this.coin) && stats.price) {
+      for (const onchainItem of ONCHAIN_ITEMS) {
+        const level = this.onchain[onchainItem.key]
+
+        if (!level) {
+          continue
+        }
+
+        // the level under the price (support) green, above it red
+        const distance = ((level - stats.price) / stats.price) * 100
+        const color = level <= stats.price ? '-up' : '-down'
+
+        items.push({
+          key: onchainItem.key,
+          label: onchainItem.label,
+          value: String(formatAmount(level)).replace(/\s/g, ''),
+          distance:
+            (distance >= 0 ? '+' : '−') +
+            Math.abs(distance).toFixed(Math.abs(distance) < 10 ? 1 : 0) +
+            '%',
+          distanceColor: color,
+          tint: '-tint' + color,
+          title: onchainItem.title
+        })
+      }
+    }
+
     return items
   }
 
@@ -252,6 +321,14 @@ export default class ChartStats extends Vue {
     }
 
     this.stats = {}
+
+    if (ONCHAIN_COINS.includes(coin)) {
+      onchainService.get().then(values => {
+        if (this.coin === coin) {
+          this.onchain = values
+        }
+      })
+    }
 
     if (coin) {
       this.unsubscribe = marketStatsService.subscribe(coin, stats => {

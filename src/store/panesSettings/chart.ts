@@ -122,6 +122,10 @@ export interface ChartPaneState {
   streamShowLiquidations: boolean
   // market symbol on each trade
   streamShowPairs: boolean
+  // the parts of a streamed trade (its amount is always shown)
+  streamShowIcon: boolean
+  streamShowPrice: boolean
+  streamShowPill: boolean
   // trades the history keeps ("Total trades")
   streamMaxTrades: number
   // stream colors (null: the app's buy / sell colors)
@@ -143,6 +147,8 @@ export interface ChartPaneState {
   bubbleShowSpot: boolean
   bubbleShowFutures: boolean
   bubbleShowLiquidations: boolean
+  // the bubbles' trades stay in the stream as long as their bubble
+  bubbleStreamKeep: boolean
   bubbleSpot: Threshold[]
   bubbleFutures: Threshold[]
   bubbleLiquidations: Threshold[]
@@ -179,6 +185,9 @@ const state = {
   streamShowFutures: true,
   streamShowLiquidations: true,
   streamShowPairs: false,
+  streamShowIcon: true,
+  streamShowPrice: true,
+  streamShowPill: true,
   streamMaxTrades: DEFAULT_STREAM_MAX_TRADES,
   streamBuyColor: null,
   streamSellColor: null,
@@ -194,6 +203,7 @@ const state = {
   bubbleShowSpot: true,
   bubbleShowFutures: true,
   bubbleShowLiquidations: true,
+  bubbleStreamKeep: true,
   bubbleSpot: [],
   bubbleFutures: [],
   bubbleLiquidations: []

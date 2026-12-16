@@ -126,9 +126,6 @@ export default class ChartControl {
           this.chart.refreshAllIndicatorAdapters()
           this.chart.renderAll()
           break
-        case 'settings/TOGGLE_CHART_FLIP':
-          this.chart.applyFlip()
-          break
         case 'settings/TOGGLE_PRICE_WATERMARK':
         case 'settings/TOGGLE_SMART_PRICE_WATERMARK':
           this.chart.updatePriceWatermark(true)

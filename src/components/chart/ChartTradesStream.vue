@@ -21,11 +21,14 @@
         :key="item.id"
         :data-id="item.id"
         class="trades-stream__item"
-        :class="item.side === 'buy' ? '-buy' : '-sell'"
+        :class="[
+          item.side === 'buy' ? '-buy' : '-sell',
+          { '-keep': item.keep }
+        ]"
         :style="item.side === 'buy' ? buyStyle : sellStyle"
       >
         <img
-          v-if="item.logo"
+          v-if="item.logo && showIcon"
           :src="item.logo"
           class="trades-stream__logo"
           alt=""
@@ -34,10 +37,15 @@
           item.pair
         }}</span>
         <b class="trades-stream__amount">{{ item.amountLabel }}</b>
-        <span class="trades-stream__price">{{ item.priceLabel }}</span>
-        <span class="trades-stream__tag" :class="'-' + item.category">{{
-          item.tag
+        <span v-if="showPrice" class="trades-stream__price">{{
+          item.priceLabel
         }}</span>
+        <span
+          v-if="showPill"
+          class="trades-stream__tag"
+          :class="'-' + item.category"
+          >{{ item.tag }}</span
+        >
         <span v-if="item.top" class="trades-stream__star">✨</span>
       </div>
     </transition-group>
@@ -61,7 +69,7 @@
           :style="item.side === 'buy' ? buyStyle : sellStyle"
         >
           <img
-            v-if="item.logo"
+            v-if="item.logo && showIcon"
             :src="item.logo"
             class="trades-stream__logo"
             alt=""
@@ -70,10 +78,15 @@
             item.pair
           }}</span>
           <b class="trades-stream__amount">{{ item.amountLabel }}</b>
-          <span class="trades-stream__price">{{ item.priceLabel }}</span>
-          <span class="trades-stream__tag" :class="'-' + item.category">{{
-            item.tag
+          <span v-if="showPrice" class="trades-stream__price">{{
+            item.priceLabel
           }}</span>
+          <span
+            v-if="showPill"
+            class="trades-stream__tag"
+            :class="'-' + item.category"
+            >{{ item.tag }}</span
+          >
           <span v-if="item.top" class="trades-stream__star">✨</span>
           <span class="trades-stream__time">{{ item.time }}</span>
         </div>
@@ -98,6 +111,7 @@ import {
   Threshold
 } from '@/store/panesSettings/chart'
 import { Trade } from '@/types/types'
+import { BUBBLE_LIFETIME, isBubbleTrade } from './tradeBubbles'
 import logos from '@/assets/exchanges'
 import { animateDustLayer, DUST_LAYERS, DUST_TOTAL } from '@/utils/dust'
 
@@ -122,6 +136,9 @@ interface StreamItem {
   category: StreamCategory
   // SPOT / PERPS / LIQ label after the price
   tag: string
+  // a bubble's trade: stays as long as its bubble, its background shows the
+  // time left (Stream > Bubbles)
+  keep: boolean
   // reached the last (biggest) threshold of its list: ✨ after the tag
   top: boolean
   logo: string
@@ -189,6 +206,18 @@ export default class ChartTradesStream extends Vue {
 
   get showPairs() {
     return this.paneState.streamShowPairs
+  }
+
+  get showIcon() {
+    return this.paneState.streamShowIcon !== false
+  }
+
+  get showPrice() {
+    return this.paneState.streamShowPrice !== false
+  }
+
+  get showPill() {
+    return this.paneState.streamShowPill !== false
   }
 
   get maxTrades() {
@@ -334,7 +363,8 @@ export default class ChartTradesStream extends Vue {
     for (let i = 0; i < DUST_LAYERS; i++) {
       const layer = el.cloneNode(true) as HTMLElement
 
-      layer.classList.remove('stream-leave-active', 'stream-leave-to')
+      // the time left is over: no background bar in the dust
+      layer.classList.remove('stream-leave-active', 'stream-leave-to', '-keep')
       layer.classList.add('-dust')
       dust.appendChild(layer)
       animateDustLayer(layer, i)
@@ -478,7 +508,9 @@ export default class ChartTradesStream extends Vue {
         this.toItem(
           trade,
           category,
-          thresholds.length > 1 && step === thresholds.length - 1
+          thresholds.length > 1 && step === thresholds.length - 1,
+          this.paneState.bubbleStreamKeep !== false &&
+            isBubbleTrade(this.paneState, category, trade.amount)
         )
       )
       this.playSound(trade, category, step, thresholds)
@@ -540,7 +572,12 @@ export default class ChartTradesStream extends Vue {
   }
 
   // frozen: Vue doesn't need to watch each trade
-  toItem(trade: Trade, category: StreamCategory, top: boolean): StreamItem {
+  toItem(
+    trade: Trade,
+    category: StreamCategory,
+    top: boolean,
+    keep: boolean
+  ): StreamItem {
     return Object.freeze({
       id: ++uid,
       side: trade.side,
@@ -548,6 +585,7 @@ export default class ChartTradesStream extends Vue {
       category,
       tag: STREAM_TAGS[category],
       top,
+      keep,
       logo: logos[trade.exchange],
       pair: trade.pair.toUpperCase(),
       amountLabel: '$' + String(formatAmount(trade.amount)).replace(/\s+/g, ''),
@@ -564,21 +602,23 @@ export default class ChartTradesStream extends Vue {
 
     this.live.push(...items)
 
-    // oldest out first when it gets crowded
-    if (this.live.length > MAX_LIVE) {
-      this.live.splice(0, this.live.length - MAX_LIVE)
+    // oldest out first when it gets crowded (the bubbles' trades last)
+    let extra = this.live.length - MAX_LIVE
+
+    if (extra > 0) {
+      this.live = this.live.filter(item => item.keep || extra-- <= 0)
+      this.live.splice(0, Math.max(0, this.live.length - MAX_LIVE))
     }
 
-    const ids = items.map(item => item.id)
-    const timer = window.setTimeout(
-      () => {
-        this.timers = this.timers.filter(t => t !== timer)
-        this.live = this.live.filter(item => ids.indexOf(item.id) === -1)
-      },
+    // the bubbles' trades stay as long as their bubble
+    this.removeLater(
+      items.filter(item => !item.keep),
       (this.paneState.streamDuration || 10) * 1000
     )
-
-    this.timers.push(timer)
+    this.removeLater(
+      items.filter(item => item.keep),
+      BUBBLE_LIFETIME
+    )
 
     // the new pills grow in (0.35s): check again once they are full size
     this.$nextTick(() => this.dropOverflowing())
@@ -588,6 +628,21 @@ export default class ChartTradesStream extends Vue {
     if (scroll) {
       this.$nextTick(() => this.restoreScroll(scroll, removed))
     }
+  }
+
+  // out of the live stream after a while (turned to dust)
+  removeLater(items: StreamItem[], delay: number) {
+    if (!items.length) {
+      return
+    }
+
+    const ids = items.map(item => item.id)
+    const timer = window.setTimeout(() => {
+      this.timers = this.timers.filter(t => t !== timer)
+      this.live = this.live.filter(item => ids.indexOf(item.id) === -1)
+    }, delay)
+
+    this.timers.push(timer)
   }
 
   // history over Total trades: oldest out, returns how many were removed
@@ -807,6 +862,30 @@ export default class ChartTradesStream extends Vue {
     backdrop-filter: var(--glass);
     box-shadow: 0 0 0 1px var(--border-soft);
 
+    // a bubble's trade: a stronger background that recedes from right to
+    // left over its bubble's minute, then the pill turns to dust
+    &.-keep {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      box-shadow: 0 0 0 1px
+        color-mix(in srgb, var(--stream-side) 45%, transparent);
+
+      &:before {
+        content: '';
+        position: absolute;
+        inset: 0;
+        z-index: -1;
+        background-color: color-mix(
+          in srgb,
+          var(--stream-side) 32%,
+          transparent
+        );
+        transform-origin: left center;
+        animation: stream-keep var(--stream-keep, 60s) linear forwards;
+      }
+    }
+
     // phones: a bit smaller
     @media screen and (max-width: 600px) {
       font-size: 0.875em;
@@ -948,6 +1027,17 @@ export default class ChartTradesStream extends Vue {
     color: var(--theme-color-base);
     opacity: 0.5;
     font-size: calc(12em / 14);
+  }
+}
+
+// a bubble's trade: its background recedes to the left
+@keyframes stream-keep {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
   }
 }
 

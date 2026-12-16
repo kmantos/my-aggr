@@ -1364,6 +1364,12 @@ export const workspaceUpgrades = {
         delete state.bubbleLiquidations
       }
     }
+  },
+  54: (workspace: Workspace) => {
+    // the Flip (upside down price scale) setting was removed
+    if (workspace.states.settings) {
+      delete workspace.states.settings.flipCharts
+    }
   }
 }
 

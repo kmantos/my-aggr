@@ -21,6 +21,8 @@ export interface CoinStats {
   usdtDominance?: number
   // BTC price / USDT.D (in %), live with the Binance price (BTC only)
   btcOverUsdtDominance?: number
+  // live Binance price (realized / balanced price distance)
+  price?: number
 }
 
 const REFRESH_INTERVAL = 30000
@@ -150,10 +152,9 @@ class MarketStatsService {
     if (candle && +candle[1] && subscription) {
       subscription.dailyOpen = +candle[1]
       subscription.lastPrice = +candle[4]
-      values.changeDay = this.getChange(
-        subscription.dailyOpen,
+      values.price =
         this.prices[`BINANCE:${coin.toLowerCase()}usdt`] || +candle[4]
-      )
+      values.changeDay = this.getChange(subscription.dailyOpen, values.price)
     }
 
     if (premium && premium.lastFundingRate) {
@@ -225,7 +226,7 @@ class MarketStatsService {
         const change = this.getChange(subscription.dailyOpen, binance)
 
         if (change !== subscription.stats.changeDay) {
-          this.update(coin, { changeDay: change })
+          this.update(coin, { changeDay: change, price: binance })
         }
       }
 

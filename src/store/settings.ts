@@ -63,7 +63,6 @@ export interface SettingsState {
   // candle info line on charts, coin stats in the chart headers
   showCandleInfo: boolean
   showMarketStats: boolean
-  flipCharts: boolean
   showPriceWatermark: boolean
   smartPriceWatermark?: boolean
   indicatorDialogNavigation?: string
@@ -408,9 +407,6 @@ const mutations = {
   },
   TOGGLE_MARKET_STATS(state) {
     state.showMarketStats = !state.showMarketStats
-  },
-  TOGGLE_CHART_FLIP(state) {
-    state.flipCharts = !state.flipCharts
   },
   TOGGLE_SMART_PRICE_WATERMARK(state) {
     state.smartPriceWatermark = state.smartPriceWatermark === false

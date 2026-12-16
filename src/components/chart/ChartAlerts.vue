@@ -178,8 +178,14 @@ export default class ChartAlerts extends Vue {
     return [this.step / 2, this.step, -this.step / 2, -this.step]
   }
 
+  // the triggered ones first (to place again or remove), then by price
   get sortedAlerts() {
-    return this.alerts.slice().sort((a, b) => b.price - a.price)
+    return this.alerts
+      .slice()
+      .sort(
+        (a, b) =>
+          Number(!!b.triggered) - Number(!!a.triggered) || b.price - a.price
+      )
   }
 
   async created() {

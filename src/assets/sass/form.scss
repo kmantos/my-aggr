@@ -335,3 +335,47 @@
 .form-feedback {
   color: lighten($red, 10%);
 }
+
+// option of the checkbox above it: indented, an L shaped line from that
+// checkbox to its own (one line down a list of them), dimmed while the
+// checkbox above is off
+.settings-suboption {
+  --suboption-line: color-mix(
+    in srgb,
+    var(--theme-color-base) 28%,
+    transparent
+  );
+  position: relative;
+  margin-left: 1.75rem;
+  transition: opacity 0.15s;
+
+  &:before,
+  &:after {
+    content: '';
+    position: absolute;
+    left: -1.25rem;
+    pointer-events: none;
+  }
+
+  // from the checkbox above down to this one's middle
+  &:before {
+    top: -0.6rem;
+    height: calc(50% + 0.6rem);
+    width: 0.85rem;
+    border-left: 1.5px solid var(--suboption-line);
+    border-bottom: 1.5px solid var(--suboption-line);
+    border-bottom-left-radius: 6px;
+  }
+
+  // another option of the same checkbox below: the line goes on down
+  &:has(+ .settings-suboption):after {
+    top: 50%;
+    bottom: -0.6rem;
+    border-left: 1.5px solid var(--suboption-line);
+  }
+
+  &.-disabled {
+    opacity: 0.4;
+    pointer-events: none;
+  }
+}

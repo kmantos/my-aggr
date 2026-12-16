@@ -28,7 +28,8 @@ interface Bubble {
 }
 
 // the border runs out in a minute, then the bubble pops
-const LIFETIME = 60 * 1000
+export const BUBBLE_LIFETIME = 60 * 1000
+const LIFETIME = BUBBLE_LIFETIME
 const GROW = 250
 const POP = 450
 // a busy market: the oldest ones go first
@@ -486,6 +487,33 @@ export default class TradeBubbles {
 
     return markup + '</g>'
   }
+}
+
+/**
+ * the trade gets a bubble on its chart (bubbles on, its list on, from the
+ * list's first amount)
+ */
+export function isBubbleTrade(
+  state: ChartPaneState,
+  category: BubbleCategory,
+  amount: number
+) {
+  if (!state || !state.bubbles) {
+    return false
+  }
+
+  const thresholds = {
+    spot: state.bubbleShowSpot !== false && state.bubbleSpot,
+    futures: state.bubbleShowFutures !== false && state.bubbleFutures,
+    liquidations:
+      state.bubbleShowLiquidations !== false && state.bubbleLiquidations
+  }[category]
+
+  return !!(
+    thresholds &&
+    thresholds.length &&
+    getStep(amount, thresholds) !== null
+  )
 }
 
 function getRadius(step: number) {
