@@ -108,7 +108,6 @@
 import Btn from '@/components/framework/Btn.vue'
 import DialogMixin from '@/mixins/dialogMixin'
 import alertService from '@/services/alertService'
-import { formatMarketPrice } from '@/services/productsService'
 import { getCoinIcon } from '@/utils/coinIcons'
 
 const UNITS: [string, number][] = [
@@ -123,6 +122,16 @@ const UNITS: [string, number][] = [
  * cards: coin logo (name when it has none), price and direction, how long ago
  * (date on hover), the price now, reactivate button (like the alert toast's)
  */
+// 2 decimals at most (44139.47, 45000), small coins keep 4 significant
+// digits (0.0001234)
+function formatPrice(price: number) {
+  if (Math.abs(price) >= 1) {
+    return String(+price.toFixed(2))
+  }
+
+  return String(+price.toPrecision(4))
+}
+
 export default {
   components: {
     Btn
@@ -163,7 +172,7 @@ export default {
         coin: alert.market.replace(/USD$/, ''),
         icon: getCoinIcon(alert.market.replace(/USD$/, '')),
         alertPrice: alert.price,
-        price: formatMarketPrice(alert.price, alert.market),
+        price: formatPrice(alert.price),
         above: alert.above,
         time,
         date: new Date(time).toLocaleString(undefined, {
@@ -216,7 +225,7 @@ export default {
       const change = ((price - hit.alertPrice) / hit.alertPrice) * 100
 
       return {
-        price: formatMarketPrice(price, hit.market),
+        price: formatPrice(price),
         change,
         text: (change > 0 ? '+' : '') + change.toFixed(2) + '%'
       }
