@@ -1,7 +1,9 @@
 name: Liquidations data
 
-# past liquidations of BTC and ETH from Coinalyze (scripts/liquidations.mjs),
-# published on the "liquidations" branch, read by the charts
+# past liquidations of BTC and ETH from Coinalyze (scripts/liquidations.mjs)
+# and the BTC realized / balanced price from bitcoin-data.com (once a day,
+# scripts/onchain.mjs), published on the "liquidations" branch, read by the
+# charts
 # needs the COINALYZE_API_KEY secret (Settings > Secrets and variables > Actions)
 #
 # GitHub's timed runs are late or skipped when it is busy: a run updates the
@@ -69,6 +71,9 @@ jobs:
           end=$((SECONDS + 340 * 60))
 
           while :; do
+            # BTC realized / balanced price: calls bitcoin-data.com once a day
+            node scripts/onchain.mjs data || echo "::warning::onchain failed"
+
             if node scripts/liquidations.mjs data; then
               (
                 cd data &&

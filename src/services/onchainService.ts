@@ -1,10 +1,12 @@
 /**
- * BTC realized price and balanced price (bitcoin-data.com, free API:
- * 10 calls an hour and 15 a day per IP, no key). Their latest values
- * (/last) are fetched once a day and kept in this browser: every app load
- * reads the saved ones and only asks again after the day changed (local
- * time). A failed call (limit reached, offline) is tried again after an
- * hour at the earliest.
+ * BTC realized price and balanced price for the chart stripe. The GitHub job
+ * (scripts/onchain.mjs, with the liquidations) asks bitcoin-data.com once a
+ * day and publishes onchain.json next to the liquidations: browsers only read
+ * that file, never the API (its free limit is shared by everyone on the same
+ * connection). The file is kept in this browser for the day (local time):
+ * every app load reads the saved values and only reads the file again after
+ * the day changed, or every 30 minutes while the job hasn't got today's
+ * values yet.
  */
 
 export type OnchainKey = 'realizedPrice' | 'balancedPrice'
@@ -14,33 +16,38 @@ export interface OnchainValues {
   balancedPrice?: number
 }
 
-interface CachedValue {
-  // local day it was fetched on (YYYY-MM-DD)
-  day: string
+interface PublishedValue {
   value: number
   // day of the data (the free API is a few days behind)
   date?: string
+  // UTC day the job fetched it on
+  day?: string
 }
 
-interface Cache {
-  values: { [key in OnchainKey]?: CachedValue }
-  // last failed call per value (ms)
-  failedAt: { [key in OnchainKey]?: number }
-  // why it failed (Settings > Status)
+interface Published {
+  // unix seconds
+  updated?: number
+  values?: { [key in OnchainKey]?: PublishedValue }
   errors?: { [key in OnchainKey]?: string }
 }
 
-export const ONCHAIN_API = 'https://bitcoin-data.com/v1'
-const STORAGE_KEY = 'btcOnchain'
-// over the limit: the API's hour; any other error: sooner
-const LIMIT_RETRY_DELAY = 60 * 60 * 1000
-const ERROR_RETRY_DELAY = 10 * 60 * 1000
-const ENDPOINTS: { [key in OnchainKey]: string } = {
-  realizedPrice: 'realized-price',
-  balancedPrice: 'balanced-price'
+interface Cache {
+  // local day the file was read on (YYYY-MM-DD)
+  day: string
+  // ms
+  readAt: number
+  file: Published
+  // the file couldn't be read
+  error?: string
 }
 
-function getDay(time = Date.now()) {
+const BASE_URL = import.meta.env.VITE_APP_LIQUIDATIONS_URL
+const STORAGE_KEY = 'btcOnchainFile'
+const KEYS: OnchainKey[] = ['realizedPrice', 'balancedPrice']
+// the job hasn't got today's values yet / the file couldn't be read
+const REREAD_DELAY = 30 * 60 * 1000
+
+function getLocalDay(time = Date.now()) {
   const date = new Date(time)
 
   return (
@@ -52,32 +59,21 @@ function getDay(time = Date.now()) {
   )
 }
 
-// { d, unixTs, realizedPrice } (or balancedPrice): the number that isn't
-// the timestamp
-function parseValue(key: OnchainKey, json: any) {
-  if (!json || typeof json !== 'object') {
-    return null
-  }
-
-  if (+json[key] > 0) {
-    return +json[key]
-  }
-
-  for (const name in json) {
-    if (name !== 'unixTs' && typeof json[name] === 'number' && json[name] > 0) {
-      return json[name]
-    }
-  }
-
-  return null
+function getUtcDay() {
+  return new Date().toISOString().slice(0, 10)
 }
 
 class OnchainService {
   private pending: Promise<OnchainValues>
+  // no storage (private window): kept until the page reloads
   private memory: Cache
   private listeners: ((values: OnchainValues) => void)[] = []
 
-  // new values fetched (a retry): returns the unsubscribe
+  get isEnabled() {
+    return !!BASE_URL
+  }
+
+  // new values read (a retry): returns the unsubscribe
   onChange(listener: (values: OnchainValues) => void) {
     this.listeners.push(listener)
 
@@ -90,26 +86,23 @@ class OnchainService {
     try {
       const cache = JSON.parse(localStorage.getItem(STORAGE_KEY))
 
-      if (cache && cache.values) {
-        return {
-          values: cache.values,
-          failedAt: cache.failedAt || {},
-          errors: cache.errors || {}
-        }
+      if (cache && cache.file) {
+        return cache
       }
     } catch (error) {
-      // no storage (private window): fetched again on the next load
+      // no storage
     }
 
-    return this.memory || { values: {}, failedAt: {}, errors: {} }
+    return this.memory || null
   }
 
   private writeCache(cache: Cache) {
-    // no storage: at least not asked again until the page reloads
     this.memory = cache
 
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(cache))
+      // the browser-side cache of the first version
+      localStorage.removeItem('btcOnchain')
     } catch (error) {
       // no storage
     }
@@ -117,16 +110,33 @@ class OnchainService {
 
   private toValues(cache: Cache): OnchainValues {
     const values: OnchainValues = {}
+    const published = (cache && cache.file.values) || {}
 
-    for (const key in cache.values) {
-      values[key] = cache.values[key].value
+    for (const key of KEYS) {
+      if (published[key] && published[key].value > 0) {
+        values[key] = published[key].value
+      }
     }
 
     return values
   }
 
-  // today's values: the saved ones, else fetched (once for every chart).
-  // retry: Settings > Status "Check" asks again right away after a failure
+  // the saved file is good for today
+  private isFresh(cache: Cache) {
+    if (!cache || cache.day !== getLocalDay()) {
+      return false
+    }
+
+    const published = cache.file.values || {}
+    const complete = KEYS.every(
+      key => published[key] && published[key].day === getUtcDay()
+    )
+
+    return complete || Date.now() - cache.readAt < REREAD_DELAY
+  }
+
+  // today's values: the saved ones, else the file read again (once for every
+  // chart). retry: Settings > Status "Check" reads the file right away
   get(retry = false): Promise<OnchainValues> {
     if (!this.pending) {
       this.pending = this.load(retry).finally(() => (this.pending = null))
@@ -137,107 +147,89 @@ class OnchainService {
 
   private async load(retry: boolean) {
     const cache = this.readCache()
-    const today = getDay()
-    const now = Date.now()
-    const keys = (Object.keys(ENDPOINTS) as OnchainKey[]).filter(key => {
-      if (cache.values[key] && cache.values[key].day === today) {
-        return false
-      }
 
-      const delay = /429/.test(cache.errors[key] || '')
-        ? LIMIT_RETRY_DELAY
-        : ERROR_RETRY_DELAY
-
-      return retry || !cache.failedAt[key] || now - cache.failedAt[key] >= delay
-    })
-
-    if (keys.length) {
-      await Promise.all(keys.map(key => this.fetchValue(key, cache, today)))
-      this.writeCache(cache)
-
-      // the charts already showing BTC (a retry from Settings > Status)
-      const values = this.toValues(cache)
-
-      for (const listener of this.listeners) {
-        listener(values)
-      }
+    if (!BASE_URL || (!retry && this.isFresh(cache))) {
+      return this.toValues(cache)
     }
 
-    return this.toValues(cache)
-  }
-
-  private async fetchValue(key: OnchainKey, cache: Cache, today: string) {
-    const url = `${ONCHAIN_API}/${ENDPOINTS[key]}/last`
-    let json: any = null
-    let error: string
+    const url = BASE_URL + 'onchain.json'
+    let next: Cache
 
     try {
       const response = await fetch(url, { cache: 'no-store' })
-      json = await response.json().catch(() => null)
 
       if (!response.ok) {
-        error =
-          'HTTP ' +
-          response.status +
-          (json && json.error && json.error.message
-            ? ': ' + json.error.message
-            : '')
+        throw new Error('HTTP ' + response.status)
       }
-    } catch (fetchError) {
-      // over the limit the API answers without CORS headers: the browser
-      // only sees a network error (the console shows the 429)
-      error = 'Network or CORS error (' + fetchError.message + ')'
+
+      next = {
+        day: getLocalDay(),
+        readAt: Date.now(),
+        file: await response.json()
+      }
+    } catch (error) {
+      console.warn(`[onchain] ${url} couldn't be read: ${error.message}`)
+
+      // the last values stay until new ones come
+      next = {
+        day: getLocalDay(),
+        readAt: Date.now(),
+        file: cache ? cache.file : {},
+        error: error.message
+      }
     }
 
-    const value = !error && parseValue(key, json)
+    this.writeCache(next)
 
-    if (value) {
-      cache.values[key] = { day: today, value, date: json.d }
-      delete cache.failedAt[key]
-      delete cache.errors[key]
-      return
+    const values = this.toValues(next)
+
+    for (const listener of this.listeners) {
+      listener(values)
     }
 
-    error = error || 'No value in ' + JSON.stringify(json).slice(0, 200)
-
-    console.warn(`[bitcoin-data] ${url} failed: ${error}`)
-
-    // the day's values stay until new ones come (yesterday's are close)
-    cache.failedAt[key] = Date.now()
-    cache.errors[key] = error
+    return values
   }
 
-  // Settings > Status, without calling the API (15 calls a day)
+  // Settings > Status (the saved file, no request)
   getStatus(): { state: 'up' | 'down'; label: string } {
     const cache = this.readCache()
-    const today = getDay()
-    const values = Object.values(cache.values)
-    const errors = Object.values(cache.errors)
-    const failed = errors.length > 0
-    const reason = failed
-      ? /429/.test(errors[0])
-        ? 'Limit reached (429)'
-        : /CORS|Network/.test(errors[0])
-          ? 'Network error (blocked, offline or limit)'
-          : errors[0].slice(0, 60)
-      : ''
+
+    if (!BASE_URL) {
+      return { state: 'down', label: 'Not set' }
+    }
+
+    if (!cache) {
+      return { state: 'down', label: 'Not read yet' }
+    }
+
+    const published = cache.file.values || {}
+    const errors = Object.values(cache.file.errors || {})
+    const values = KEYS.map(key => published[key]).filter(Boolean)
+
+    if (cache.error && !values.length) {
+      return {
+        state: 'down',
+        label: "Can't read the file (" + cache.error + ')'
+      }
+    }
 
     if (!values.length) {
       return {
         state: 'down',
-        label: failed ? reason : 'Not asked yet'
+        label: errors.length
+          ? 'Not fetched yet: ' + String(errors[0]).slice(0, 60)
+          : 'Not fetched yet'
       }
     }
 
-    const fresh = values.every(value => value.day === today)
-    const date = values[0].date
+    const today = values.every(value => value.day === getUtcDay())
 
     return {
-      state: fresh && !failed ? 'up' : 'down',
+      state: today && !cache.error ? 'up' : 'down',
       label:
-        (fresh ? 'Fetched today' : 'Fetched ' + values[0].day) +
-        (date ? ` · data of ${date}` : '') +
-        (failed ? ' · ' + reason : '')
+        (today ? 'Fetched today' : 'Fetched ' + values[0].day) +
+        (values[0].date ? ` · data of ${values[0].date}` : '') +
+        (!today && errors.length ? ' · retrying hourly (limit)' : '')
     }
   }
 }

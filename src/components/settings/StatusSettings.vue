@@ -182,7 +182,7 @@ import aggregatorService from '@/services/aggregatorService'
 import alertService from '@/services/alertService'
 import audioService from '@/services/audioService'
 import liquidationsService from '@/services/liquidationsService'
-import onchainService, { ONCHAIN_API } from '@/services/onchainService'
+import onchainService from '@/services/onchainService'
 import { getExchangeName, parseMarket } from '@/services/productsService'
 import logos from '@/assets/exchanges'
 import { Trade } from '@/types/types'
@@ -281,8 +281,8 @@ export default class StatusSettings extends Vue {
     {
       id: 'onchain',
       name: 'Bitcoin data',
-      role: 'bitcoin-data.com: realized and balanced price, once a day',
-      url: ONCHAIN_API,
+      role: 'bitcoin-data.com, via GitHub once a day: realized and balanced price',
+      url: onchainService.isEnabled ? 'onchain.json' : null,
       state: 'checking',
       label: ''
     }
