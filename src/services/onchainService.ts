@@ -132,7 +132,11 @@ class OnchainService {
       key => published[key] && published[key].day === getUtcDay()
     )
 
-    return complete || Date.now() - cache.readAt < REREAD_DELAY
+    // nothing yet (the file wasn't published or couldn't be read): read
+    // again on every load (a small file on GitHub, no limit to save)
+    const some = KEYS.some(key => published[key])
+
+    return complete || (some && Date.now() - cache.readAt < REREAD_DELAY)
   }
 
   // today's values: the saved ones, else the file read again (once for every
