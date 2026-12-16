@@ -619,6 +619,20 @@ export default class ChartStats extends Vue {
           0 0 1px rgba(0, 0, 0, 0.9),
           0 1px 2px rgba(0, 0, 0, 0.75),
           0 0 4px rgba(0, 0, 0, 0.45);
+
+        // "Car mode": a black outline all around (read at a glance)
+        #app.-large-headers & {
+          text-shadow:
+            -1px -1px 0 #000,
+            0 -1px 0 #000,
+            1px -1px 0 #000,
+            -1px 0 0 #000,
+            1px 0 0 #000,
+            -1px 1px 0 #000,
+            0 1px 0 #000,
+            1px 1px 0 #000,
+            0 1px 4px rgba(0, 0, 0, 0.8);
+        }
       }
 
       @media (prefers-reduced-motion: reduce) {
