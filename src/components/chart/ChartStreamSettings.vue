@@ -122,7 +122,7 @@
           <span>Show bubbles on this chart</span>
           <i
             class="icon-info ml8 info-tap"
-            title="Very big trades as bubbles at their candle and price, bigger for each amount reached. The fill empties like a clock in a minute, then the bubble pops"
+            title="A single trade reaching its amount below starts a bubble at its candle and price. Then it eats every next trade of its side that the stream shows (liquidations: both sides, orange), each one adding to its total and starting its 1 minute clock again: one buy, one sell and one liquidation bubble at most. Bigger at each amount reached; it pops when the clock runs out"
             v-tippy
             @click.stop.prevent
           ></i>

@@ -7,6 +7,8 @@ import { floorTimestampToTimeframe } from '@/utils/helpers'
 import type Chart from './chart'
 
 type BubbleCategory = 'spot' | 'futures' | 'liquidations'
+// one live bubble each: liquidations (both sides), buys, sells
+type BubbleBucket = 'liquidations' | 'buy' | 'sell'
 
 interface Bubble {
   // ms: placed by it on time charts (any timeframe: its candle, where in
@@ -15,15 +17,17 @@ interface Bubble {
   // the live candle when it came (chart time, seconds): placed by it on the
   // other charts (ticks, volume...)
   time: number
+  // where the trade that started it was (it stays there)
   price: number
+  // total of the trades it ate
   amount: number
+  count: number
   side: 'buy' | 'sell'
   liquidation: boolean
-  // spot, futures or liquidations: only the same kind merge
+  bucket: BubbleBucket
+  // kind of the trade that started it: its amounts size the bubble
   category: BubbleCategory
-  // index of the amount reached in its list (bigger bubble for each)
-  step: number
-  // ms
+  // ms, the last trade it ate (the clock starts again)
   bornAt: number
   // the pop's droplets (angle, speed)
   drops?: { angle: number; speed: number }[]
@@ -51,11 +55,14 @@ function easeOutBack(t: number) {
 }
 
 /**
- * Very big trades of the chart's markets as bubbles at their candle and
- * price (chart settings > Stream > Bubbles): sized by the amount reached in
- * their list, green buys, red sells, orange liquidations. The fill is a
- * one minute countdown (a pie that empties), once it is empty the bubble
- * pops.
+ * Very big trades of the chart's markets as bubbles (chart settings > Stream
+ * > Bubbles): a single trade reaching its kind's bubble amount starts one at
+ * its candle and price, then that bubble eats every next trade of its bucket
+ * that the stream shows (green buys, red sells, orange liquidations of both
+ * sides: one live bubble each, catching whole liquidation cascades). Each
+ * trade it eats adds to its total (bigger at each amount of the starter's
+ * list) and starts its one minute clock again (a pie that empties); once
+ * empty the bubble pops.
  */
 export default class TradeBubbles {
   private bubbles: Bubble[] = []
@@ -79,7 +86,9 @@ export default class TradeBubbles {
 
     const pane = store.state.panes.panes[this.chart.paneId]
     const markets = pane ? pane.markets : []
+    const now = Date.now()
     let time: number = null
+    let changed = false
 
     for (let i = 0; i < trades.length; i++) {
       const trade = trades[i]
@@ -92,13 +101,35 @@ export default class TradeBubbles {
       const category = this.getCategory(trade, market)
       const thresholds = this.getThresholds(category)
 
+      // that kind's bubbles are off
       if (!thresholds || !thresholds.length) {
         continue
       }
 
-      const step = getStep(trade.amount, thresholds)
+      const bucket: BubbleBucket = trade.liquidation
+        ? 'liquidations'
+        : trade.side
+      const live = this.getLive(bucket, now)
 
-      if (step === null) {
+      // a live bubble of its bucket eats every trade the stream shows (and
+      // its clock starts again)
+      if (live) {
+        if (
+          getStep(trade.amount, thresholds) === null &&
+          !this.isStreamSized(trade.amount, category)
+        ) {
+          continue
+        }
+
+        live.amount += trade.amount
+        live.count++
+        live.bornAt = now - GROW
+        changed = true
+        continue
+      }
+
+      // else a single trade reaching its kind's bubble amount starts one
+      if (getStep(trade.amount, thresholds) === null) {
         continue
       }
 
@@ -110,84 +141,65 @@ export default class TradeBubbles {
         }
       }
 
-      const price = trade.avgPrice || trade.price
-
-      // same kind on top of another one of the live candle: one bubble with
-      // the total (its clock starts again)
-      const merged = this.findOverlap(trade, category, price, step, time)
-
-      if (merged) {
-        const amount = merged.amount + trade.amount
-
-        merged.price =
-          (merged.price * merged.amount + price * trade.amount) / amount
-        merged.amount = amount
-        merged.step = Math.max(merged.step, getStep(amount, thresholds) ?? 0)
-        merged.bornAt = Date.now() - GROW
-        continue
-      }
-
       this.bubbles.push({
-        timestamp: trade.timestamp || Date.now(),
+        timestamp: trade.timestamp || now,
         time,
-        price,
+        price: trade.avgPrice || trade.price,
         amount: trade.amount,
+        count: 1,
         side: trade.side,
         liquidation: !!trade.liquidation,
+        bucket,
         category,
-        step,
-        bornAt: Date.now()
+        bornAt: now
       })
+      changed = true
     }
 
     if (this.bubbles.length > MAX_BUBBLES) {
       this.bubbles.splice(0, this.bubbles.length - MAX_BUBBLES)
     }
 
-    if (this.bubbles.length) {
+    if (changed && this.bubbles.length) {
       this.start()
     }
   }
 
-  // a live bubble of the same side (or liquidation) on the same candle that
-  // the new one would cover
-  private findOverlap(
-    trade: Trade,
-    category: BubbleCategory,
-    price: number,
-    step: number,
-    time: number
-  ) {
-    const api = this.chart.getPriceApi()
-    const y = api && api.priceToCoordinate(price)
+  // the bubble of that bucket still counting down (not popping)
+  private getLive(bucket: BubbleBucket, now: number) {
+    for (let i = this.bubbles.length - 1; i >= 0; i--) {
+      const bubble = this.bubbles[i]
 
-    if (y === null || y === undefined) {
-      return null
-    }
-
-    const now = Date.now()
-
-    for (const bubble of this.bubbles) {
-      if (
-        bubble.time !== time ||
-        bubble.category !== category ||
-        bubble.side !== trade.side ||
-        now - bubble.bornAt >= LIFETIME
-      ) {
-        continue
-      }
-
-      const other = api.priceToCoordinate(bubble.price)
-
-      if (
-        other !== null &&
-        Math.abs(other - y) < getRadius(bubble.step) + getRadius(step)
-      ) {
+      if (bubble.bucket === bucket && now - bubble.bornAt < LIFETIME) {
         return bubble
       }
     }
 
     return null
+  }
+
+  // the stream shows it (Trades sub tab amounts of its kind)
+  private isStreamSized(amount: number, category: BubbleCategory) {
+    const state = this.state
+    const thresholds =
+      category === 'spot'
+        ? state.streamShowSpot && state.streamSpot
+        : category === 'futures'
+          ? state.streamShowFutures && state.streamFutures
+          : state.streamShowLiquidations && state.streamLiquidations
+
+    return !!(
+      thresholds &&
+      thresholds.length &&
+      getStep(amount, thresholds) !== null
+    )
+  }
+
+  // size: the total against the amounts of the kind that started it
+  private getRadius(bubble: Bubble) {
+    const thresholds = this.getThresholds(bubble.category)
+
+    return getTotalRadius(bubble.amount, thresholds)
   }
 
   clear() {
@@ -327,7 +339,7 @@ export default class TradeBubbles {
     const placed: { bubble: Bubble; x: number; y: number; r: number }[] = []
 
     // the oldest keep their place, a newer one that would cover another
-    // moves right next to it (each amount stays readable)
+    // moves right next to it, or left (each amount stays readable)
     for (const bubble of this.bubbles) {
       let x = this.getX(bubble, timeScale)
       const y = api ? api.priceToCoordinate(bubble.price) : null
@@ -336,38 +348,15 @@ export default class TradeBubbles {
         continue
       }
 
-      const r = getRadius(bubble.step) + (bubble.liquidation ? 4 : 0)
+      const r = this.getRadius(bubble) + (bubble.liquidation ? 4 : 0)
 
-      for (let pass = 0; pass < 4; pass++) {
-        let moved = false
-
-        for (const other of placed) {
-          const gap = r + other.r + 2
-          const dy = y - other.y
-
-          if (Math.abs(dy) < gap && Math.abs(x - other.x) < gap) {
-            const dx = Math.sqrt(gap * gap - dy * dy)
-
-            if (Math.abs(x - other.x) < dx - 0.5) {
-              x = other.x + dx
-              moved = true
-            }
-          }
-        }
-
-        if (!moved) {
-          break
-        }
-      }
+      x = findFreeX(x, y, r, placed, width)
 
       placed.push({ bubble, x, y, r })
     }
 
     // the big ones first: the smaller ones stay visible over them
-    placed.sort(
-      (a, b) =>
-        b.bubble.step - a.bubble.step || a.bubble.bornAt - b.bubble.bornAt
-    )
+    placed.sort((a, b) => b.r - a.r || a.bubble.bornAt - b.bubble.bornAt)
 
     for (const { bubble, x, y } of placed) {
       if (x < -40 || x > width + 40) {
@@ -420,7 +409,7 @@ export default class TradeBubbles {
     now: number
   ) {
     const age = now - bubble.bornAt
-    const radius = getRadius(bubble.step)
+    const radius = this.getRadius(bubble)
 
     // popped: a ring that grows and fades, droplets flying out
     if (age >= LIFETIME) {
@@ -526,8 +515,77 @@ export function isBubbleTrade(
   )
 }
 
+/**
+ * where a bubble covers none of the placed ones: its own spot, else the
+ * closest spot touching one of them (right or left) that is free and left of
+ * the price axis
+ */
+function findFreeX(
+  x: number,
+  y: number,
+  r: number,
+  placed: { x: number; y: number; r: number }[],
+  width: number
+) {
+  const isFree = (cx: number) =>
+    placed.every(other => {
+      const gap = r + other.r + 2
+
+      return Math.hypot(cx - other.x, y - other.y) >= gap - 0.5
+    })
+  const candidates = [x]
+
+  for (const other of placed) {
+    const gap = r + other.r + 2
+    const dy = y - other.y
+
+    if (Math.abs(dy) < gap) {
+      const dx = Math.sqrt(gap * gap - dy * dy)
+
+      candidates.push(other.x + dx, other.x - dx)
+    }
+  }
+
+  candidates.sort((a, b) => Math.abs(a - x) - Math.abs(b - x))
+
+  const inside = candidates.find(cx => cx + r <= width && isFree(cx))
+
+  if (inside !== undefined) {
+    return inside
+  }
+
+  const free = candidates.find(isFree)
+
+  return free !== undefined ? free : x
+}
+
 function getRadius(step: number) {
   return 15 + step * 7
+}
+
+// a total: the step reached in the list (no maximum: a total isn't one
+// trade), then a little bigger each time it doubles past the last amount,
+// up to 24px more
+function getTotalRadius(amount: number, thresholds: Threshold[]) {
+  if (!thresholds || !thresholds.length) {
+    return getRadius(0)
+  }
+
+  let step = 0
+
+  for (let i = 1; i < thresholds.length; i++) {
+    if (amount >= thresholds[i].amount) {
+      step = i
+    }
+  }
+
+  const last = thresholds[thresholds.length - 1].amount
+  const extra =
+    step === thresholds.length - 1 && amount > last
+      ? Math.min(24, Math.log2(amount / last) * 8)
+      : 0
+
+  return getRadius(step) + extra
 }
 
 // index of the amount reached in the list, null below the first one (or
