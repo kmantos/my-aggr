@@ -232,7 +232,10 @@ class OnchainService {
       state: today && !cache.error ? 'up' : 'down',
       label:
         (today ? 'Fetched today' : 'Fetched ' + values[0].day) +
-        (values[0].date ? ` · data of ${values[0].date}` : '') +
+        // non-breaking hyphens: the date stays on one line
+        (values[0].date
+          ? `\nData of ${values[0].date.replace(/-/g, '\u2011')}`
+          : '') +
         (!today && errors.length ? ' · retrying hourly (limit)' : '')
     }
   }

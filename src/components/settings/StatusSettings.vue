@@ -281,7 +281,7 @@ export default class StatusSettings extends Vue {
     {
       id: 'onchain',
       name: 'Bitcoin data',
-      role: 'bitcoin-data.com, via GitHub once a day: realized and balanced price',
+      role: 'bitcoin-data.com, via GitHub once a day',
       url: onchainService.isEnabled ? 'onchain.json' : null,
       state: 'checking',
       label: ''
@@ -643,7 +643,9 @@ export default class StatusSettings extends Vue {
       vertical-align: top;
     }
 
+    // labels with a second line (\n)
     &.-services td:last-child {
+      white-space: pre-line;
       width: 45%;
       padding-right: 0;
     }
