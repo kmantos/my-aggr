@@ -4,7 +4,7 @@
       <tabs :value="subTab" @input="subTab = $event">
         <tab name="general">General</tab>
         <tab name="trades">Trades</tab>
-        <tab name="bubbles">Bubbles</tab>
+        <tab name="bubbles">Big trades</tab>
         <tab name="audio">Audio</tab>
       </tabs>
     </div>
@@ -119,10 +119,10 @@
             @change="toggle('bubbles')"
           />
           <div></div>
-          <span>Show bubbles on this chart</span>
+          <span>Show big trades pills on this chart</span>
           <i
             class="icon-info ml8 info-tap"
-            title="A single trade reaching its amount below starts a bubble at its candle and price. Then it eats every next trade of its side that the stream shows (liquidations: both sides, orange), each one adding to its total and starting its 1 minute clock again: one buy, one sell and one liquidation bubble at most. Bigger at each amount reached; it pops when the clock runs out"
+            title="A single trade reaching its amount below starts a pill under the background price (where it would be when turned off): total and trades count. Then it eats every next trade of its side that the stream shows (liquidations: both sides, orange), each one adding to its total and starting its 1 minute clock again: one buy, one sell and one liquidation pill at most. Its colored background drains right to left with the time left, then it goes"
             v-tippy
             @click.stop.prevent
           ></i>
@@ -145,7 +145,7 @@
           <span>Keep their trades in the stream for 1 minute</span>
           <i
             class="icon-info ml8 info-tap"
-            title="A trade that gets a bubble stays in the stream as long as its bubble (1 minute) instead of fading out. Its background shrinks from right to left with the time left, then it turns to dust"
+            title="A trade that starts or adds to a pill stays in the stream as long as its pill (1 minute) instead of fading out. Its background shrinks from right to left with the time left, then it turns to dust"
             v-tippy
             @click.stop.prevent
           ></i>
@@ -306,21 +306,21 @@ const BUBBLE_SECTIONS = [
     label: 'Spot',
     type: 'bubbleSpot',
     show: 'bubbleShowSpot',
-    info: 'Spot trades from the first amount get a bubble, bigger for each next amount'
+    info: 'A spot trade from the first amount starts a pill'
   },
   {
     id: 'bubble-futures',
     label: 'Futures',
     type: 'bubbleFutures',
     show: 'bubbleShowFutures',
-    info: 'Futures trades from the first amount get a bubble, bigger for each next amount'
+    info: 'A futures trade from the first amount starts a pill'
   },
   {
     id: 'bubble-liquidations',
     label: 'Liquidations',
     type: 'bubbleLiquidations',
     show: 'bubbleShowLiquidations',
-    info: 'Liquidations from the first amount get an orange bubble, bigger for each next amount'
+    info: 'A liquidation from the first amount starts an orange pill'
   }
 ]
 

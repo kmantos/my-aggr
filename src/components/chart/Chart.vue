@@ -940,10 +940,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 }
 
 // triggered alerts' sweep, ripples, hit marker and shatter (alertHits.ts),
-// over the candles, not over the price axis (and the very big trades'
-// bubbles, tradeBubbles.ts)
-.chart-alert-hits,
-.chart-trade-bubbles {
+// over the candles, not over the price axis
+.chart-alert-hits {
   position: absolute;
   top: 0;
   left: 0;
@@ -952,6 +950,65 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   pointer-events: none;
   font-family: inherit;
   font-variant-numeric: tabular-nums;
+}
+
+// very big trades' pills under the background price (tradeBubbles.ts):
+// total and trades count, the colored background drains right to left in
+// a minute
+.chart-trade-pills {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  gap: 0.35em;
+  pointer-events: none;
+  white-space: nowrap;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+
+  &__pill {
+    position: relative;
+    display: flex;
+    align-items: baseline;
+    gap: 0.4em;
+    padding: 0.3em 0.65em;
+    border-radius: 1em;
+    overflow: hidden;
+    color: #fff;
+    background: rgba(18, 20, 22, 0.78);
+    box-shadow:
+      inset 0 0 0 1px var(--pill-color),
+      0 1px 4px rgba(0, 0, 0, 0.5);
+    // dark outline + shadow: white stays readable on every color
+    text-shadow:
+      1px 0 0 rgba(0, 0, 0, 0.75),
+      -1px 0 0 rgba(0, 0, 0, 0.75),
+      0 1px 0 rgba(0, 0, 0, 0.75),
+      0 -1px 0 rgba(0, 0, 0, 0.75),
+      0 1px 4px rgba(0, 0, 0, 0.9),
+      0 0 8px rgba(0, 0, 0, 0.5);
+  }
+
+  &__time {
+    position: absolute;
+    inset: 0;
+    background: var(--pill-color);
+    opacity: 0.68;
+    transform: scaleX(var(--pill-left, 1));
+    transform-origin: left center;
+  }
+
+  &__amount {
+    position: relative;
+    font-weight: 700;
+  }
+
+  &__count {
+    position: relative;
+    font-size: 0.8em;
+    font-weight: 600;
+    opacity: 0.9;
+  }
 }
 
 // logo loader in the middle of the skeleton: the C traces in teal, then

@@ -94,14 +94,14 @@
           <i class="icon-refresh mr4"></i> Check
         </button>
       </div>
-      <table class="table status-settings__table">
+      <table class="table status-settings__table -services">
         <tbody>
           <tr v-for="service of services" :key="service.id">
             <td>
               {{ service.name }}
               <small class="status-settings__role">{{ service.role }}</small>
             </td>
-            <td class="text-right text-nowrap">
+            <td class="text-right">
               <span
                 class="status-settings__dot"
                 :class="'-' + service.state"
@@ -634,6 +634,18 @@ export default class StatusSettings extends Vue {
     th {
       padding: var(--space-1) var(--space-2) var(--space-1) 0;
       white-space: nowrap;
+    }
+
+    // long roles and states wrap inside the card
+    &.-services td {
+      white-space: normal;
+      overflow-wrap: break-word;
+      vertical-align: top;
+    }
+
+    &.-services td:last-child {
+      width: 45%;
+      padding-right: 0;
     }
 
     &.-exchanges td:first-child {

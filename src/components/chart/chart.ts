@@ -697,10 +697,11 @@ export default class Chart {
     }
 
     this._priceWatermarkText.textContent = text
-    element.style.display =
-      text && store.state.settings.showPriceWatermark !== false
-        ? 'flex'
-        : 'none'
+    // turned off: still laid out (hidden), the big trades' pills sit where
+    // it would be
+    element.style.display = text ? 'flex' : 'none'
+    element.style.visibility =
+      store.state.settings.showPriceWatermark !== false ? '' : 'hidden'
     element.style.color = color
     element.style.fontFamily = getDefaultFontFamily()
     // vertically centered on the candles area (above the time scale)
@@ -746,6 +747,32 @@ export default class Chart {
     return isHeaderAtBottom()
       ? { top: statsOnTop, bottom: header + stats }
       : { top: header + stats, bottom: 0 }
+  }
+
+  /**
+   * where the background price is drawn (even turned off), for the big
+   * trades' pills under it (tradeBubbles.ts)
+   */
+  getPriceWatermarkPlacement() {
+    const element = this._priceWatermarkElement
+    const text = this._priceWatermarkText
+
+    if (!element || !text || element.style.display === 'none') {
+      return null
+    }
+
+    const fontSize = parseFloat(element.style.fontSize) || 100
+
+    return {
+      x: text.offsetLeft,
+      y: text.offsetTop,
+      width: text.offsetWidth,
+      height: text.offsetHeight,
+      position: (store.state.settings.smartPriceWatermark !== false
+        ? this._priceWatermarkPosition
+        : 'center') as WatermarkPosition | 'center',
+      pillFontSize: Math.max(13, Math.round(fontSize * 0.17))
+    }
   }
 
   getPriceWatermarkBox(position: WatermarkPosition) {
