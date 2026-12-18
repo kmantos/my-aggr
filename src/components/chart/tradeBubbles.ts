@@ -25,12 +25,12 @@ const POP = 450
 // always in this order (they don't swap places)
 const BUCKETS: BubbleBucket[] = ['buy', 'sell', 'liquidations']
 const LIQUIDATION_COLOR = '#ffb31a'
-// px between the candle and the pills
-const GAP = 8
+// px between the current candle and the pills (on its left)
+const GAP = 48
 
 /**
- * Very big trades of the chart's markets as pills side by side under the
- * current candle (chart settings > Stream > Big trades): a single trade reaching its
+ * Very big trades of the chart's markets as pills one below the other on
+ * the left of the current candle (chart settings > Stream > Big trades): a single trade reaching its
  * kind's amount starts one, then it eats every next trade of its bucket that
  * the stream shows (green buys, red sells, orange liquidations of both
  * sides: one pill each, catching whole liquidation cascades). Each trade it
@@ -327,8 +327,8 @@ export default class TradeBubbles {
     this.place()
   }
 
-  // side by side under the current candle (a gap under its low), above
-  // its high when there's no room under it, always inside the candles area
+  // one below the other on the left of the current candle (a wide gap),
+  // centered on it, always inside the candles area
   private place() {
     const box = this.chart.getLastCandlePlacement()
     const style = this.container.style
@@ -343,16 +343,13 @@ export default class TradeBubbles {
 
     const width = this.container.offsetWidth
     const height = this.container.offsetHeight
-    // centered on the candle, pushed back in at the edges
-    const left = Math.max(
-      box.left,
-      Math.min(box.right - width, box.x - width / 2)
+    // left of the candle, a wide gap away (kept inside the candles area)
+    const left = Math.max(box.left, box.x - GAP - width)
+    // centered on the candle (between its high and low)
+    const top = Math.max(
+      box.top,
+      Math.min(box.bottom - height, (box.high + box.low) / 2 - height / 2)
     )
-    let top = box.low + GAP
-
-    if (top + height > box.bottom) {
-      top = Math.max(box.top, box.high - GAP - height)
-    }
 
     style.left = left + 'px'
     style.top = top + 'px'
