@@ -212,12 +212,16 @@ async function fetchExchangeProducts(
       endpoint = instruction
     }
 
+    // the exchange itself first (most allow browser requests), the relay
+    // only when it refuses (it refuses this site's requests too nowadays)
+    const urls = [endpoint.url]
+
     if (
       endpoint.proxy !== false &&
       import.meta.env.VITE_APP_PROXY_URL &&
       !/^https:\/\/raw.githubusercontent.com\//.test(endpoint.url)
     ) {
-      endpoint.url = import.meta.env.VITE_APP_PROXY_URL + endpoint.url
+      urls.push(import.meta.env.VITE_APP_PROXY_URL + endpoint.url)
     }
 
     try {
@@ -227,11 +231,25 @@ async function fetchExchangeProducts(
         headers['Content-Type'] = 'application/json'
       }
 
-      const json = await fetch(endpoint.url, {
-        headers,
-        method: endpoint.method,
-        body: endpoint.data
-      }).then(response => response.json())
+      let json
+      let lastError
+
+      for (const url of urls) {
+        try {
+          json = await fetch(url, {
+            headers,
+            method: endpoint.method,
+            body: endpoint.data
+          }).then(response => response.json())
+          break
+        } catch (error) {
+          lastError = error
+        }
+      }
+
+      if (json === undefined) {
+        throw lastError
+      }
 
       data[endpoints.indexOf(instruction)] = json
     } catch (error) {
