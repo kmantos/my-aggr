@@ -970,6 +970,8 @@ export default class ChartComponent extends Mixins(PaneMixin) {
 
   &__pill {
     position: relative;
+    // zooms from its right edge (lined up with the others)
+    transform-origin: right center;
     display: flex;
     align-items: baseline;
     gap: 0.4em;

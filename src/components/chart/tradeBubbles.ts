@@ -42,6 +42,8 @@ export default class TradeBubbles {
   private bubbles: Bubble[] = []
   private container: HTMLElement
   private pills: { [bucket in BubbleBucket]?: HTMLElement } = {}
+  // pills zooming (true: another zoom queued)
+  private pulsing = new Map<HTMLElement, boolean>()
   private frame: number
   private categories: { [market: string]: BubbleCategory } = {}
   private colors: { buy: string; sell: string; at: number }
@@ -308,7 +310,15 @@ export default class TradeBubbles {
       }
 
       if (countElement.textContent !== count) {
+        const previous = Number(pill.dataset.count) || 0
+
         countElement.textContent = count
+        pill.dataset.count = String(bubble.count)
+
+        // it ate another trade: a quick zoom (not when it just started)
+        if (previous && bubble.count > previous) {
+          this.pulse(pill)
+        }
       }
 
       shown.push(pill)
@@ -325,6 +335,44 @@ export default class TradeBubbles {
     }
 
     this.place()
+  }
+
+  /**
+   * zoom and back; trades coming in during one only queue the next, so a
+   * burst of them pulses steadily instead of jittering
+   */
+  private pulse(pill: HTMLElement) {
+    if (!pill.animate) {
+      return
+    }
+
+    if (this.pulsing.has(pill)) {
+      this.pulsing.set(pill, true)
+      return
+    }
+
+    this.pulsing.set(pill, false)
+
+    const animation = pill.animate(
+      [
+        { transform: 'scale(1)' },
+        { transform: 'scale(1.18)', offset: 0.35 },
+        { transform: 'scale(1)' }
+      ],
+      { duration: 350, easing: 'ease-out' }
+    )
+    const end = () => {
+      const again = this.pulsing.get(pill)
+
+      this.pulsing.delete(pill)
+
+      if (again && pill.isConnected) {
+        this.pulse(pill)
+      }
+    }
+
+    animation.onfinish = end
+    animation.oncancel = end
   }
 
   // one below the other on the left of the current candle (a wide gap),
