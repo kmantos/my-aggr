@@ -697,11 +697,10 @@ export default class Chart {
     }
 
     this._priceWatermarkText.textContent = text
-    // turned off: still laid out (hidden), the big trades' pills sit where
-    // it would be
-    element.style.display = text ? 'flex' : 'none'
-    element.style.visibility =
-      store.state.settings.showPriceWatermark !== false ? '' : 'hidden'
+    element.style.display =
+      text && store.state.settings.showPriceWatermark !== false
+        ? 'flex'
+        : 'none'
     element.style.color = color
     element.style.fontFamily = getDefaultFontFamily()
     // vertically centered on the candles area (above the time scale)
@@ -750,28 +749,58 @@ export default class Chart {
   }
 
   /**
-   * where the background price is drawn (even turned off), for the big
-   * trades' pills under it (tradeBubbles.ts)
+   * current candle on screen (px, candles area), for the big trades' pills
+   * under it (tradeBubbles.ts): its x, high and low, and the room around
+   * (not over the price scale, the header or the stats row)
    */
-  getPriceWatermarkPlacement() {
-    const element = this._priceWatermarkElement
-    const text = this._priceWatermarkText
+  getLastCandlePlacement() {
+    const api = this.getPriceApi()
 
-    if (!element || !text || element.style.display === 'none') {
+    if (!api || !this.chartInstance) {
       return null
     }
 
-    const fontSize = parseFloat(element.style.fontSize) || 100
+    const bar = api.dataByIndex(
+      Number.MAX_SAFE_INTEGER,
+      MismatchDirection.NearestLeft
+    ) as any
+
+    if (!bar) {
+      return null
+    }
+
+    const timeScale = this.chartInstance.timeScale()
+    const scaleWidth = this.chartInstance.priceScale('right').width() || 0
+    const insets = this.getOverlayInsets()
+    const margin = 4
+    const left = margin
+    const right = this.chartElement.clientWidth - scaleWidth - margin
+    const top = insets.top + margin
+    const bottom =
+      this.chartElement.clientHeight -
+      timeScale.height() -
+      insets.bottom -
+      margin
+    const high = typeof bar.high === 'number' ? bar.high : bar.value
+    const low = typeof bar.low === 'number' ? bar.low : bar.value
+    const x = timeScale.timeToCoordinate(bar.time)
+    const highY = api.priceToCoordinate(high)
+    const lowY = api.priceToCoordinate(low)
+    const fontSize =
+      (this._priceWatermarkElement &&
+        parseFloat(this._priceWatermarkElement.style.fontSize)) ||
+      100
 
     return {
-      x: text.offsetLeft,
-      y: text.offsetTop,
-      width: text.offsetWidth,
-      height: text.offsetHeight,
-      position: (store.state.settings.smartPriceWatermark !== false
-        ? this._priceWatermarkPosition
-        : 'center') as WatermarkPosition | 'center',
-      pillFontSize: Math.max(13, Math.round(fontSize * 0.17))
+      // scrolled away: kept at the edge
+      x: x === null ? right : Math.min(right, Math.max(left, x)),
+      high: highY === null ? top : highY,
+      low: lowY === null ? bottom : lowY,
+      left,
+      right,
+      top,
+      bottom,
+      fontSize: Math.max(13, Math.round(fontSize * 0.17))
     }
   }
 

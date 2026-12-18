@@ -122,7 +122,7 @@
           <span>Show big trades pills on this chart</span>
           <i
             class="icon-info ml8 info-tap"
-            title="A single trade reaching its amount below starts a pill under the background price (where it would be when turned off): total and trades count. Then it eats every next trade of its side that the stream shows (liquidations: both sides, orange), each one adding to its total and starting its 1 minute clock again: one buy, one sell and one liquidation pill at most. Its colored background drains right to left with the time left, then it goes"
+            title="A single trade reaching its amount below starts a pill under the current candle (above it when there is no room): total and trades count. Then it eats every next trade of its side that the stream shows (liquidations: both sides, orange), each one adding to its total and starting its 1 minute clock again: one buy, one sell and one liquidation pill at most. Its colored background drains right to left with the time left, then it goes"
             v-tippy
             @click.stop.prevent
           ></i>

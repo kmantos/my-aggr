@@ -952,7 +952,7 @@ export default class ChartComponent extends Mixins(PaneMixin) {
   font-variant-numeric: tabular-nums;
 }
 
-// very big trades' pills under the background price (tradeBubbles.ts):
+// very big trades' pills side by side under the current candle (tradeBubbles.ts):
 // total and trades count, the colored background drains right to left in
 // a minute
 .chart-trade-pills {

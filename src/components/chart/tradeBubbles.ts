@@ -25,12 +25,12 @@ const POP = 450
 // always in this order (they don't swap places)
 const BUCKETS: BubbleBucket[] = ['buy', 'sell', 'liquidations']
 const LIQUIDATION_COLOR = '#ffb31a'
-// px between the background price and the pills
-const GAP = 6
+// px between the candle and the pills
+const GAP = 8
 
 /**
- * Very big trades of the chart's markets as pills right under the background
- * price (chart settings > Stream > Bubbles): a single trade reaching its
+ * Very big trades of the chart's markets as pills side by side under the
+ * current candle (chart settings > Stream > Big trades): a single trade reaching its
  * kind's amount starts one, then it eats every next trade of its bucket that
  * the stream shows (green buys, red sells, orange liquidations of both
  * sides: one pill each, catching whole liquidation cascades). Each trade it
@@ -327,51 +327,35 @@ export default class TradeBubbles {
     this.place()
   }
 
-  // right under the background price, lined up with it (above it when it
-  // sits at the bottom, same order)
+  // side by side under the current candle (a gap under its low), above
+  // its high when there's no room under it, always inside the candles area
   private place() {
-    const box = this.chart.getPriceWatermarkPlacement()
+    const box = this.chart.getLastCandlePlacement()
     const style = this.container.style
 
     if (!box) {
+      style.display = 'none'
       return
     }
 
-    const [vertical, horizontal] =
-      box.position === 'center' ? ['center', 'center'] : box.position.split('-')
-    let transform = ''
+    style.display = ''
+    style.fontSize = box.fontSize + 'px'
 
-    style.fontSize = box.pillFontSize + 'px'
-    style.alignItems =
-      horizontal === 'left'
-        ? 'flex-start'
-        : horizontal === 'right'
-          ? 'flex-end'
-          : 'center'
+    const width = this.container.offsetWidth
+    const height = this.container.offsetHeight
+    // centered on the candle, pushed back in at the edges
+    const left = Math.max(
+      box.left,
+      Math.min(box.right - width, box.x - width / 2)
+    )
+    let top = box.low + GAP
 
-    if (horizontal === 'left') {
-      style.left = box.x + 'px'
-    } else if (horizontal === 'right') {
-      style.left = box.x + box.width + 'px'
-      transform = 'translateX(-100%)'
-    } else {
-      style.left = box.x + box.width / 2 + 'px'
-      transform = 'translateX(-50%)'
+    if (top + height > box.bottom) {
+      top = Math.max(box.top, box.high - GAP - height)
     }
 
-    style.flexDirection = 'column'
-
-    if (vertical === 'bottom') {
-      // above it, kept out of the header / stats row
-      const insets = this.chart.getOverlayInsets()
-      const height = this.container.offsetHeight
-
-      style.top = Math.max(insets.top + 2, box.y - GAP - height) + 'px'
-    } else {
-      style.top = box.y + box.height + GAP + 'px'
-    }
-
-    style.transform = transform
+    style.left = left + 'px'
+    style.top = top + 'px'
   }
 }
 
