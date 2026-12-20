@@ -121,6 +121,12 @@ type WatermarkPosition =
 // series other than the price candles while the chart is calm (fullscreen)
 const DIMMED_OPACITY = 0.3
 
+// charts restarted once after their first bars load (see
+// scheduleOpeningRestart): only the ones there when the app opened
+let openingPanes: Set<string> = null
+const openingRestarted = new Set<string>()
+const OPENING_RESTART_DELAY = 3000
+
 const WATERMARK_POSITIONS: WatermarkPosition[] = [
   'top-left',
   'top-right',
@@ -211,6 +217,7 @@ export default class Chart {
   private _priceWatermarkPosition: WatermarkPosition = WATERMARK_POSITIONS[0]
   private _priceWatermarkChecked = 0
   private _priceWatermarkFade: number = null
+  private _openingRestartTimeout: number = null
   private _alertsRendered: boolean
   private _timeToRecycle: number
   private _recycleTimeout: number
@@ -218,6 +225,11 @@ export default class Chart {
   constructor(id: string, chartElement: HTMLElement) {
     this.paneId = id
     this.chartElement = chartElement
+
+    // the charts there when the app opened (the first one built)
+    if (!openingPanes) {
+      openingPanes = new Set(Object.keys(store.state.panes.panes))
+    }
 
     // @todo: refactor as abstract
     this.chartCache = new ChartCache()
@@ -1428,6 +1440,9 @@ export default class Chart {
    */
   destroy() {
     console.log(`[chart/${this.paneId}/controller] destroy`)
+
+    clearTimeout(this._openingRestartTimeout)
+    this._openingRestartTimeout = null
 
     this.chartCache.clear()
     this.clearData()
@@ -2768,6 +2783,33 @@ export default class Chart {
   }
 
   /**
+   * the history and the live candles sometimes merge wrong on the first load,
+   * a restart always fixes it: done once per chart when the app opens, a few
+   * seconds after its bars loaded (live trades flowing by then)
+   */
+  private scheduleOpeningRestart() {
+    if (
+      openingRestarted.has(this.paneId) ||
+      !openingPanes ||
+      !openingPanes.has(this.paneId)
+    ) {
+      return
+    }
+
+    openingRestarted.add(this.paneId)
+    clearTimeout(this._openingRestartTimeout)
+
+    this._openingRestartTimeout = window.setTimeout(() => {
+      this._openingRestartTimeout = null
+
+      if (this.chartInstance) {
+        console.debug(`[chart/${this.paneId}] restart after the first load`)
+        this.restart()
+      }
+    }, OPENING_RESTART_DELAY)
+  }
+
+  /**
    * fetch whatever is missing based on visiblerange
    * @param {TimeRange} range range to fetch
    */
@@ -2879,12 +2921,16 @@ export default class Chart {
         )
         .catch(() => [] as Bar[])
     ])
-      .then(([results, liquidations]) =>
+      .then(([results, liquidations]) => {
         this.onHistorical(
           addLiquidationBars(results, liquidations),
           !range && !alreadyHasData
         )
-      )
+
+        if (!range && !alreadyHasData) {
+          this.scheduleOpeningRestart()
+        }
+      })
       .catch(err => {
         console.error(err)
 
