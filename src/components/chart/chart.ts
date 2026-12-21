@@ -827,13 +827,18 @@ export default class Chart {
     const scaleWidth = this.chartInstance.priceScale('right').width() || 0
     const margin = 8
     const zoom = store.state.panes.panes[this.paneId].zoom || 1
-    // under the stats row when it floats over the top ("Car mode" fullscreen)
-    const top = margin + (isStatsRowOnTop() ? STATS_ROW_EM * zoom * 16 : 0)
+    // the stats row (phones, "Car mode"): under the header, or above the
+    // footer; floating over the top in "Car mode" fullscreen
+    const row = getStatsRowEm() * zoom * 16
+    const top =
+      margin +
+      (isStatsRowOnTop() ? STATS_ROW_EM * zoom * 16 : 0) +
+      (isHeaderAtBottom() ? 0 : row)
     let bottom = areaHeight - margin
     const header = getHeaderEm() * zoom * 16
 
     if (isHeaderAtBottom()) {
-      bottom -= header
+      bottom -= header + row
     }
 
     const [vertical, horizontal] =

@@ -332,8 +332,9 @@ export function getChartOptions(
 }
 
 /**
- * phones / tablets: one finger only moves the chart (dragging along an axis
- * zooms otherwise), two fingers zoom
+ * phones / tablets: one finger moves the chart (dragging along the time axis
+ * zoomed the candles), two fingers zoom; the price axis still drags to
+ * stretch / squeeze the prices
  */
 function getChartTouchOptions(): DeepPartial<ChartOptions> {
   if (!window.matchMedia('(pointer: coarse)').matches) {
@@ -342,7 +343,10 @@ function getChartTouchOptions(): DeepPartial<ChartOptions> {
 
   return {
     handleScale: {
-      axisPressedMouseMove: false
+      axisPressedMouseMove: {
+        time: false,
+        price: true
+      }
     }
   }
 }

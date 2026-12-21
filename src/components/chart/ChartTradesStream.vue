@@ -813,6 +813,18 @@ export default class ChartTradesStream extends Vue {
     pointer-events: auto;
   }
 
+  // touch screens: only the trades themselves open it (a tap), the rest of
+  // the column lets the finger drag the chart
+  @media (pointer: coarse) {
+    &.-interactive:not(.-open) {
+      pointer-events: none;
+
+      .trades-stream__item {
+        pointer-events: auto;
+      }
+    }
+  }
+
   &.-open {
     z-index: 6;
   }
