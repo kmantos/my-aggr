@@ -1,6 +1,6 @@
 import alertService, { MarketAlert } from '@/services/alertService'
 import { joinRgba, splitColorCode } from '@/utils/colors'
-import { ALERT_LINE_COLOR } from '@/utils/constants'
+import { ALERT_LINE_COLOR, ALERT_LINE_DIM_OPACITY } from '@/utils/constants'
 import { getEventOffset } from '@/utils/touchevent'
 import { IPriceLine } from 'lightweight-charts'
 import ChartController, { IndicatorApi } from '../chart'
@@ -139,7 +139,12 @@ export default class AlertEventHandler {
 
       if (!this.moved) {
         const rgb = splitColorCode(ALERT_LINE_COLOR)
-        color = joinRgba([rgb[0], rgb[1], rgb[2], (rgb[3] || 1) * 0.5])
+        color = joinRgba([
+          rgb[0],
+          rgb[1],
+          rgb[2],
+          (rgb[3] || 1) * ALERT_LINE_DIM_OPACITY
+        ])
       }
 
       this.priceline.applyOptions({

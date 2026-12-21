@@ -14,6 +14,8 @@ import {
 
 import {
   ALERT_LINE_COLOR,
+  ALERT_LINE_DIM_OPACITY,
+  ALERT_LINE_OPACITY,
   ALERT_LINE_STYLE,
   ALERT_LINE_WIDTH,
   IS_CAR_BROWSER,
@@ -2161,7 +2163,7 @@ export default class Chart {
             market
           },
           api,
-          0.5
+          ALERT_LINE_DIM_OPACITY
         )
         break
 
@@ -2178,7 +2180,7 @@ export default class Chart {
           api.removePriceLine(priceline)
         }
 
-        this.renderAlert(existingAlert, api, 0.5)
+        this.renderAlert(existingAlert, api, ALERT_LINE_DIM_OPACITY)
         break
     }
   }
@@ -2195,13 +2197,9 @@ export default class Chart {
       title = alert.message
     }
 
-    let color = ALERT_LINE_COLOR
-
-    if (opacity) {
-      const colorRgb = splitColorCode(color)
-      colorRgb[3] = (colorRgb[3] || 1) * (opacity || 0.5)
-      color = joinRgba(colorRgb)
-    }
+    const colorRgb = splitColorCode(ALERT_LINE_COLOR)
+    colorRgb[3] = (colorRgb[3] || 1) * (opacity || ALERT_LINE_OPACITY)
+    const color = joinRgba(colorRgb)
 
     return api.createPriceLine({
       market: alert.market,
